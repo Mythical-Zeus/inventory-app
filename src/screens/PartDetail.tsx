@@ -1,0 +1,75 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { Icon, Thumb } from '../components/Thumb'
+import { db, savePart } from '../lib/db'
+import { back, go } from '../lib/router'
+import { cageName, useSettings } from '../lib/settings'
+
+export function PartDetail({ id }: { id: string }) {
+  const settings = useSettings()
+  const part = useLiveQuery(() => db.parts.get(id), [id], null)
+
+  if (part === null) return <div className="screen" />
+  if (!part)
+    return (
+      <div className="screen">
+        <header className="topbar">
+          <button className="icon-btn" onClick={() => back()} aria-label="Back"><Icon name="back" /></button>
+          <h1>Not found</h1>
+        </header>
+        <div className="empty"><p>This part no longer exists.</p></div>
+      </div>
+    )
+
+  const adjust = (d: number) => savePart({ ...part, quantity: Math.max(0, part.quantity + d) })
+
+  const fields: [string, string][] = [
+    ['Manufacturer', part.manufacturer],
+    ['Mfr part #', part.mfrPartNumber],
+    ['Unit', part.uom],
+    ['Notes', part.notes],
+    ['ID', part.id],
+  ]
+
+  return (
+    <div className="screen">
+      <header className="topbar">
+        <button className="icon-btn" onClick={() => back()} aria-label="Back"><Icon name="back" /></button>
+        <h1 className="truncate">{part.partNumber || 'Part'}</h1>
+        <button className="icon-btn" onClick={() => go(`/edit/${part.id}`)} aria-label="Edit"><Icon name="edit" /></button>
+      </header>
+
+      {part.hasPhoto && <Thumb partId={part.id} hasPhoto size="lg" />}
+
+      <section className="card hero">
+        <div className="hero-desc">{part.description || <span className="muted">No description</span>}</div>
+        <div className="loc">
+          <Icon name="pin" size={18} />
+          <span>{cageName(settings, part.cage)}</span>
+          {part.location && <><span className="dot">·</span><span>{part.location}</span></>}
+        </div>
+      </section>
+
+      <section className="card qty-card">
+        <button className="qty-btn" onClick={() => adjust(-1)} aria-label="Decrease"><Icon name="minus" size={26} /></button>
+        <div className="qty-big">
+          <strong>{part.quantity}</strong>
+          <span>{part.uom || 'on hand'}</span>
+        </div>
+        <button className="qty-btn" onClick={() => adjust(1)} aria-label="Increase"><Icon name="plus" size={26} /></button>
+      </section>
+
+      <section className="card fields">
+        {fields.filter(([, v]) => v).map(([k, v]) => (
+          <div key={k} className="field-row">
+            <span className="muted">{k}</span>
+            <span className={k === 'ID' ? 'mono' : ''}>{v}</span>
+          </div>
+        ))}
+        <div className="field-row">
+          <span className="muted">Updated</span>
+          <span>{new Date(part.updatedAt).toLocaleString()}</span>
+        </div>
+      </section>
+    </div>
+  )
+}

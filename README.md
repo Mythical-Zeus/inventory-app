@@ -21,6 +21,7 @@ No paid services. All data lives on the phone; the master CSV syncs with Google 
 | Cross-reference numbers (search + camera match them), critical flag, spec-sheet link, share a part | ✅ |
 | Clean-up checklist, duplicate finder with merge (undo), multi-select bulk edit / labels / delete | ✅ |
 | Due for count (30/60/90/180 days or never), critical-part reminder on the Count tab, photo walk, home-screen shortcuts | ✅ |
+| Fill from photo: reads a nameplate / box label (text + barcodes, on the phone) and suggests part #, maker, description and specs for review | ✅ |
 
 Out of scope: check-in/out, low-stock alerts, reorder lists, POs, receiving, cost, reports, work orders, multiple users.
 

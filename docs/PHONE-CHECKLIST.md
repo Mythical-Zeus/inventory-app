@@ -34,3 +34,7 @@ Things that can only be tested on the real phone. Note anything that fails and s
 17. [ ] **Photo walk:** More → Clean-up → No photo → Start photo walk. "Take photo" should open the camera directly, and after you take the photo it should move to the next part.
 18. [ ] **Share:** open a part and tap the share icon. The Android share sheet should offer Messages, Gmail and Teams, with the photo attached.
 19. [ ] **Spec sheet:** a part with a spec link opens it in Chrome; the back gesture returns to the app.
+
+## Added in 0.10.0
+20. [ ] **Fill from photo:** Parts → + → **Fill from photo**, then photograph a motor nameplate, a bearing box and a box with a barcode. Note which fields came out right and which needed fixing. Barcode reading only works on the phone (Chrome on Android), not on a PC.
+21. [ ] **Scan → new part:** scan a label that isn't in the app yet, then tap **Add as new part from this photo**.

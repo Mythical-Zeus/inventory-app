@@ -4,6 +4,9 @@ import { Icon, useBlobUrl } from '../components/Thumb'
 import { CAGES, db, deletePart, splitAlts, emptyPart, removePhoto, restorePart, savePart, setPhoto, type Cage, type Part } from '../lib/db'
 import { toast } from '../lib/toast'
 import { processPhoto } from '../lib/image'
+import { fillFromPhoto, takeHandOff } from '../lib/fillPhoto'
+import type { FillResult } from '../lib/labelFill'
+import { FillSheet } from '../components/FillSheet'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 
@@ -11,7 +14,7 @@ const UNITS = ['EA', 'PR', 'SET', 'KIT', 'BOX', 'PK', 'RL', 'FT', 'IN', 'M', 'LB
 
 type PhotoState = { kind: 'keep' } | { kind: 'new'; full: Blob; thumb: Blob } | { kind: 'remove' }
 
-export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: string }) {
+export function PartEdit({ id, cage, loc, fill: fillOnOpen }: { id?: string; cage?: string; loc?: string; fill?: boolean }) {
   const settings = useSettings()
   const existing = useLiveQuery(() => (id ? db.parts.get(id) : undefined), [id], null)
   const [part, setPart] = useState<Part | null>(null)
@@ -19,6 +22,9 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const fillRef = useRef<HTMLInputElement>(null)
+  const [fill, setFill] = useState<{ kind: 'idle' } | { kind: 'reading' } | { kind: 'review'; result: FillResult; full: Blob; thumb: Blob }>({ kind: 'idle' })
+  const handedOff = useRef(false)
   const pnRef = useRef<HTMLInputElement>(null)
   const addAnother = useRef(false)
 
@@ -31,6 +37,14 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
     }
     else if (existing) setPart(existing)
   }, [id, existing, part, settings.lastCage, cage, loc])
+
+  // Photo handed over from the Scan screen ("Add as new part from this photo").
+  useEffect(() => {
+    if (!fillOnOpen || !part || handedOff.current) return
+    handedOff.current = true
+    const b = takeHandOff()
+    if (b) readLabel(b)
+  })
 
   const storedPhoto = useLiveQuery(() => (id ? db.photos.get(id) : undefined), [id])
   const previewUrl = useBlobUrl(
@@ -80,6 +94,17 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
       alert('Could not read that photo.')
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function readLabel(file: Blob) {
+    setFill({ kind: 'reading' })
+    try {
+      const [result, { full, thumb }] = await Promise.all([fillFromPhoto(file), processPhoto(file)])
+      setFill({ kind: 'review', result, full, thumb })
+    } catch {
+      setFill({ kind: 'idle' })
+      alert('Could not read that photo. If this is the first time, the reader needs one online start to download.')
     }
   }
 
@@ -151,7 +176,11 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
             {previewUrl && (
               <button type="button" className="btn ghost" onClick={() => setPhotoState({ kind: 'remove' })}>Remove</button>
             )}
+            <button type="button" className="btn fill" onClick={() => fillRef.current?.click()} disabled={busy || fill.kind === 'reading'}>
+              <Icon name="scan" size={18} /> Fill from photo
+            </button>
           </div>
+          <input ref={fillRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) readLabel(f); e.target.value = '' }} />
           <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { onPhoto(e.target.files?.[0]); e.target.value = '' }} />
         </div>
 
@@ -267,6 +296,25 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
           </div>
         )}
       </form>
+      {fill.kind === 'reading' && (
+        <div className="sheet-modal" role="status">
+          <div className="sheet-card fill-busy"><div className="spinner" /><div><strong>Reading the label…</strong><div className="muted small">Text and barcodes, on the phone</div></div></div>
+        </div>
+      )}
+      {fill.kind === 'review' && (
+        <FillSheet
+          result={fill.result}
+          part={part}
+          canUsePhoto={!previewUrl}
+          onClose={() => setFill({ kind: 'idle' })}
+          onApply={(patch, usePhoto) => {
+            setPart({ ...part, ...patch })
+            if (usePhoto) setPhotoState({ kind: 'new', full: fill.full, thumb: fill.thumb })
+            setFill({ kind: 'idle' })
+            toast(`Filled ${Object.keys(patch).length} field${Object.keys(patch).length === 1 ? '' : 's'}. Check and save.`)
+          }}
+        />
+      )}
     </div>
   )
 }

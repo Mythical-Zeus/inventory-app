@@ -4,7 +4,7 @@ export type Route =
   | { name: 'list' }
   | { name: 'part'; id: string }
   | { name: 'edit'; id: string }
-  | { name: 'new'; cage?: string; loc?: string }
+  | { name: 'new'; cage?: string; loc?: string; fill?: boolean }
   | { name: 'settings' }
   | { name: 'count' }
   | { name: 'run'; id: string }
@@ -29,7 +29,7 @@ function parse(hash: string): Route {
   const [, a, b, c, d] = path.split('/').map(decodeURIComponent)
   if (a === 'part' && b) return { name: 'part', id: b }
   if (a === 'edit' && b) return { name: 'edit', id: b }
-  if (a === 'new') return { name: 'new', cage: q.get('cage') ?? undefined, loc: q.get('loc') ?? undefined }
+  if (a === 'new') return { name: 'new', cage: q.get('cage') ?? undefined, loc: q.get('loc') ?? undefined, fill: q.get('fill') === '1' }
   if (a === 'settings') return { name: 'settings' }
   if (a === 'data') return { name: 'data' }
   if (a === 'scan') return { name: 'scan' }

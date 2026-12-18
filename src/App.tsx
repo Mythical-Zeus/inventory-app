@@ -50,7 +50,7 @@ function Screen() {
     case 'edit':
       return <PartEdit key={'e' + route.id} id={route.id} />
     case 'new':
-      return <PartEdit key="new" cage={route.cage} loc={route.loc} />
+      return <PartEdit key="new" cage={route.cage} loc={route.loc} fill={route.fill} />
     case 'count':
       return <Count />
     case 'run':

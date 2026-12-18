@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon, Thumb } from '../components/Thumb'
 import { db } from '../lib/db'
 import { candidates, getOcrWorker, matchParts, readText } from '../lib/ocr'
+import { prep } from '../lib/image'
+import { handOff } from '../lib/fillPhoto'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 
@@ -59,6 +61,8 @@ export function Scan() {
     setTorch(!torch)
   }
 
+  const rawRef = useRef<Blob | undefined>(undefined)
+
   const analyse = async (canvas: HTMLCanvasElement, preview?: string) => {
     if (preview) setShot(preview)
     setPhase('reading')
@@ -81,12 +85,18 @@ export function Scan() {
     const sx = Math.max(0, (BOX.x * cw - ox) / scale), sy = Math.max(0, (BOX.y * ch - oy) / scale)
     const sw = Math.min(v.videoWidth - sx, (BOX.w * cw) / scale), sh = Math.min(v.videoHeight - sy, (BOX.h * ch) / scale)
     const canvas = prep(sw, sh, (g) => g.drawImage(v, sx, sy, sw, sh, 0, 0, sw, sh))
+    // Keep a colour copy of a wider area, in case this becomes a new part (photo + label reading).
+    const raw = document.createElement('canvas')
+    raw.width = v.videoWidth; raw.height = v.videoHeight
+    raw.getContext('2d')!.drawImage(v, 0, 0)
+    raw.toBlob((b) => (rawRef.current = b ?? undefined), 'image/jpeg', 0.9)
     v.pause() // freeze what was read
     analyse(canvas)
   }
 
   const fromFile = async (file?: File) => {
     if (!file) return
+    rawRef.current = file
     const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
     const scale = Math.min(1, 2000 / Math.max(bmp.width, bmp.height))
     analyse(prep(bmp.width * scale, bmp.height * scale, (g) => g.drawImage(bmp, 0, 0, bmp.width * scale, bmp.height * scale)), URL.createObjectURL(file))
@@ -171,35 +181,15 @@ export function Scan() {
               </div>
             </>
           )}
+          {matches.length === 0 && rawRef.current && (
+            <button className="btn primary wide" onClick={() => { handOff(rawRef.current!); go('/new?fill=1') }}>
+              <Icon name="plus" size={18} /> Add as new part from this photo
+            </button>
+          )}
           <button className="btn wide" onClick={again}><Icon name="camera" size={18} /> Try again</button>
         </div>
       )}
       <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { fromFile(e.target.files?.[0]); e.target.value = '' }} />
     </div>
   )
-}
-
-/** Grayscale + contrast stretch: helps Tesseract on shiny or low-contrast nameplates. */
-function prep(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement {
-  const c = document.createElement('canvas')
-  c.width = Math.round(w)
-  c.height = Math.round(h)
-  const g = c.getContext('2d', { willReadFrequently: true })!
-  draw(g)
-  const img = g.getImageData(0, 0, c.width, c.height)
-  const d = img.data
-  let min = 255, max = 0
-  for (let i = 0; i < d.length; i += 4) {
-    const y = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]
-    d[i] = y
-    if (y < min) min = y
-    if (y > max) max = y
-  }
-  const range = Math.max(1, max - min)
-  for (let i = 0; i < d.length; i += 4) {
-    const y = ((d[i] - min) * 255) / range
-    d[i] = d[i + 1] = d[i + 2] = y
-  }
-  g.putImageData(img, 0, 0)
-  return c
 }

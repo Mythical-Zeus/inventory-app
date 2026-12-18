@@ -86,3 +86,20 @@ export function matchParts(parts: Part[], cands: string[]): { part: Part; via: s
   }
   return results.sort((a, b) => b.score - a.score).slice(0, 20)
 }
+
+/** OCR as lines of text (for reading a whole label), plus a rough quality score. */
+export async function readLines(image: HTMLCanvasElement): Promise<{ lines: string[]; score: number }> {
+  const w = await getOcrWorker()
+  const { data } = await w.recognize(image, {}, { blocks: true })
+  const lines: string[] = []
+  let score = 0
+  for (const b of data.blocks ?? [])
+    for (const p of b.paragraphs)
+      for (const l of p.lines) {
+        const words = l.words.filter((wd) => wd.confidence > 35 && /[A-Za-z0-9]/.test(wd.text))
+        if (!words.length) continue
+        lines.push(words.map((wd) => wd.text).join(' '))
+        for (const wd of words) score += wd.text.replace(/[^A-Za-z0-9]/g, '').length * (wd.confidence / 100)
+      }
+  return { lines, score }
+}

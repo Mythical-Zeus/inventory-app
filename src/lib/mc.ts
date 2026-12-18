@@ -461,7 +461,7 @@ export async function planStockroomImport(rows: string[][], s: Settings, prefer:
   for (const c of ['1', '2', '3'] as Cage[]) cagesFor.set(stockroomId(s, c).toUpperCase(), [...(cagesFor.get(stockroomId(s, c).toUpperCase()) ?? []), c])
   const all = await db.parts.toArray()
   const byPn = new Map<string, Part[]>()
-  for (const p of all) if (p.partNumber.trim() && !p.obsolete) byPn.set(key(p.partNumber), [...(byPn.get(key(p.partNumber)) ?? []), p])
+  for (const p of all) if (p.partNumber.trim()) byPn.set(key(p.partNumber), [...(byPn.get(key(p.partNumber)) ?? []), p])
   const counted = new Set<string>()
   await db.counts.each((c) => { counted.add(c.partId) })
   const plan: StkPlan = { set: [], add: [], same: 0, skipped: [] }
@@ -479,8 +479,10 @@ export async function planStockroomImport(rows: string[][], s: Settings, prefer:
     const bin = cb < 0 ? '' : (cells[cb] ?? '').trim().replace(/\s+/g, ' ')
     const raw = co < 0 ? '' : (cells[co] ?? '').replace(/,/g, '').trim()
     const qty = raw !== '' && Number.isFinite(Number(raw)) && Number(raw) >= 0 ? Number(raw) : undefined
-    const copies = byPn.get(key(id))
-    if (!copies) return plan.skipped.push({ line, why: `${id} isn’t on this phone: import the Inventory tab first` })
+    const any = byPn.get(key(id)) ?? []
+    const copies = any.filter((p) => !p.obsolete)
+    if (!copies.length) return plan.skipped.push({ line, why: any.length ? `${id} is marked obsolete on this phone` : `${id} isn’t on this phone: import the Inventory tab first` })
+    if (any.some((p) => p.obsolete && cages.includes(p.cage)) && !copies.some((p) => cages.includes(p.cage))) return plan.skipped.push({ line, why: `${id} is marked obsolete in ${room} on this phone` })
     const here = copies.filter((p) => cages.includes(p.cage))
     if (here.length > 1) return plan.skipped.push({ line, why: `${id} is on ${here.length} shelves in ${room}: set it by hand` })
     if (!here.length) {

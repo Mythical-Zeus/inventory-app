@@ -78,7 +78,7 @@ export function Settings() {
       <h2 className="section-title">Search shorthand</h2>
       <div className="card stack">
         <p className="muted small">Search already knows common ones (BRG = bearing, SS = stainless, ASSY, CPLG, VLV…). Add your own, one per line: <span className="mono">PB = pillow block</span>. Either side finds the other.</p>
-        <textarea className="shorthand" aria-label="Search shorthand" rows={4} defaultValue={s.shorthand ?? ''} placeholder={'PB = pillow block\nGM = gearmotor, gear motor'} onBlur={(e) => updateSettings({ shorthand: e.target.value })} />
+        <textarea className="shorthand" aria-label="Search shorthand" rows={4} defaultValue={s.shorthand ?? ''} placeholder={'PB = pillow block\nGM = gearmotor, gear motor'} onChange={(e) => updateSettings({ shorthand: e.target.value })} />
       </div>
 
       <h2 className="section-title">Counting</h2>

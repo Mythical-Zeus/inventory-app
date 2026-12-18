@@ -1,7 +1,7 @@
 import { CAGES, db, machineNames, newId, type Cage, type Part, withReason } from './db'
 import { setPartMachinesByNames } from './machines'
 import { parseCsv, toCsv } from './csv'
-import { cageName, type Settings } from './settings'
+import { cageName, getSettings, updateSettings, type Settings } from './settings'
 
 /** Column order agreed for V1 (Maintenance Connection mapping comes later). ID must stay first. */
 export const COLUMNS = ['ID', 'Part Number', 'Description', 'Manufacturer', 'Mfr Part Number', 'Cage', 'Location', 'Quantity', 'Unit', 'Notes', 'Where Used', 'Vendor', 'Vendor Part Number', 'Lead Time', 'Alt Part Numbers', 'Critical', 'Spec Link', 'Obsolete', 'Category'] as const
@@ -32,6 +32,7 @@ export function partToRow(p: Part, s: Settings): (string | number)[] {
 }
 
 export function partsToCsv(parts: Part[], s: Settings): string {
+  rememberCageNames(s)
   const sorted = [...parts].sort((a, b) => a.cage.localeCompare(b.cage) || a.location.localeCompare(b.location, undefined, { numeric: true }) || a.partNumber.localeCompare(b.partNumber, undefined, { numeric: true }))
   return toCsv([[...COLUMNS], ...sorted.map((p) => partToRow(p, s))])
 }
@@ -54,13 +55,20 @@ export interface ParsedCsv {
   missingColumns: string[]
 }
 
+/** Notes the cage names going into a file, so it still reads after a cage is renamed. */
+function rememberCageNames(s: Settings) {
+  const known = getSettings().cageAliases ?? {}
+  const add = CAGES.map((c) => [cageName(s, c).toLowerCase(), c] as const).filter(([n, c]) => known[n] !== c)
+  if (add.length) updateSettings({ cageAliases: { ...known, ...Object.fromEntries(add) } })
+}
+
 function parseCage(v: string, s: Settings): Cage | undefined {
   const t = v.trim().toLowerCase()
   if (!t) return undefined
   for (const c of CAGES) {
     if (t === c || t === `cage ${c}` || t === `cage${c}` || t === cageName(s, c).toLowerCase()) return c
   }
-  return undefined
+  return s.cageAliases?.[t]
 }
 
 export function parsePartsCsv(text: string, s: Settings): ParsedCsv {

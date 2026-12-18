@@ -5,6 +5,8 @@ import { DEFAULT_SUPPLIERS, type SupplierLink } from './suppliers'
 export interface Settings {
   theme: 'dark' | 'light'
   cageNames: Record<Cage, string>
+  /** Cage names once written to a CSV (lower case → cage), so files made before a rename still read. */
+  cageAliases?: Record<string, Cage>
   lastCage: Cage | 'all'
   lastExportAt?: number
   listSort: 'pn' | 'shelf' | 'qty' | 'recent'

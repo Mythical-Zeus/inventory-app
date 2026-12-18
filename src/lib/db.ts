@@ -30,6 +30,8 @@ export interface Part {
   hasPhoto: boolean
   /** When a label was last made for this part. */
   labelAt?: number
+  /** Shown at the top of the Parts list. */
+  pinned?: boolean
   createdAt: number
   updatedAt: number
 }
@@ -47,6 +49,16 @@ export interface ExtraPhoto {
   full: Blob
   thumb: Blob
   createdAt: number
+}
+
+/** One change to a part (counts are kept in `counts` and shown alongside). */
+export interface HistoryEntry {
+  id?: number
+  partId: string
+  at: number
+  /** What made the change: Edited, Added, CSV import, Bulk edit, Merged… */
+  reason: string
+  changes: { field: string; from: string; to: string }[]
 }
 
 /** One walk through a cage. Open until finished. */
@@ -123,6 +135,7 @@ export const db = new Dexie('inventory') as Dexie & {
   machines: EntityTable<Machine, 'id'>
   partMachines: EntityTable<PartMachine, 'id'>
   extraPhotos: EntityTable<ExtraPhoto, 'id'>
+  history: EntityTable<HistoryEntry, 'id'>
 }
 
 db.version(1).stores({
@@ -163,6 +176,57 @@ db.version(5)
   })
 
 db.version(6).stores({ extraPhotos: '++id, partId' })
+db.version(7).stores({ history: '++id, partId, at' })
+
+// ---- Part history: every change to a part is logged by these hooks. ----
+
+/** Fields shown in a part's history, with their display names. */
+export const HISTORY_FIELDS: Partial<Record<keyof Part, string>> = {
+  partNumber: 'Part #', description: 'Description', manufacturer: 'Manufacturer', mfrPartNumber: 'Mfr part #',
+  cage: 'Cage', location: 'Location', quantity: 'Quantity', uom: 'Unit', notes: 'Notes', whereUsed: 'Machines',
+  vendor: 'Vendor', vendorPn: 'Vendor part #', leadTime: 'Lead time', altNumbers: 'Alt numbers', critical: 'Critical',
+  specUrl: 'Spec link', obsolete: 'Obsolete',
+}
+const show = (v: unknown) => (v === true ? 'Yes' : v === false || v === undefined || v === null ? (v === false ? 'No' : '') : String(v))
+
+let reason: string | null = 'Edited'
+/** Runs `fn` with changes logged under `why` (null = not logged: restores, counts, undo of counts). */
+export async function withReason<T>(why: string | null, fn: () => Promise<T>): Promise<T> {
+  const prev = reason
+  reason = why
+  try { return await fn() } finally { reason = prev }
+}
+
+const pending = new WeakMap<object, HistoryEntry[]>()
+function queue(trans: { on: (e: 'complete', f: () => void) => void } & object, e: HistoryEntry) {
+  let list = pending.get(trans)
+  if (!list) {
+    list = []
+    pending.set(trans, list)
+    const l = list
+    trans.on('complete', () => { if (l.length) db.history.bulkAdd(l).catch(() => {}) })
+  }
+  list.push(e)
+}
+
+db.parts.hook('creating', function (_key, obj, trans) {
+  if (reason === null) return
+  queue(trans as never, { partId: obj.id, at: Date.now(), reason: reason === 'Edited' ? 'Added' : reason, changes: [] })
+})
+db.parts.hook('updating', function (mods, key, obj, trans) {
+  if (reason === null) return
+  const changes: HistoryEntry['changes'] = []
+  for (const [k, v] of Object.entries(mods)) {
+    const name = HISTORY_FIELDS[k as keyof Part]
+    if (!name) continue
+    const bool = k === 'critical' || k === 'obsolete'
+    const from = show(bool ? !!(obj as unknown as Record<string, unknown>)[k] : (obj as unknown as Record<string, unknown>)[k])
+    const to = show(bool ? !!v : v)
+    if (from === to) continue
+    changes.push(k === 'notes' ? { field: name, from: '', to: 'changed' } : { field: name, from, to })
+  }
+  if (changes.length) queue(trans as never, { partId: String(key), at: Date.now(), reason, changes })
+})
 
 /** Splits "Where used" text into machine names. Only ; and new lines separate (names may contain commas or slashes). */
 export const machineNames = (s: string | undefined) => [...new Set((s ?? '').split(/[;\n]+/).map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean))]
@@ -235,13 +299,15 @@ export async function savePart(part: Part): Promise<void> {
   await db.parts.put({ ...part, updatedAt: Date.now() })
 }
 
-export interface DeletedPart { part: Part; photo?: Photo; counts: CountEntry[]; links?: PartMachine[]; extras?: ExtraPhoto[] }
+export interface DeletedPart { part: Part; photo?: Photo; counts: CountEntry[]; links?: PartMachine[]; extras?: ExtraPhoto[]; history?: HistoryEntry[] }
 
 /** Deletes a part and returns everything removed, so it can be undone. */
 export async function deletePart(id: string): Promise<DeletedPart | undefined> {
-  return db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines, db.extraPhotos], async () => {
+  return db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines, db.extraPhotos, db.history], async () => {
     const part = await db.parts.get(id)
     if (!part) return undefined
+    const history = await db.history.where('partId').equals(id).toArray()
+    await db.history.where('partId').equals(id).delete()
     const photo = await db.photos.get(id)
     const counts = await db.counts.where('partId').equals(id).toArray()
     const links = await db.partMachines.where('partId').equals(id).toArray()
@@ -251,18 +317,19 @@ export async function deletePart(id: string): Promise<DeletedPart | undefined> {
     await db.photos.delete(id)
     await db.counts.where('partId').equals(id).delete()
     await db.partMachines.where('partId').equals(id).delete()
-    return { part, photo, counts, links, extras }
+    return { part, photo, counts, links, extras, history }
   })
 }
 
 export async function restorePart(d: DeletedPart): Promise<void> {
-  await db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines, db.extraPhotos], async () => {
+  await withReason(null, () => db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines, db.extraPhotos, db.history], async () => {
+    if (d.history?.length) await db.history.bulkPut(d.history)
     if (d.extras?.length) await db.extraPhotos.bulkPut(d.extras)
     await db.parts.put(d.part)
     if (d.photo) await db.photos.put(d.photo)
     if (d.counts.length) await db.counts.bulkPut(d.counts)
     if (d.links?.length) await db.partMachines.bulkPut(d.links)
-  })
+  }))
 }
 
 export const NO_LOCATION = '(no location)'
@@ -285,24 +352,24 @@ export async function startRun(cage: Cage): Promise<CountRun> {
 
 /** Records a count, overwriting the part's quantity. Re-counting a part in the same run replaces the entry. */
 export async function recordCount(runId: string, part: Part, counted: number): Promise<void> {
-  await db.transaction('rw', db.parts, db.counts, async () => {
+  await withReason(null, () => db.transaction('rw', db.parts, db.counts, async () => {
     const prior = await db.counts.where('[runId+partId]').equals([runId, part.id]).first()
     const expected = prior ? prior.expected : part.quantity
     const entry: CountEntry = { runId, partId: part.id, location: part.location, expected, counted, at: Date.now() }
     if (prior) await db.counts.update(prior.id!, entry)
     else await db.counts.add(entry)
     await db.parts.update(part.id, { quantity: counted, updatedAt: Date.now() })
-  })
+  }))
 }
 
 /** Undo a count in this run: restores the quantity the app expected. */
 export async function undoCount(runId: string, partId: string): Promise<void> {
-  await db.transaction('rw', db.parts, db.counts, async () => {
+  await withReason(null, () => db.transaction('rw', db.parts, db.counts, async () => {
     const prior = await db.counts.where('[runId+partId]').equals([runId, partId]).first()
     if (!prior) return
     await db.counts.delete(prior.id!)
     await db.parts.update(partId, { quantity: prior.expected, updatedAt: Date.now() })
-  })
+  }))
 }
 
 export async function markLabelled(ids: string[]): Promise<void> {
@@ -335,23 +402,28 @@ export async function requestPersistentStorage(): Promise<boolean> {
 
 export const splitAlts = (s: string | undefined) => (s ?? '').split(/[;,\n]+/).map((x) => x.trim()).filter(Boolean)
 
-export interface PartSnapshot { parts: Part[]; photos: Photo[]; counts: CountEntry[]; todos: Todo[]; links: PartMachine[]; extras: ExtraPhoto[] }
+export interface PartSnapshot { parts: Part[]; photos: Photo[]; counts: CountEntry[]; todos: Todo[]; links: PartMachine[]; extras: ExtraPhoto[]; history?: HistoryEntry[] }
 
 /** Everything about these parts, so a merge or bulk change can be undone. */
 export async function snapshot(ids: string[]): Promise<PartSnapshot> {
-  const [parts, photos, counts, todos, links, extras] = await Promise.all([
+  const [parts, photos, counts, todos, links, extras, history] = await Promise.all([
     db.parts.bulkGet(ids),
     db.photos.bulkGet(ids),
     db.counts.where('partId').anyOf(ids).toArray(),
     db.todos.filter((t) => !!t.partId && ids.includes(t.partId)).toArray(),
     db.partMachines.where('partId').anyOf(ids).toArray(),
     db.extraPhotos.where('partId').anyOf(ids).toArray(),
+    db.history.where('partId').anyOf(ids).toArray(),
   ])
-  return { parts: parts.filter((p): p is Part => !!p), photos: photos.filter((p): p is Photo => !!p), counts, todos, links, extras }
+  return { parts: parts.filter((p): p is Part => !!p), photos: photos.filter((p): p is Photo => !!p), counts, todos, links, extras, history }
 }
 
 export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []): Promise<void> {
-  await db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.extraPhotos], async () => {
+  await withReason('Undone', () => db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.extraPhotos, db.history], async () => {
+    if (s.history) {
+      await db.history.where('partId').anyOf([...s.parts.map((p) => p.id), ...alsoRemove]).delete()
+      await db.history.bulkPut(s.history)
+    }
     for (const id of alsoRemove) await db.photos.delete(id)
     await db.extraPhotos.where('partId').anyOf([...s.parts.map((p) => p.id), ...alsoRemove]).delete()
     await db.extraPhotos.bulkPut(s.extras ?? [])
@@ -361,7 +433,7 @@ export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []
     await db.photos.bulkPut(s.photos)
     await db.counts.bulkPut(s.counts)
     await db.todos.bulkPut(s.todos)
-  })
+  }))
 }
 
 /**
@@ -370,7 +442,7 @@ export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []
  */
 export async function mergeParts(keepId: string, others: string[]): Promise<PartSnapshot> {
   const snap = await snapshot([keepId, ...others])
-  await db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.machines, db.extraPhotos], async () => {
+  await withReason('Merged', () => db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.machines, db.extraPhotos, db.history], async () => {
     const keep = (await db.parts.get(keepId))!
     const rest = (await db.parts.bulkGet(others)).filter((p): p is Part => !!p)
     const merged: Part = { ...keep }
@@ -407,9 +479,10 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
     }
     await db.parts.update(keepId, { whereUsed: await whereUsedText(keepId) })
     await db.extraPhotos.where('partId').anyOf(others).modify({ partId: keepId })
+    await db.history.where('partId').anyOf(others).modify({ partId: keepId })
     await db.parts.bulkDelete(others)
     await db.photos.bulkDelete(others)
-  })
+  }))
   return snap
 }
 

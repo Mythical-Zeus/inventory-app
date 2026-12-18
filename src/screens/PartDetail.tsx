@@ -3,12 +3,14 @@ import { useEffect, useState } from 'react'
 import { MachinePicker } from '../components/Pickers'
 import { MoveSheet } from '../components/MoveSheet'
 import { Gallery } from '../components/Gallery'
+import { toast } from '../lib/toast'
+import { PartHistory } from '../components/PartHistory'
 import { NfcButton } from '../components/NfcButton'
 import { partUrl } from '../lib/labels'
 import { linkParts, unlink } from '../lib/machines'
 import { noteViewed } from '../lib/recent'
 import { Icon } from '../components/Thumb'
-import { db, savePart, splitAlts } from '../lib/db'
+import { db, savePart, splitAlts, withReason } from '../lib/db'
 import { sharePart } from '../lib/sharePart'
 import { lookupQuery, supplierUrl } from '../lib/suppliers'
 import { back, go } from '../lib/router'
@@ -20,7 +22,6 @@ export function PartDetail({ id }: { id: string }) {
   useEffect(() => {
     if (part) noteViewed(part.id)
   }, [part?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  const history = useLiveQuery(() => db.counts.where('partId').equals(id).reverse().sortBy('at'), [id], [])
   const [pickMachines, setPickMachines] = useState(false)
   const [moving, setMoving] = useState(false)
   const machines = useLiveQuery(async () => {
@@ -41,7 +42,7 @@ export function PartDetail({ id }: { id: string }) {
       </div>
     )
 
-  const adjust = (d: number) => savePart({ ...part, quantity: Math.max(0, part.quantity + d) })
+  const adjust = (d: number) => withReason('Adjusted', () => savePart({ ...part, quantity: Math.max(0, part.quantity + d) }))
 
   const fields: [string, string][] = [
     ['Manufacturer', part.manufacturer],
@@ -58,6 +59,7 @@ export function PartDetail({ id }: { id: string }) {
       <header className="topbar">
         <button className="icon-btn" onClick={() => back()} aria-label="Back"><Icon name="back" /></button>
         <h1 className="truncate">{part.partNumber || 'Part'}</h1>
+        <button className={`icon-btn ${part.pinned ? 'pinned' : ''}`} onClick={() => { db.parts.update(part.id, { pinned: !part.pinned }); toast(part.pinned ? 'Unpinned' : 'Pinned to the top of Parts') }} aria-label={part.pinned ? 'Unpin' : 'Pin to top of Parts'} aria-pressed={!!part.pinned}><Icon name="pushpin" /></button>
         <button className="icon-btn" onClick={() => sharePart(part, cageName(settings, part.cage))} aria-label="Share"><Icon name="share" /></button>
         <button className="icon-btn" onClick={() => go(`/edit/${part.id}`)} aria-label="Edit"><Icon name="edit" /></button>
       </header>
@@ -150,24 +152,7 @@ export function PartDetail({ id }: { id: string }) {
         <NfcButton url={partUrl(part.id)} what="this part" />
       </div>
 
-      {history.length > 0 && (
-        <>
-          <h2 className="section-title">Count history</h2>
-          <section className="card fields">
-            {history.slice(0, 10).map((h) => {
-              const d = h.counted - h.expected
-              return (
-                <div key={h.id} className="field-row">
-                  <span className="muted">{new Date(h.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
-                  <span>
-                    {d === 0 ? <span className="ok">✓ {h.counted}</span> : <>{h.expected} → <strong>{h.counted}</strong> <span className={d > 0 ? 'plus' : 'minus'}>({d > 0 ? '+' : ''}{d})</span></>}
-                  </span>
-                </div>
-              )
-            })}
-          </section>
-        </>
-      )}
+      <PartHistory part={part} />
       {moving && <MoveSheet part={part} onClose={() => setMoving(false)} />}
       {pickMachines && (
         <MachinePicker

@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { linkParts, machineByName } from '../lib/machines'
-import { CAGES, db, restoreSnapshot, snapshot, type Cage, type Part } from '../lib/db'
+import { CAGES, db, restoreSnapshot, snapshot, withReason, type Cage, type Part } from '../lib/db'
 import { cageName, useSettings } from '../lib/settings'
 import { toast } from '../lib/toast'
 
@@ -35,8 +35,10 @@ export function BulkEdit({ ids, onClose }: { ids: string[]; onClose: (changed: b
     setBusy(true)
     const snap = await snapshot(ids)
     const at = Date.now()
-    if (Object.keys(changes).length) await db.parts.bulkUpdate(ids.map((key) => ({ key, changes: { ...changes, updatedAt: at } })))
-    if (whereUsed.trim()) await linkParts((await machineByName(whereUsed)).id, ids)
+    await withReason('Bulk edit', async () => {
+      if (Object.keys(changes).length) await db.parts.bulkUpdate(ids.map((key) => ({ key, changes: { ...changes, updatedAt: at } })))
+      if (whereUsed.trim()) await linkParts((await machineByName(whereUsed)).id, ids)
+    })
     toast(`Updated ${ids.length} parts`, { label: 'Undo', run: () => restoreSnapshot(snap) }, 8000)
     onClose(true)
   }

@@ -1,4 +1,4 @@
-import { db, machinesFromText, type ExtraPhoto, type CountEntry, type CountRun, type Machine, type Part, type PartMachine, type Todo, type Vendor } from './db'
+import { db, machinesFromText, withReason, type HistoryEntry, type ExtraPhoto, type CountEntry, type CountRun, type Machine, type Part, type PartMachine, type Todo, type Vendor } from './db'
 import { updateSettings, type Settings } from './settings'
 import { readZip, ZipWriter } from './zip'
 
@@ -17,12 +17,13 @@ interface Manifest {
   machines?: Machine[]
   partMachines?: PartMachine[]
   extraPhotos?: Omit<ExtraPhoto, 'full' | 'thumb'>[]
+  history?: HistoryEntry[]
 }
 
 export async function makeBackup(settings: Settings, onProgress?: (done: number, total: number) => void): Promise<Blob> {
   const [parts, runs, counts, vendors, todos, machines, partMachines, photoKeys] = await Promise.all([db.parts.toArray(), db.runs.toArray(), db.counts.toArray(), db.vendors.toArray(), db.todos.toArray(), db.machines.toArray(), db.partMachines.toArray(), db.photos.toCollection().primaryKeys()])
   const zip = new ZipWriter()
-  const manifest: Manifest = { format: FORMAT, version: 1, createdAt: Date.now(), settings, parts, runs, counts, vendors, todos, machines, partMachines }
+  const manifest: Manifest = { format: FORMAT, version: 1, createdAt: Date.now(), settings, parts, runs, counts, vendors, todos, machines, partMachines, history: await db.history.toArray() }
   const extraKeys = (await db.extraPhotos.toCollection().primaryKeys()) as number[]
   manifest.extraPhotos = []
   for (const k of extraKeys) {
@@ -64,8 +65,8 @@ export async function inspectBackup(file: Blob): Promise<{ info: BackupInfo; ent
 
 /** Replaces everything on this phone with the backup's contents. */
 export async function restoreBackup(entries: Map<string, Blob>, manifest: Manifest, onProgress?: (done: number, total: number) => void): Promise<void> {
-  await db.transaction('rw', [db.parts, db.photos, db.runs, db.counts, db.vendors, db.todos, db.machines, db.partMachines, db.extraPhotos], async () => {
-    await Promise.all([db.extraPhotos.clear(), db.parts.clear(), db.photos.clear(), db.runs.clear(), db.counts.clear(), db.vendors.clear(), db.todos.clear(), db.machines.clear(), db.partMachines.clear()])
+  await withReason(null, () => db.transaction('rw', [db.parts, db.photos, db.runs, db.counts, db.vendors, db.todos, db.machines, db.partMachines, db.extraPhotos, db.history], async () => {
+    await Promise.all([db.history.clear(), db.extraPhotos.clear(), db.parts.clear(), db.photos.clear(), db.runs.clear(), db.counts.clear(), db.vendors.clear(), db.todos.clear(), db.machines.clear(), db.partMachines.clear()])
     const parts = manifest.parts.map((p) => ({ ...p, whereUsed: p.whereUsed ?? '', vendor: p.vendor ?? '', vendorPn: p.vendorPn ?? '', leadTime: p.leadTime ?? '', altNumbers: p.altNumbers ?? '', critical: !!p.critical, specUrl: p.specUrl ?? '' }))
     if (manifest.machines) {
       await db.machines.bulkAdd(manifest.machines)
@@ -82,7 +83,8 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
     await db.todos.bulkAdd(manifest.todos ?? [])
     await db.runs.bulkAdd(manifest.runs)
     await db.counts.bulkAdd(manifest.counts)
-  })
+    await db.history.bulkAdd(manifest.history ?? [])
+  }))
   // Photos in small batches: reading is async (not allowed inside an IndexedDB transaction)
   // and thousands of photos must not all sit in memory at once.
   const withPhoto = manifest.parts.filter((p) => entries.has(`photos/${p.id}.jpg`) && entries.has(`thumbs/${p.id}.jpg`))

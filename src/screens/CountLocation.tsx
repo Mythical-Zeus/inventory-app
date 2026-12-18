@@ -5,7 +5,7 @@ import { toast } from '../lib/toast'
 import { Icon, Thumb } from '../components/Thumb'
 import { byLocation, db, locKey, natural, NO_LOCATION, recordCount, undoCount, type CountEntry, type Part, isActive } from '../lib/db'
 import { back, enc, go } from '../lib/router'
-import { cageName, useSettings } from '../lib/settings'
+import { cageName, needsRecount, useSettings } from '../lib/settings'
 
 export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   const settings = useSettings()
@@ -14,6 +14,22 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   const [lastHeard, setLastHeard] = useState('')
   const [skipped, setSkipped] = useState<string[]>([])
   const history = useRef<string[]>([])
+  // Parts whose first count was off: the first number, waiting for a second count.
+  const [recheck, setRecheck] = useState<Record<string, number>>({})
+  const blind = settings.blindCount
+
+  const submit = async (part: Part, n: number): Promise<'saved' | 'recount'> => {
+    const entry = live.current.data?.byPart?.get(part.id)
+    const expected = entry ? entry.expected : part.quantity
+    if (!entry && !(part.id in recheck) && needsRecount(settings, expected, n)) {
+      setRecheck((r) => ({ ...r, [part.id]: n }))
+      navigator.vibrate?.([80, 60, 80])
+      return 'recount'
+    }
+    setRecheck(({ [part.id]: _, ...r }) => r)
+    await recordCount(runId, part, n)
+    return 'saved'
+  }
   const data = useLiveQuery(async () => {
     const run = await db.runs.get(runId)
     if (!run) return { run: undefined }
@@ -33,8 +49,8 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   const parts0 = data?.run ? data.parts : undefined
   const current = parts0?.find((p) => !data!.byPart!.has(p.id) && !skipped.includes(p.id))
     ?? parts0?.find((p) => !data!.byPart!.has(p.id))
-  const live = useRef({ current, data })
-  live.current = { current, data }
+  const live = useRef({ current, data, submit: (async () => 'saved') as (p: Part, n: number) => Promise<'saved' | 'recount'>, blind: false })
+  live.current = { current, data, submit: (p, n) => submit(p, n), blind: settings.blindCount }
 
   useEffect(() => {
     if (!voice) return
@@ -57,11 +73,14 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
       }
       if (!current) return
       if (h.kind === 'skip') { setSkipped((s) => [...s.filter((x) => x !== current.id), current.id]); return }
+      if (h.kind === 'same' && live.current.blind) { setLastHeard('!Blind count: say the number'); return }
       const n = h.kind === 'same' ? (data.byPart.get(current.id)?.expected ?? current.quantity) : h.n
-      history.current.push(current.id)
-      setSkipped((s) => s.filter((x) => x !== current.id))
-      recordCount(runId, current, n)
-      navigator.vibrate?.(n === current.quantity ? 30 : [30, 60, 30])
+      live.current.submit(current, n).then((r) => {
+        if (r === 'recount') { setLastHeard(`!Heard “${alts[0]}”: doesn't match. Count again.`); return }
+        history.current.push(current.id)
+        setSkipped((s) => s.filter((x) => x !== current.id))
+        navigator.vibrate?.(live.current.blind || n === current.quantity ? 30 : [30, 60, 30])
+      })
     }, setVState)
     return () => { stop(); setVState('stopped') }
   }, [voice, runId])
@@ -106,7 +125,7 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
           <span className={`voice-dot ${vState === 'listening' ? 'on' : ''}`} />
           <div className="voice-text">
             <strong>{current ? `Say the count for ${current.partNumber || 'this part'}` : nextLoc ? 'Shelf done. Say “next”.' : 'All counted. Say “next” to finish.'}</strong>
-            <span className="muted small block">{lastHeard ? `Heard: “${lastHeard}”` : '“same” = matches · “skip” · “undo” · “next” · “stop”'}</span>
+            <span className="muted small block">{lastHeard ? (lastHeard.startsWith('!') ? lastHeard.slice(1) : `Heard: “${lastHeard}”`) : '“same” = matches · “skip” · “undo” · “next” · “stop”'}</span>
           </div>
         </div>
       )}
@@ -115,7 +134,7 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
 
       <ul className="list">
         {parts.map((p) => (
-          <CountRow key={p.id} runId={runId} part={p} entry={byPart.get(p.id)} active={voice && current?.id === p.id} />
+          <CountRow key={p.id} runId={runId} part={p} entry={byPart.get(p.id)} active={voice && current?.id === p.id} blind={blind} first={recheck[p.id]} onSubmit={submit} />
         ))}
       </ul>
 
@@ -141,24 +160,28 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   )
 }
 
-function CountRow({ runId, part, entry, active }: { runId: string; part: Part; entry?: CountEntry; active?: boolean }) {
+function CountRow({ runId, part, entry, active, blind, first, onSubmit }: {
+  runId: string; part: Part; entry?: CountEntry; active?: boolean; blind: boolean; first?: number
+  onSubmit: (p: Part, n: number) => Promise<'saved' | 'recount'>
+}) {
   const [value, setValue] = useState('')
   const [editing, setEditing] = useState(false)
   const expected = entry ? entry.expected : part.quantity
 
   const commit = async () => {
+    if (value.trim() === '' && (blind || first !== undefined)) return
     const v = value.trim() === '' ? expected : Number(value)
     if (!Number.isFinite(v) || v < 0) return
-    await recordCount(runId, part, v)
+    const r = await onSubmit(part, v)
     setValue('')
-    setEditing(false)
+    if (r === 'saved') setEditing(false)
   }
 
   const counted = entry && !editing
   const diff = entry ? entry.counted - entry.expected : 0
 
   return (
-    <li id={'cr-' + part.id} className={`count-row ${counted ? (diff === 0 ? 'match' : 'off') : ''} ${active ? 'voice-active' : ''}`}>
+    <li id={'cr-' + part.id} className={`count-row ${counted ? (diff === 0 ? 'match' : 'off') : first !== undefined ? 'recheck' : ''} ${active ? 'voice-active' : ''}`}>
       <button className="count-info" onClick={() => go(`/part/${part.id}`)}>
         <Thumb partId={part.id} hasPhoto={part.hasPhoto} />
         <div className="row-main">
@@ -168,6 +191,12 @@ function CountRow({ runId, part, entry, active }: { runId: string; part: Part; e
             {counted ? (
               diff === 0 ? <span className="ok">✓ Matches {entry.expected} {part.uom}</span>
                 : <span className="off-text">Was {entry.expected} → now {entry.counted} ({diff > 0 ? '+' : ''}{diff})</span>
+            ) : first !== undefined ? (
+              <span className="off-text recount-msg">
+                {blind ? `You counted ${first}. That doesn't match the record. Count again.` : `You counted ${first}, expected ${expected}. Count again.`}
+              </span>
+            ) : blind ? (
+              <span className="muted">Not counted yet</span>
             ) : (
               <span>Expected <strong className="exp">{expected}</strong> {part.uom}</span>
             )}
@@ -188,13 +217,13 @@ function CountRow({ runId, part, entry, active }: { runId: string; part: Part; e
             inputMode="decimal"
             min={0}
             step="any"
-            placeholder={String(expected)}
+            placeholder={blind || first !== undefined ? 'Qty' : String(expected)}
             value={value}
             onChange={(e) => setValue(e.target.value)}
             aria-label={`Counted quantity for ${part.partNumber}`}
             enterKeyHint="done"
           />
-          <button type="submit" className="confirm" aria-label={value ? 'Save count' : `Confirm ${expected}`}>
+          <button type="submit" className="confirm" disabled={!value && (blind || first !== undefined)} aria-label={value ? 'Save count' : blind ? 'Enter a count' : `Confirm ${expected}`}>
             <Icon name="check" size={26} />
           </button>
         </form>

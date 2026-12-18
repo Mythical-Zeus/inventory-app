@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { Icon } from '../components/Thumb'
-import { db, emptyMachine, natural, type Machine } from '../lib/db'
+import { db, emptyMachine, natural, withReason, type Machine } from '../lib/db'
 import { deleteMachine, restoreMachine, saveMachine } from '../lib/machines'
 import { back, go } from '../lib/router'
 import { toast } from '../lib/toast'
@@ -47,7 +47,7 @@ export function MachineEdit({ id }: { id?: string }) {
   const onDelete = async () => {
     const retired = retire ? onlyHere : []
     const d = await deleteMachine(m.id)
-    if (retired.length) await db.parts.bulkUpdate(retired.map((key) => ({ key, changes: { obsolete: true, updatedAt: Date.now() } })))
+    if (retired.length) await withReason('Machine deleted', () => db.parts.bulkUpdate(retired.map((key) => ({ key, changes: { obsolete: true, updatedAt: Date.now() } }))))
     go('/equipment', true)
     if (d) toast(`Deleted ${d.machine.name}${retired.length ? ` · ${retired.length} part${retired.length === 1 ? '' : 's'} marked obsolete` : ''}`, {
       label: 'Undo',

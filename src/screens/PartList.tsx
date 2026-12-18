@@ -52,6 +52,8 @@ export function PartList() {
     return searching ? searchParts(inCage, deferred) : sortParts(inCage.filter((p) => !p.obsolete), settings.listSort)
   }, [parts, cage, deferred, searching, settings.listSort, showObsolete])
 
+  const pinned = useMemo(() => (parts && !searching ? sortParts(parts.filter((p) => p.pinned), 'pn') : []), [parts, searching])
+
   const recent = useMemo(() => {
     if (!parts || searching) return []
     const byId = new Map(parts.map((p) => [p.id, p]))
@@ -140,6 +142,17 @@ export function PartList() {
         ))}
         {obsoleteCount > 0 && <button className={showObsolete ? 'chip on' : 'chip'} onClick={() => setShowObsolete(!showObsolete)}>Obsolete ({obsoleteCount})</button>}
       </div>
+
+      {pinned.length > 0 && (
+        <div className="recent">
+          <span className="recent-label"><Icon name="pushpin" size={14} /></span>
+          <div className="recent-strip">
+            {pinned.map((p) => (
+              <button key={p.id} className="recent-chip pin-chip" onClick={() => go(`/part/${p.id}`)}>{p.partNumber || p.description}</button>
+            ))}
+          </div>
+        </div>
+      )}
 
       {recent.length > 0 && (
         <div className="recent">

@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { CAGES, db, natural, savePart, type Cage, type Part } from '../lib/db'
+import { CAGES, db, natural, savePart, withReason, type Cage, type Part } from '../lib/db'
 import { cageName, useSettings } from '../lib/settings'
 import { toast } from '../lib/toast'
 
@@ -21,7 +21,7 @@ export function MoveSheet({ part, onClose }: { part: Part; onClose: () => void }
     const target = to.trim()
     if (!target && cage === part.cage) return
     const before = { cage: part.cage, location: part.location }
-    await savePart({ ...part, cage, location: target })
+    await withReason('Moved', () => savePart({ ...part, cage, location: target }))
     onClose()
     toast(`Moved to ${cageName(settings, cage)} · ${target || 'no location'}`, { label: 'Undo', run: async () => { const cur = await db.parts.get(part.id); if (cur) await savePart({ ...cur, ...before }) } }, 7000)
   }

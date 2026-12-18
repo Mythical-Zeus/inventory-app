@@ -5,7 +5,7 @@ import { NfcButton } from '../components/NfcButton'
 import { shelfUrl } from '../lib/labels'
 import { toast } from '../lib/toast'
 import { Icon, Thumb } from '../components/Thumb'
-import { CAGES, db, natural, restoreSnapshot, snapshot, startRun, type Cage } from '../lib/db'
+import { CAGES, db, natural, restoreSnapshot, snapshot, startRun, withReason, type Cage } from '../lib/db'
 import { back, enc, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 
@@ -24,7 +24,7 @@ export function Shelf({ cage, loc }: { cage: string; loc: string }) {
     const snap = await snapshot(ids)
     const at = Date.now()
     const target = parts?.[0]?.location.trim() || loc
-    await db.parts.bulkUpdate(ids.map((key) => ({ key, changes: { cage: cage as Cage, location: target, updatedAt: at } })))
+    await withReason('Moved', () => db.parts.bulkUpdate(ids.map((key) => ({ key, changes: { cage: cage as Cage, location: target, updatedAt: at } }))))
     toast(`Moved ${ids.length} part${ids.length === 1 ? '' : 's'} here`, { label: 'Undo', run: () => restoreSnapshot(snap) }, 8000)
   }
 

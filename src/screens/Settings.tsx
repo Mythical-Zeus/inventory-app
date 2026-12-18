@@ -73,6 +73,27 @@ export function Settings() {
         </select>
       </div>
 
+      <div className="card toggle-row">
+        <div>
+          <strong>Blind count</strong>
+          <span className="muted small block">Hide the expected quantity while counting, so you count what's really there</span>
+        </div>
+        <button className={`switch ${s.blindCount ? 'on' : ''}`} role="switch" aria-checked={s.blindCount} aria-label="Blind count" onClick={() => updateSettings({ blindCount: !s.blindCount })}><span /></button>
+      </div>
+      <div className="card toggle-row">
+        <div>
+          <strong>Ask for a recount when off by</strong>
+          <span className="muted small block">The first count isn't saved; count again and the second one is</span>
+        </div>
+        <select className="days-select" value={s.recountOver} onChange={(e) => updateSettings({ recountOver: Number(e.target.value) })} aria-label="Recount when off by">
+          <option value={-1}>Never</option>
+          <option value={0}>Any amount</option>
+          <option value={5}>Over 5%</option>
+          <option value={10}>Over 10%</option>
+          <option value={25}>Over 25%</option>
+        </select>
+      </div>
+
       <LockSettings />
 
       <h2 className="section-title">Supplier search buttons</h2>

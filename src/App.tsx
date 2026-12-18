@@ -16,6 +16,7 @@ import { Cleanup } from './screens/Cleanup'
 import { Dupes } from './screens/Dupes'
 import { Due } from './screens/Due'
 import { Equipment } from './screens/Equipment'
+import { Converter } from './screens/Converter'
 import { MachineDetail } from './screens/MachineDetail'
 import { MachineEdit } from './screens/MachineEdit'
 import { PhotoWalk } from './screens/PhotoWalk'
@@ -68,6 +69,8 @@ function Screen() {
       return <CountLocation key={route.id + route.loc} runId={route.id} loc={route.loc} />
     case 'cleanup':
       return <Cleanup />
+    case 'converter':
+      return <Converter />
     case 'equipment':
       return <Equipment />
     case 'machine':

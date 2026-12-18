@@ -25,6 +25,7 @@ No paid services. All data lives on the phone; the master CSV syncs with Google 
 | Supplier search buttons (editable list), move a part / move parts onto a shelf, in-app QR scanning of labels, label text kept for search, obsolete flag | ✅ |
 | Fill from photo: reads a nameplate / box label (text + barcodes, on the phone) and suggests part #, maker, description and specs for review | ✅ |
 | NFC tags for parts, shelves and machines (write in-app, tap to open); count by voice; fingerprint lock (screen gate, not encryption); Bluetooth/USB barcode scanner input | ✅ |
+| Part history (counts, quantity changes, moves, edits, imports, merges), blind count, recount prompt when a count is off, pinned parts, unit converter | ✅ |
 
 Out of scope: check-in/out, low-stock alerts, reorder lists, POs, receiving, cost, reports, work orders, multiple users.
 

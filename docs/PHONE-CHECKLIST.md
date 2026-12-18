@@ -55,3 +55,10 @@ Things that can only be tested on the real phone. Note anything that fails and s
 30. [ ] **Count by voice:** start a count, open a shelf, tap the mic at the top. Say a number for the highlighted part, "same" if it matches, "skip", "undo", "next" for the next shelf, "stop" to finish. Try it in the noisy part of the plant. If it stops right away with no signal in the cage, tell me: some phones need a connection for speech.
 31. [ ] **Fingerprint lock:** More → Settings → **Fingerprint lock** on. Leave the app for longer than the time you picked, come back; it should ask for your fingerprint. It keeps people out of the app; it does not encrypt the data. Back up first, just in case.
 32. [ ] **Barcode scanner (optional):** pair a Bluetooth scanner in keyboard mode. On any screen, scan a QR label: it opens it. Scan a part # barcode: it searches Parts and opens the part if there's exactly one match.
+
+## Added in 0.14.0
+33. [ ] **History:** open a part you've counted or edited and scroll to **History**. Counts, + / − changes, moves and edits should be listed with dates. Changes made before 0.14.0 aren't there; only the date the part was added is.
+34. [ ] **Recount prompt:** on by default at 10%. Count a part well off its expected quantity: the first number isn't saved and the row asks you to count again; the second number is saved. Change or turn it off in More → Settings → Counting.
+35. [ ] **Blind count:** turn on in More → Settings → Counting. The count screen no longer shows expected quantities, and ✓ needs a number. Try a shelf both ways and see which you trust more.
+36. [ ] **Pin:** on a part you use a lot, tap the pin at the top. It appears in a row at the top of Parts. Tap the pin again to remove it.
+37. [ ] **Converter:** More → Converter. Type 3/8 in inches (fractions work), try mm to inches, psi to bar, ft·lb to N·m.

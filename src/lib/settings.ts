@@ -21,6 +21,10 @@ export interface Settings {
   /** Fingerprint lock: the registered credential, and minutes away before it locks again. */
   lockCred?: string
   lockAfterMin: number
+  /** Hide the expected quantity while counting. */
+  blindCount: boolean
+  /** Ask for a second count when off by more than this % (0 = any difference, -1 = never). */
+  recountOver: number
 }
 
 const KEY = 'inv.settings'
@@ -35,6 +39,14 @@ const defaults: Settings = {
   criticalDays: 30,
   suppliers: DEFAULT_SUPPLIERS,
   lockAfterMin: 5,
+  blindCount: false,
+  recountOver: 10,
+}
+
+/** True when a count is far enough off the record to ask for a second count. */
+export function needsRecount(s: Pick<Settings, 'recountOver'>, expected: number, counted: number): boolean {
+  if (s.recountOver < 0 || counted === expected) return false
+  return Math.abs(counted - expected) > (expected * s.recountOver) / 100
 }
 
 let current: Settings = load()

@@ -1,4 +1,4 @@
-import { CAGES, db, machineNames, newId, type Cage, type Part } from './db'
+import { CAGES, db, machineNames, newId, type Cage, type Part, withReason } from './db'
 import { setPartMachinesByNames } from './machines'
 import { parseCsv, toCsv } from './csv'
 import { cageName, type Settings } from './settings'
@@ -146,6 +146,10 @@ export async function planImport(parsed: ParsedCsv): Promise<ImportPlan> {
 }
 
 export async function applyImport(plan: ImportPlan, deleteMissing: boolean): Promise<void> {
+  await withReason('CSV import', () => importNow(plan, deleteMissing))
+}
+
+async function importNow(plan: ImportPlan, deleteMissing: boolean): Promise<void> {
   const now = Date.now()
   await db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines, db.extraPhotos], async () => {
     if (plan.add.length)

@@ -6,6 +6,7 @@ export type Route =
   | { name: 'edit'; id: string }
   | { name: 'new'; cage?: string; loc?: string; fill?: boolean; machine?: string }
   | { name: 'equipment' }
+  | { name: 'converter' }
   | { name: 'machine'; id: string }
   | { name: 'machineEdit'; id?: string }
   | { name: 'settings' }
@@ -34,6 +35,7 @@ function parse(hash: string): Route {
   if (a === 'edit' && b) return { name: 'edit', id: b }
   if (a === 'new') return { name: 'new', cage: q.get('cage') ?? undefined, loc: q.get('loc') ?? undefined, fill: q.get('fill') === '1', machine: q.get('machine') ?? undefined }
   if (a === 'equipment') return { name: 'equipment' }
+  if (a === 'converter') return { name: 'converter' }
   if (a === 'machine' && b === 'new') return { name: 'machineEdit' }
   if (a === 'machine' && b && c === 'edit') return { name: 'machineEdit', id: b }
   if (a === 'machine' && b) return { name: 'machine', id: b }

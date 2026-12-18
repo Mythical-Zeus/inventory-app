@@ -14,7 +14,7 @@ export interface Part {
   quantity: number
   uom: string
   notes: string
-  /** Free text: what machine / line this part fits. */
+  /** Machines this part is used on, as text ("Mixer 3; Line 2 conveyor"). Kept in step with the machine links. */
   whereUsed: string
   vendor: string
   vendorPn: string
@@ -73,6 +73,33 @@ export interface Todo {
   doneAt?: number
 }
 
+/** A machine, line or asset that parts are used on. */
+export interface Machine {
+  id: string
+  name: string
+  /** Line, building or room. */
+  area: string
+  /** Asset # in Maintenance Connection. */
+  assetNo: string
+  make: string
+  model: string
+  serial: string
+  notes: string
+  createdAt: number
+  updatedAt: number
+}
+
+/** "This part is used on this machine", with how many it takes. */
+export interface PartMachine {
+  id?: number
+  partId: string
+  machineId: string
+  /** How many the machine uses (free text: "2", "1 set"). */
+  qty: string
+  /** Where on the machine ("drive end", "gearbox input"). */
+  note: string
+}
+
 export const db = new Dexie('inventory') as Dexie & {
   parts: EntityTable<Part, 'id'>
   photos: EntityTable<Photo, 'partId'>
@@ -80,6 +107,8 @@ export const db = new Dexie('inventory') as Dexie & {
   counts: EntityTable<CountEntry, 'id'>
   vendors: EntityTable<Vendor, 'name'>
   todos: EntityTable<Todo, 'id'>
+  machines: EntityTable<Machine, 'id'>
+  partMachines: EntityTable<PartMachine, 'id'>
 }
 
 db.version(1).stores({
@@ -107,6 +136,52 @@ db.version(4).stores({}).upgrade((tx) =>
     p.specUrl ??= ''
   }),
 )
+
+// Machines: whatever was typed in "Where used" becomes machines, linked to the parts.
+db.version(5)
+  .stores({ machines: 'id, name, area', partMachines: '++id, partId, machineId, &[partId+machineId]' })
+  .upgrade(async (tx) => {
+    const parts: Part[] = await tx.table('parts').toArray()
+    const { machines, links, texts } = machinesFromText(parts)
+    await tx.table('machines').bulkAdd(machines)
+    await tx.table('partMachines').bulkAdd(links)
+    for (const [id, whereUsed] of texts) await tx.table('parts').update(id, { whereUsed })
+  })
+
+/** Splits "Where used" text into machine names. Only ; and new lines separate (names may contain commas or slashes). */
+export const machineNames = (s: string | undefined) => [...new Set((s ?? '').split(/[;\n]+/).map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean))]
+
+/** Builds machines and links from parts' "Where used" text (upgrade, old backups). Same name, any case = one machine. */
+export function machinesFromText(parts: Part[], existing: Machine[] = []) {
+  const byName = new Map(existing.map((m) => [m.name.toLowerCase(), m]))
+  const machines: Machine[] = []
+  const links: PartMachine[] = []
+  const texts = new Map<string, string>()
+  for (const p of parts) {
+    const names = machineNames(p.whereUsed)
+    if (!names.length) continue
+    const used: string[] = []
+    for (const n of names) {
+      let m = byName.get(n.toLowerCase())
+      if (!m) {
+        m = emptyMachine(n)
+        byName.set(n.toLowerCase(), m)
+        machines.push(m)
+      }
+      if (!used.includes(m.name)) {
+        used.push(m.name)
+        links.push({ partId: p.id, machineId: m.id, qty: '', note: '' })
+      }
+    }
+    texts.set(p.id, used.sort(natural).join('; '))
+  }
+  return { machines, links, texts }
+}
+
+export function emptyMachine(name = ''): Machine {
+  const now = Date.now()
+  return { id: newId(), name, area: '', assetNo: '', make: '', model: '', serial: '', notes: '', createdAt: now, updatedAt: now }
+}
 
 export function newId(): string {
   // Short, URL/QR friendly, collision-safe for a single user's dataset.
@@ -144,27 +219,30 @@ export async function savePart(part: Part): Promise<void> {
   await db.parts.put({ ...part, updatedAt: Date.now() })
 }
 
-export interface DeletedPart { part: Part; photo?: Photo; counts: CountEntry[] }
+export interface DeletedPart { part: Part; photo?: Photo; counts: CountEntry[]; links?: PartMachine[] }
 
 /** Deletes a part and returns everything removed, so it can be undone. */
 export async function deletePart(id: string): Promise<DeletedPart | undefined> {
-  return db.transaction('rw', db.parts, db.photos, db.counts, async () => {
+  return db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines], async () => {
     const part = await db.parts.get(id)
     if (!part) return undefined
     const photo = await db.photos.get(id)
     const counts = await db.counts.where('partId').equals(id).toArray()
+    const links = await db.partMachines.where('partId').equals(id).toArray()
     await db.parts.delete(id)
     await db.photos.delete(id)
     await db.counts.where('partId').equals(id).delete()
-    return { part, photo, counts }
+    await db.partMachines.where('partId').equals(id).delete()
+    return { part, photo, counts, links }
   })
 }
 
 export async function restorePart(d: DeletedPart): Promise<void> {
-  await db.transaction('rw', db.parts, db.photos, db.counts, async () => {
+  await db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines], async () => {
     await db.parts.put(d.part)
     if (d.photo) await db.photos.put(d.photo)
     if (d.counts.length) await db.counts.bulkPut(d.counts)
+    if (d.links?.length) await db.partMachines.bulkPut(d.links)
   })
 }
 
@@ -240,22 +318,25 @@ export async function requestPersistentStorage(): Promise<boolean> {
 
 export const splitAlts = (s: string | undefined) => (s ?? '').split(/[;,\n]+/).map((x) => x.trim()).filter(Boolean)
 
-export interface PartSnapshot { parts: Part[]; photos: Photo[]; counts: CountEntry[]; todos: Todo[] }
+export interface PartSnapshot { parts: Part[]; photos: Photo[]; counts: CountEntry[]; todos: Todo[]; links: PartMachine[] }
 
 /** Everything about these parts, so a merge or bulk change can be undone. */
 export async function snapshot(ids: string[]): Promise<PartSnapshot> {
-  const [parts, photos, counts, todos] = await Promise.all([
+  const [parts, photos, counts, todos, links] = await Promise.all([
     db.parts.bulkGet(ids),
     db.photos.bulkGet(ids),
     db.counts.where('partId').anyOf(ids).toArray(),
     db.todos.filter((t) => !!t.partId && ids.includes(t.partId)).toArray(),
+    db.partMachines.where('partId').anyOf(ids).toArray(),
   ])
-  return { parts: parts.filter((p): p is Part => !!p), photos: photos.filter((p): p is Photo => !!p), counts, todos }
+  return { parts: parts.filter((p): p is Part => !!p), photos: photos.filter((p): p is Photo => !!p), counts, todos, links }
 }
 
 export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []): Promise<void> {
-  await db.transaction('rw', [db.parts, db.photos, db.counts, db.todos], async () => {
+  await db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines], async () => {
     for (const id of alsoRemove) await db.photos.delete(id)
+    await db.partMachines.where('partId').anyOf([...s.parts.map((p) => p.id), ...alsoRemove]).delete()
+    await db.partMachines.bulkPut(s.links ?? [])
     await db.parts.bulkPut(s.parts)
     await db.photos.bulkPut(s.photos)
     await db.counts.bulkPut(s.counts)
@@ -269,11 +350,11 @@ export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []
  */
 export async function mergeParts(keepId: string, others: string[]): Promise<PartSnapshot> {
   const snap = await snapshot([keepId, ...others])
-  await db.transaction('rw', [db.parts, db.photos, db.counts, db.todos], async () => {
+  await db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.machines], async () => {
     const keep = (await db.parts.get(keepId))!
     const rest = (await db.parts.bulkGet(others)).filter((p): p is Part => !!p)
     const merged: Part = { ...keep }
-    const textFields = ['partNumber', 'description', 'manufacturer', 'mfrPartNumber', 'location', 'uom', 'whereUsed', 'vendor', 'vendorPn', 'leadTime', 'specUrl'] as const
+    const textFields = ['partNumber', 'description', 'manufacturer', 'mfrPartNumber', 'location', 'uom', 'vendor', 'vendorPn', 'leadTime', 'specUrl'] as const
     for (const o of rest) {
       merged.quantity += o.quantity
       for (const f of textFields) if (!merged[f]?.trim() && o[f]?.trim()) merged[f] = o[f]
@@ -295,8 +376,22 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
     await db.parts.put(merged)
     await db.counts.where('partId').anyOf(others).modify({ partId: keepId })
     await db.todos.filter((t) => !!t.partId && others.includes(t.partId)).modify({ partId: keepId })
+    // Machine links move to the kept part (once per machine).
+    const kept = new Set((await db.partMachines.where('partId').equals(keepId).toArray()).map((l) => l.machineId))
+    for (const l of await db.partMachines.where('partId').anyOf(others).toArray()) {
+      if (kept.has(l.machineId)) await db.partMachines.delete(l.id!)
+      else { await db.partMachines.update(l.id!, { partId: keepId }); kept.add(l.machineId) }
+    }
+    await db.parts.update(keepId, { whereUsed: await whereUsedText(keepId) })
     await db.parts.bulkDelete(others)
     await db.photos.bulkDelete(others)
   })
   return snap
+}
+
+/** The part's "Where used" text, from its machine links. Call inside a transaction that includes parts, partMachines, machines. */
+export async function whereUsedText(partId: string): Promise<string> {
+  const links = await db.partMachines.where('partId').equals(partId).toArray()
+  const ms = await db.machines.bulkGet(links.map((l) => l.machineId))
+  return ms.filter((m): m is Machine => !!m).map((m) => m.name).sort(natural).join('; ')
 }

@@ -1,5 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { MachinePicker } from '../components/Pickers'
+import { linkParts, unlink } from '../lib/machines'
 import { noteViewed } from '../lib/recent'
 import { Icon, Thumb } from '../components/Thumb'
 import { db, savePart, splitAlts } from '../lib/db'
@@ -14,6 +16,12 @@ export function PartDetail({ id }: { id: string }) {
     if (part) noteViewed(part.id)
   }, [part?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const history = useLiveQuery(() => db.counts.where('partId').equals(id).reverse().sortBy('at'), [id], [])
+  const [pickMachines, setPickMachines] = useState(false)
+  const machines = useLiveQuery(async () => {
+    const links = await db.partMachines.where('partId').equals(id).toArray()
+    const ms = await db.machines.bulkGet(links.map((l) => l.machineId))
+    return links.flatMap((l, i) => (ms[i] ? [{ ...ms[i]!, qty: l.qty }] : [])).sort((a, b) => a.name.localeCompare(b.name))
+  }, [id])
 
   if (part === null) return <div className="screen" />
   if (!part)
@@ -58,7 +66,12 @@ export function PartDetail({ id }: { id: string }) {
           <span>{cageName(settings, part.cage)}</span>
           {part.location && <><span className="dot">·</span><span>{part.location}</span></>}
         </div>
-        {part.whereUsed && <div className="used-on"><Icon name="wrench" size={16} /> Used on: {part.whereUsed}</div>}
+        <div className="machine-chips">
+          {(machines ?? []).map((m) => (
+            <button key={m.id} className="machine-chip" onClick={() => go(`/machine/${m.id}`)}><Icon name="wrench" size={14} /> {m.name}{m.qty ? ` · uses ${m.qty}` : ''}</button>
+          ))}
+          <button className="machine-chip add" onClick={() => setPickMachines(true)}><Icon name="plus" size={14} /> {machines?.length ? 'Machine' : 'Used on…'}</button>
+        </div>
         {splitAlts(part.altNumbers).length > 0 && (
           <div className="alts">
             <span className="muted small">Also known as</span>
@@ -127,6 +140,13 @@ export function PartDetail({ id }: { id: string }) {
             })}
           </section>
         </>
+      )}
+      {pickMachines && (
+        <MachinePicker
+          selected={(machines ?? []).map((m) => m.id)}
+          onToggle={(mid, on) => (on ? linkParts(mid, [id]) : unlink(id, mid))}
+          onClose={() => setPickMachines(false)}
+        />
       )}
     </div>
   )

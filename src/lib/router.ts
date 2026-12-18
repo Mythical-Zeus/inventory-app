@@ -4,13 +4,16 @@ export type Route =
   | { name: 'list' }
   | { name: 'part'; id: string }
   | { name: 'edit'; id: string }
-  | { name: 'new'; cage?: string; loc?: string; fill?: boolean }
+  | { name: 'new'; cage?: string; loc?: string; fill?: boolean; machine?: string }
+  | { name: 'equipment' }
+  | { name: 'machine'; id: string }
+  | { name: 'machineEdit'; id?: string }
   | { name: 'settings' }
   | { name: 'count' }
   | { name: 'run'; id: string }
   | { name: 'loc'; id: string; loc: string }
   | { name: 'runSummary'; id: string }
-  | { name: 'labels'; ids?: string[] }
+  | { name: 'labels'; ids?: string[]; machines?: string[] }
   | { name: 'data' }
   | { name: 'scan' }
   | { name: 'more' }
@@ -29,7 +32,11 @@ function parse(hash: string): Route {
   const [, a, b, c, d] = path.split('/').map(decodeURIComponent)
   if (a === 'part' && b) return { name: 'part', id: b }
   if (a === 'edit' && b) return { name: 'edit', id: b }
-  if (a === 'new') return { name: 'new', cage: q.get('cage') ?? undefined, loc: q.get('loc') ?? undefined, fill: q.get('fill') === '1' }
+  if (a === 'new') return { name: 'new', cage: q.get('cage') ?? undefined, loc: q.get('loc') ?? undefined, fill: q.get('fill') === '1', machine: q.get('machine') ?? undefined }
+  if (a === 'equipment') return { name: 'equipment' }
+  if (a === 'machine' && b === 'new') return { name: 'machineEdit' }
+  if (a === 'machine' && b && c === 'edit') return { name: 'machineEdit', id: b }
+  if (a === 'machine' && b) return { name: 'machine', id: b }
   if (a === 'settings') return { name: 'settings' }
   if (a === 'data') return { name: 'data' }
   if (a === 'scan') return { name: 'scan' }
@@ -46,7 +53,7 @@ function parse(hash: string): Route {
   if (a === 'count' && b && c === 'loc' && d !== undefined) return { name: 'loc', id: b, loc: d }
   if (a === 'count' && b) return { name: 'run', id: b }
   if (a === 'count') return { name: 'count' }
-  if (a === 'labels') return { name: 'labels', ids: q.get('ids')?.split(',').filter(Boolean) }
+  if (a === 'labels') return { name: 'labels', ids: q.get('ids')?.split(',').filter(Boolean), machines: q.get('machines')?.split(',').filter(Boolean) }
   return { name: 'list' }
 }
 

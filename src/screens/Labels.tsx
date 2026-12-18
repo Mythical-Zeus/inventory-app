@@ -4,14 +4,15 @@ import { TabBar } from '../components/TabBar'
 import { Icon } from '../components/Thumb'
 import { byLocation, CAGES, db, locKey, markLabelled, natural, type Cage, type Part } from '../lib/db'
 import { shareOrDownload } from '../lib/files'
-import { buildLabelPdf, buildShelfPdf, PER_SHEET, SHEET, type ShelfItem } from '../lib/labels'
+import { buildLabelPdf, buildMachinePdf, buildShelfPdf, PER_SHEET, SHEET, type MachineItem, type ShelfItem } from '../lib/labels'
+import { back } from '../lib/router'
 import { searchParts } from '../lib/search'
 import { cageName, useSettings } from '../lib/settings'
 
 const PAGE = 80
 const shelfOrder = (a: Part, b: Part) => a.cage.localeCompare(b.cage) || byLocation(locKey(a), locKey(b)) || natural(a.partNumber, b.partNumber)
 
-export function Labels({ initialIds }: { initialIds?: string[] }) {
+export function Labels({ initialIds, initialMachines }: { initialIds?: string[]; initialMachines?: string[] }) {
   const settings = useSettings()
   const parts = useLiveQuery(() => db.parts.toArray(), [])
   const [selected, setSelected] = useState<Set<string>>(() => new Set(initialIds))
@@ -22,7 +23,8 @@ export function Labels({ initialIds }: { initialIds?: string[] }) {
   const [skip, setSkip] = useState(0)
   const [busy, setBusy] = useState(false)
   const [pdf, setPdf] = useState<{ blob: Blob; url: string; ids: string[]; count: number }>()
-  const [mode, setMode] = useState<'parts' | 'shelves'>('parts')
+  const [mode, setMode] = useState<'parts' | 'shelves' | 'machines'>(initialMachines?.length ? 'machines' : 'parts')
+  const [machSel, setMachSel] = useState<Set<string>>(() => new Set(initialMachines))
   const [shelfSel, setShelfSel] = useState<Set<string>>(new Set())
   const q = useDeferredValue(query)
 
@@ -51,6 +53,18 @@ export function Labels({ initialIds }: { initialIds?: string[] }) {
   }, [parts, cage, q, settings])
   const shelfKey = (sh: ShelfItem) => `${sh.cage}|${sh.location}`
 
+  const machinesAll = useLiveQuery(async () => {
+    const [ms, links] = await Promise.all([db.machines.toArray(), db.partMachines.toArray()])
+    const n = new Map<string, number>()
+    for (const l of links) n.set(l.machineId, (n.get(l.machineId) ?? 0) + 1)
+    return ms.map((m): MachineItem => ({ id: m.id, name: m.name, sub: [m.area, m.assetNo && `Asset ${m.assetNo}`].filter(Boolean).join(' · '), count: n.get(m.id) ?? 0 }))
+      .sort((a, b) => natural(a.sub, b.sub) || natural(a.name, b.name))
+  }, [])
+  const machines = useMemo(() => {
+    const t = q.trim().toLowerCase()
+    return (machinesAll ?? []).filter((m) => !t || `${m.name} ${m.sub}`.toLowerCase().includes(t))
+  }, [machinesAll, q])
+
   const allShownSelected = shown.length > 0 && shown.every((p) => selected.has(p.id))
   const toggle = (id: string) =>
     setSelected((s) => {
@@ -66,7 +80,7 @@ export function Labels({ initialIds }: { initialIds?: string[] }) {
       return n
     })
 
-  const count = mode === 'parts' ? selected.size : shelfSel.size
+  const count = mode === 'parts' ? selected.size : mode === 'shelves' ? shelfSel.size : machSel.size
   const sheets = Math.ceil((count + skip) / PER_SHEET)
   const nudge = { dx: settings.labelDx, dy: settings.labelDy }
 
@@ -79,8 +93,10 @@ export function Labels({ initialIds }: { initialIds?: string[] }) {
         const chosen = parts.filter((p) => selected.has(p.id)).sort(shelfOrder)
         blob = await buildLabelPdf(chosen.map((p) => ({ part: p, cageLabel: cageName(settings, p.cage) })), skip, nudge)
         ids = chosen.map((p) => p.id)
-      } else {
+      } else if (mode === 'shelves') {
         blob = await buildShelfPdf(shelves.filter((sh) => shelfSel.has(shelfKey(sh))), skip, nudge)
+      } else {
+        blob = await buildMachinePdf((machinesAll ?? []).filter((m) => machSel.has(m.id)), skip, nudge)
       }
       if (pdf) URL.revokeObjectURL(pdf.url)
       setPdf({ blob, url: URL.createObjectURL(blob), ids, count })
@@ -101,6 +117,7 @@ export function Labels({ initialIds }: { initialIds?: string[] }) {
     setPdf(undefined)
     setSelected(new Set())
     setShelfSel(new Set())
+    setMachSel(new Set())
     setSkip(0)
   }
 
@@ -111,21 +128,24 @@ export function Labels({ initialIds }: { initialIds?: string[] }) {
   return (
     <div className="screen with-tabs">
       <header className="topbar">
+        <button className="icon-btn" onClick={() => back('/more')} aria-label="Back"><Icon name="back" /></button>
         <h1>Labels</h1>
-        {count > 0 && <button className="btn ghost small" onClick={() => (mode === 'parts' ? setSelected(new Set()) : setShelfSel(new Set()))}>Clear</button>}
+        {count > 0 && <button className="btn ghost small" onClick={() => (mode === 'parts' ? setSelected(new Set()) : mode === 'shelves' ? setShelfSel(new Set()) : setMachSel(new Set()))}>Clear</button>}
       </header>
 
       <div className="seg mode-seg">
-        <button className={mode === 'parts' ? 'on' : ''} onClick={() => { setMode('parts'); setSkip(0) }}>Part labels</button>
-        <button className={mode === 'shelves' ? 'on' : ''} onClick={() => { setMode('shelves'); setSkip(0) }}>Shelf labels</button>
+        <button className={mode === 'parts' ? 'on' : ''} onClick={() => { setMode('parts'); setSkip(0) }}>Parts</button>
+        <button className={mode === 'shelves' ? 'on' : ''} onClick={() => { setMode('shelves'); setSkip(0) }}>Shelves</button>
+        <button className={mode === 'machines' ? 'on' : ''} onClick={() => { setMode('machines'); setSkip(0) }}>Machines</button>
       </div>
 
       <div className="search">
         <Icon name="search" size={20} />
-        <input type="search" placeholder={mode === 'parts' ? 'Find parts to label…' : 'Find a shelf / location…'} value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE) }} autoComplete="off" spellCheck={false} />
+        <input type="search" placeholder={mode === 'parts' ? 'Find parts to label…' : mode === 'shelves' ? 'Find a shelf / location…' : 'Find a machine…'} value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE) }} autoComplete="off" spellCheck={false} />
         {query && <button className="clear" onClick={() => setQuery('')} aria-label="Clear search"><Icon name="x" size={18} /></button>}
       </div>
 
+      {mode !== 'machines' && (
       <div className="chips">
         {(['all', ...CAGES] as const).map((c) => (
           <button key={c} className={cage === c ? 'chip on' : 'chip'} onClick={() => { setCage(c); setLimit(PAGE) }}>
@@ -134,6 +154,7 @@ export function Labels({ initialIds }: { initialIds?: string[] }) {
         ))}
         {mode === 'parts' && <button className={onlyNew ? 'chip on' : 'chip'} onClick={() => setOnlyNew((v) => !v)}>No label yet</button>}
       </div>
+      )}
 
       {mode === 'shelves' && (
         <>
@@ -165,6 +186,39 @@ export function Labels({ initialIds }: { initialIds?: string[] }) {
             })}
           </ul>
           {parts && shelves.length === 0 && <div className="empty"><p>No locations yet.</p><p className="muted">Give parts a location to make shelf labels.</p></div>}
+        </>
+      )}
+
+      {mode === 'machines' && (
+        <>
+          <div className="select-bar">
+            <span className="muted">{machines.length} machines</span>
+            {machines.length > 0 && (
+              <button className="link" onClick={() => setMachSel((cur) => {
+                const all = machines.every((m) => cur.has(m.id))
+                const n = new Set(cur)
+                machines.forEach((m) => (all ? n.delete(m.id) : n.add(m.id)))
+                return n
+              })}>{machines.every((m) => machSel.has(m.id)) ? 'Unselect shown' : `Select all ${machines.length}`}</button>
+            )}
+          </div>
+          <ul className="list">
+            {machines.map((m) => {
+              const on = machSel.has(m.id)
+              return (
+                <li key={m.id}>
+                  <button className={`row simple pick ${on ? 'picked' : ''}`} aria-pressed={on} onClick={() => setMachSel((cur) => { const n = new Set(cur); if (n.has(m.id)) n.delete(m.id); else n.add(m.id); return n })}>
+                    <span className="checkbox">{on && <Icon name="check" size={18} />}</span>
+                    <div className="row-main">
+                      <div className="row-title">{m.name}</div>
+                      <div className="row-meta">{m.sub && <span>{m.sub}</span>}<span>{m.count} part{m.count === 1 ? '' : 's'}</span></div>
+                    </div>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          {machinesAll && machinesAll.length === 0 && <div className="empty"><p>No machines yet.</p><p className="muted">Add them on the Equipment tab.</p></div>}
         </>
       )}
 
@@ -235,7 +289,7 @@ export function Labels({ initialIds }: { initialIds?: string[] }) {
           </div>
         </div>
       )}
-      <TabBar active="labels" />
+      <TabBar active="more" />
     </div>
   )
 }

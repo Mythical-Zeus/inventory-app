@@ -1,4 +1,6 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
+import { linkParts, machineByName } from '../lib/machines'
 import { CAGES, db, restoreSnapshot, snapshot, type Cage, type Part } from '../lib/db'
 import { cageName, useSettings } from '../lib/settings'
 import { toast } from '../lib/toast'
@@ -22,16 +24,17 @@ export function BulkEdit({ ids, onClose }: { ids: string[]; onClose: (changed: b
     ...(location.trim() ? { location: location.trim() } : {}),
     ...(vendor.trim() ? { vendor: vendor.trim() } : {}),
     ...(uom.trim() ? { uom: uom.trim().toUpperCase() } : {}),
-    ...(whereUsed.trim() ? { whereUsed: whereUsed.trim() } : {}),
     ...(critical !== 'same' ? { critical: critical === 'yes' } : {}),
   }
-  const n = Object.keys(changes).length
+  const n = Object.keys(changes).length + (whereUsed.trim() ? 1 : 0)
+  const machineList = useLiveQuery(async () => (await db.machines.toArray()).map((m) => m.name).sort(), [], [])
 
   const apply = async () => {
     setBusy(true)
     const snap = await snapshot(ids)
     const at = Date.now()
-    await db.parts.bulkUpdate(ids.map((key) => ({ key, changes: { ...changes, updatedAt: at } })))
+    if (Object.keys(changes).length) await db.parts.bulkUpdate(ids.map((key) => ({ key, changes: { ...changes, updatedAt: at } })))
+    if (whereUsed.trim()) await linkParts((await machineByName(whereUsed)).id, ids)
     toast(`Updated ${ids.length} parts`, { label: 'Undo', run: () => restoreSnapshot(snap) }, 8000)
     onClose(true)
   }
@@ -39,7 +42,8 @@ export function BulkEdit({ ids, onClose }: { ids: string[]; onClose: (changed: b
   const del = async () => {
     setBusy(true)
     const snap = await snapshot(ids)
-    await db.transaction('rw', [db.parts, db.photos, db.counts], async () => {
+    await db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines], async () => {
+      await db.partMachines.where('partId').anyOf(ids).delete()
       await db.parts.bulkDelete(ids)
       await db.photos.bulkDelete(ids)
       await db.counts.where('partId').anyOf(ids).delete()
@@ -64,7 +68,7 @@ export function BulkEdit({ ids, onClose }: { ids: string[]; onClose: (changed: b
           <label>Vendor<input value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="Leave as is" /></label>
           <label>Unit<input value={uom} onChange={(e) => setUom(e.target.value)} placeholder="Leave as is" autoCapitalize="characters" /></label>
         </div>
-        <label>Where used<input value={whereUsed} onChange={(e) => setWhereUsed(e.target.value)} placeholder="Leave as is" /></label>
+        <label>Add to machine<input value={whereUsed} onChange={(e) => setWhereUsed(e.target.value)} placeholder="Leave as is" list="bulk-machines" /><datalist id="bulk-machines">{machineList.map((m) => <option key={m} value={m} />)}</datalist><span className="hint">Existing name or a new one (it gets created)</span></label>
         <span className="label">Critical</span>
         <div className="seg">
           {(['same', 'yes', 'no'] as Tri[]).map((t) => (

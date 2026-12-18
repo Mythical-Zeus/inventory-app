@@ -7,6 +7,8 @@ import { processPhoto } from '../lib/image'
 import { fillFromPhoto, takeHandOff } from '../lib/fillPhoto'
 import type { FillResult } from '../lib/labelFill'
 import { FillSheet } from '../components/FillSheet'
+import { MachinePicker } from '../components/Pickers'
+import { setPartMachines } from '../lib/machines'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 
@@ -14,7 +16,7 @@ const UNITS = ['EA', 'PR', 'SET', 'KIT', 'BOX', 'PK', 'RL', 'FT', 'IN', 'M', 'LB
 
 type PhotoState = { kind: 'keep' } | { kind: 'new'; full: Blob; thumb: Blob } | { kind: 'remove' }
 
-export function PartEdit({ id, cage, loc, fill: fillOnOpen }: { id?: string; cage?: string; loc?: string; fill?: boolean }) {
+export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: string; cage?: string; loc?: string; fill?: boolean; machine?: string }) {
   const settings = useSettings()
   const existing = useLiveQuery(() => (id ? db.parts.get(id) : undefined), [id], null)
   const [part, setPart] = useState<Part | null>(null)
@@ -25,6 +27,12 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen }: { id?: string; cag
   const fillRef = useRef<HTMLInputElement>(null)
   const [fill, setFill] = useState<{ kind: 'idle' } | { kind: 'reading' } | { kind: 'review'; result: FillResult; full: Blob; thumb: Blob }>({ kind: 'idle' })
   const handedOff = useRef(false)
+  const [machineIds, setMachineIds] = useState<string[] | null>(id ? null : machine ? [machine] : [])
+  const [pickMachines, setPickMachines] = useState(false)
+  const machineNamesById = useLiveQuery(async () => new Map((await db.machines.toArray()).map((m) => [m.id, m.name])), [], new Map<string, string>())
+  useEffect(() => {
+    if (id && machineIds === null) db.partMachines.where('partId').equals(id).toArray().then((ls) => setMachineIds(ls.map((l) => l.machineId)))
+  }, [id, machineIds])
   const pnRef = useRef<HTMLInputElement>(null)
   const addAnother = useRef(false)
 
@@ -133,6 +141,7 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen }: { id?: string; cag
       quantity: Number.isFinite(part.quantity) ? Math.max(0, part.quantity) : 0,
     }
     await savePart(clean)
+    if (machineIds) await setPartMachines(clean.id, machineIds)
     if (photo.kind === 'new') await setPhoto(clean.id, photo.full, photo.thumb)
     if (photo.kind === 'remove') await removePhoto(clean.id)
     setBusy(false)
@@ -226,9 +235,18 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen }: { id?: string; cag
           <button type="button" className={`switch ${part.critical ? 'on' : ''}`} role="switch" aria-checked={!!part.critical} aria-label="Critical part" onClick={() => set('critical', !part.critical)}><span /></button>
         </div>
 
-        <label>Where used (machine / line)
-          <input value={part.whereUsed ?? ''} onChange={(e) => set('whereUsed', e.target.value)} placeholder="e.g. Line 3 mixer gearbox" />
-        </label>
+        <div className="field-block">
+          <span className="label">Used on (machines / lines)</span>
+          <div className="machine-chips">
+            {(machineIds ?? []).map((mid) => (
+              <span key={mid} className="machine-chip">
+                <Icon name="wrench" size={14} /> {machineNamesById.get(mid) ?? '…'}
+                <button type="button" className="x" onClick={() => setMachineIds((machineIds ?? []).filter((x) => x !== mid))} aria-label={`Remove ${machineNamesById.get(mid)}`}><Icon name="x" size={14} /></button>
+              </span>
+            ))}
+            <button type="button" className="machine-chip add" onClick={() => setPickMachines(true)}><Icon name="plus" size={14} /> {machineIds?.length ? 'Add' : 'Add machine'}</button>
+          </div>
+        </div>
 
         {duplicate && (
           <button type="button" className="warn" onClick={() => go(`/part/${duplicate.id}`)}>
@@ -296,6 +314,13 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen }: { id?: string; cag
           </div>
         )}
       </form>
+      {pickMachines && (
+        <MachinePicker
+          selected={machineIds ?? []}
+          onToggle={(mid, on) => setMachineIds((cur) => (on ? [...new Set([...(cur ?? []), mid])] : (cur ?? []).filter((x) => x !== mid)))}
+          onClose={() => setPickMachines(false)}
+        />
+      )}
       {fill.kind === 'reading' && (
         <div className="sheet-modal" role="status">
           <div className="sheet-card fill-busy"><div className="spinner" /><div><strong>Reading the label…</strong><div className="muted small">Text and barcodes, on the phone</div></div></div>

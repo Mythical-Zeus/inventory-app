@@ -1,4 +1,5 @@
-import { CAGES, db, newId, type Cage, type Part } from './db'
+import { CAGES, db, machineNames, newId, type Cage, type Part } from './db'
+import { setPartMachinesByNames } from './machines'
 import { parseCsv, toCsv } from './csv'
 import { cageName, type Settings } from './settings'
 
@@ -155,6 +156,11 @@ export async function applyImport(plan: ImportPlan, deleteMissing: boolean): Pro
       await db.parts.bulkDelete(ids)
       await db.photos.bulkDelete(ids)
       await db.counts.where('partId').anyOf(ids).delete()
+      await db.partMachines.where('partId').anyOf(ids).delete()
     }
   })
+  // "Where used" in the file is the list of machines: link (creating machines as needed) where it changed.
+  const same = (a: string, b: string) => machineNames(a).map((x) => x.toLowerCase()).sort().join('\n') === machineNames(b).map((x) => x.toLowerCase()).sort().join('\n')
+  for (const p of plan.add) if (machineNames(p.whereUsed).length) await setPartMachinesByNames(p.id, p.whereUsed)
+  for (const { before, after } of plan.update) if (!same(before.whereUsed ?? '', after.whereUsed)) await setPartMachinesByNames(before.id, after.whereUsed)
 }

@@ -38,3 +38,8 @@ Things that can only be tested on the real phone. Note anything that fails and s
 ## Added in 0.10.0
 20. [ ] **Fill from photo:** Parts → + → **Fill from photo**, then photograph a motor nameplate, a bearing box and a box with a barcode. Note which fields came out right and which needed fixing. Barcode reading only works on the phone (Chrome on Android), not on a PC.
 21. [ ] **Scan → new part:** scan a label that isn't in the app yet, then tap **Add as new part from this photo**.
+
+## Added in 0.11.0
+22. [ ] **Equipment tab:** add one real machine, attach 3 of its spare parts, and set "Uses" on one of them. Then open one of those parts and check the machine shows under its description.
+23. [ ] **Machine label:** on the machine, tap **Label** and print it. Scan it with the phone camera; it should open that machine's parts list.
+24. [ ] **Labels moved:** the Labels screen is now under **More → Labels** (the tab is now Equipment).

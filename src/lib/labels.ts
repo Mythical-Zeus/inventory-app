@@ -24,6 +24,12 @@ export function shelfUrl(cage: string, loc: string): string {
   return new URL(`#/shelf/${cage}/${encodeURIComponent(loc)}`, location.origin + import.meta.env.BASE_URL).href
 }
 
+export function machineUrl(id: string): string {
+  return new URL(`#/machine/${encodeURIComponent(id)}`, location.origin + import.meta.env.BASE_URL).href
+}
+
+export interface MachineItem { id: string; name: string; sub: string; count: number }
+
 export interface LabelItem {
   part: Part
   cageLabel: string
@@ -130,6 +136,31 @@ export async function buildShelfPdf(items: ShelfItem[], skip = 0, nudge: Nudge =
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(7.5)
     doc.text(`${it.count} part${it.count === 1 ? '' : 's'} · scan for list`, x0 + textX, y0 + SHEET.labelH - pad - 0.03)
+  })
+  return doc.output('blob')
+}
+
+/** Machine labels: stick on the machine; the QR opens its spare parts list. */
+export async function buildMachinePdf(items: MachineItem[], skip = 0, nudge: Nudge = { dx: 0, dy: 0 }): Promise<Blob> {
+  const { doc, QR } = await newDoc('Machine labels (Avery 5160)')
+  const pad = 0.07
+  const qrSize = SHEET.labelH - pad * 2
+  const textX = pad + qrSize + 0.08
+  const textW = SHEET.labelW - textX - pad
+  items.forEach((it, i) => {
+    const [x0, y0] = slotOrigin(doc, i + skip, nudge)
+    drawQr(doc, QR, machineUrl(it.id), x0 + pad, y0 + pad, qrSize)
+    doc.setFont('helvetica', 'bold')
+    let size = 16
+    doc.setFontSize(size)
+    const lines: string[] = doc.splitTextToSize(it.name, textW)
+    while (size > 8 && (lines.length > 2 || doc.getTextWidth(lines[0] ?? '') > textW)) { doc.setFontSize(--size); lines.splice(0, lines.length, ...doc.splitTextToSize(it.name, textW)) }
+    lines.slice(0, 2).forEach((ln, k) => doc.text(fitLine(doc, ln, textW), x0 + textX, y0 + 0.06 + (size / 72) * (k + 1)))
+    doc.setFontSize(8.5)
+    if (it.sub) doc.text(fitLine(doc, it.sub, textW), x0 + textX, y0 + SHEET.labelH - pad - 0.17)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7.5)
+    doc.text(`${it.count} spare part${it.count === 1 ? '' : 's'} · scan for list`, x0 + textX, y0 + SHEET.labelH - pad - 0.03)
   })
   return doc.output('blob')
 }

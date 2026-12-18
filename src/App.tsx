@@ -12,6 +12,9 @@ import { Labels } from './screens/Labels'
 import { Cleanup } from './screens/Cleanup'
 import { Dupes } from './screens/Dupes'
 import { Due } from './screens/Due'
+import { Equipment } from './screens/Equipment'
+import { MachineDetail } from './screens/MachineDetail'
+import { MachineEdit } from './screens/MachineEdit'
 import { PhotoWalk } from './screens/PhotoWalk'
 import { More } from './screens/More'
 import { Todo } from './screens/Todo'
@@ -50,7 +53,7 @@ function Screen() {
     case 'edit':
       return <PartEdit key={'e' + route.id} id={route.id} />
     case 'new':
-      return <PartEdit key="new" cage={route.cage} loc={route.loc} fill={route.fill} />
+      return <PartEdit key="new" cage={route.cage} loc={route.loc} fill={route.fill} machine={route.machine} />
     case 'count':
       return <Count />
     case 'run':
@@ -59,6 +62,12 @@ function Screen() {
       return <CountLocation key={route.id + route.loc} runId={route.id} loc={route.loc} />
     case 'cleanup':
       return <Cleanup />
+    case 'equipment':
+      return <Equipment />
+    case 'machine':
+      return <MachineDetail key={route.id} id={route.id} />
+    case 'machineEdit':
+      return <MachineEdit key={route.id ?? 'new'} id={route.id} />
     case 'due':
       return <Due key={`${route.days}-${route.crit}`} days={route.days} crit={route.crit} />
     case 'photowalk':
@@ -80,7 +89,7 @@ function Screen() {
     case 'data':
       return <Data />
     case 'labels':
-      return <Labels key={route.ids?.join(',') ?? 'all'} initialIds={route.ids} />
+      return <Labels key={(route.ids?.join(',') ?? '') + '|' + (route.machines?.join(',') ?? '')} initialIds={route.ids} initialMachines={route.machines} />
     case 'runSummary':
       return <RunSummary id={route.id} />
     case 'settings':

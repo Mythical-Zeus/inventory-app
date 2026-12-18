@@ -10,7 +10,7 @@ const UNITS = ['EA', 'PR', 'SET', 'KIT', 'BOX', 'PK', 'RL', 'FT', 'IN', 'M', 'LB
 
 type PhotoState = { kind: 'keep' } | { kind: 'new'; full: Blob; thumb: Blob } | { kind: 'remove' }
 
-export function PartEdit({ id }: { id?: string }) {
+export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: string }) {
   const settings = useSettings()
   const existing = useLiveQuery(() => (id ? db.parts.get(id) : undefined), [id], null)
   const [part, setPart] = useState<Part | null>(null)
@@ -22,9 +22,12 @@ export function PartEdit({ id }: { id?: string }) {
   // Initialise the form once the record (or a blank one) is available.
   useEffect(() => {
     if (part) return
-    if (!id) setPart(emptyPart(settings.lastCage === 'all' ? '1' : settings.lastCage))
+    if (!id) {
+      const c = (CAGES as readonly string[]).includes(cage ?? '') ? (cage as Cage) : settings.lastCage === 'all' ? '1' : settings.lastCage
+      setPart({ ...emptyPart(c), location: loc ?? '' })
+    }
     else if (existing) setPart(existing)
-  }, [id, existing, part, settings.lastCage])
+  }, [id, existing, part, settings.lastCage, cage, loc])
 
   const storedPhoto = useLiveQuery(() => (id ? db.photos.get(id) : undefined), [id])
   const previewUrl = useBlobUrl(

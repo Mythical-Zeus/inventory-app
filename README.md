@@ -10,7 +10,7 @@ No paid services. All data lives on the phone; the master CSV syncs with Google 
 | Parts: add / edit / delete, one photo per part | ✅ Stage 1 |
 | Instant search across all fields, filter by cage (3 cages, renamable) | ✅ Stage 1 |
 | Dark / light theme, large tap targets | ✅ Stage 1 |
-| Cycle count by cage → location, expected qty shown, dated count log | Stage 2 |
+| Cycle count by cage → location, expected qty shown, dated count log | ✅ Stage 2 |
 | QR labels on Avery 5160 (QR, part #, short description, location) | Stage 3 |
 | CSV import / export (Maintenance Connection-friendly columns, `ID` first) | Stage 4 |
 | Two-way auto sync of the CSV with Google Drive; conflicts shown side by side to pick | Stage 5 |

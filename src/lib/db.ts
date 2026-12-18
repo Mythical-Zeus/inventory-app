@@ -25,14 +25,39 @@ export interface Photo {
   thumb: Blob
 }
 
+/** One walk through a cage. Open until finished. */
+export interface CountRun {
+  id: string
+  cage: Cage
+  startedAt: number
+  finishedAt?: number
+}
+
+/** One counted line: what the app expected vs what was on the shelf. */
+export interface CountEntry {
+  id?: number
+  runId: string
+  partId: string
+  location: string
+  expected: number
+  counted: number
+  at: number
+}
+
 export const db = new Dexie('inventory') as Dexie & {
   parts: EntityTable<Part, 'id'>
   photos: EntityTable<Photo, 'partId'>
+  runs: EntityTable<CountRun, 'id'>
+  counts: EntityTable<CountEntry, 'id'>
 }
 
 db.version(1).stores({
   parts: 'id, partNumber, cage, location, updatedAt',
   photos: 'partId',
+})
+db.version(2).stores({
+  runs: 'id, cage, startedAt',
+  counts: '++id, runId, partId, [runId+partId], at',
 })
 
 export function newId(): string {
@@ -65,10 +90,55 @@ export async function savePart(part: Part): Promise<void> {
 }
 
 export async function deletePart(id: string): Promise<void> {
-  await db.transaction('rw', db.parts, db.photos, async () => {
+  await db.transaction('rw', db.parts, db.photos, db.counts, async () => {
     await db.parts.delete(id)
     await db.photos.delete(id)
+    await db.counts.where('partId').equals(id).delete()
   })
+}
+
+export const NO_LOCATION = '(no location)'
+export const locKey = (p: Pick<Part, 'location'>) => p.location.trim() || NO_LOCATION
+
+/** Natural sort so A-2 comes before A-10. */
+export const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+
+/** Location order for counting: natural order, parts with no location last. */
+export const byLocation = (a: string, b: string) =>
+  a === NO_LOCATION ? (b === NO_LOCATION ? 0 : 1) : b === NO_LOCATION ? -1 : natural(a, b)
+
+export async function startRun(cage: Cage): Promise<CountRun> {
+  const open = await db.runs.where('cage').equals(cage).filter((r) => !r.finishedAt).first()
+  if (open) return open
+  const run: CountRun = { id: newId(), cage, startedAt: Date.now() }
+  await db.runs.add(run)
+  return run
+}
+
+/** Records a count, overwriting the part's quantity. Re-counting a part in the same run replaces the entry. */
+export async function recordCount(runId: string, part: Part, counted: number): Promise<void> {
+  await db.transaction('rw', db.parts, db.counts, async () => {
+    const prior = await db.counts.where('[runId+partId]').equals([runId, part.id]).first()
+    const expected = prior ? prior.expected : part.quantity
+    const entry: CountEntry = { runId, partId: part.id, location: part.location, expected, counted, at: Date.now() }
+    if (prior) await db.counts.update(prior.id!, entry)
+    else await db.counts.add(entry)
+    await db.parts.update(part.id, { quantity: counted, updatedAt: Date.now() })
+  })
+}
+
+/** Undo a count in this run: restores the quantity the app expected. */
+export async function undoCount(runId: string, partId: string): Promise<void> {
+  await db.transaction('rw', db.parts, db.counts, async () => {
+    const prior = await db.counts.where('[runId+partId]').equals([runId, partId]).first()
+    if (!prior) return
+    await db.counts.delete(prior.id!)
+    await db.parts.update(partId, { quantity: prior.expected, updatedAt: Date.now() })
+  })
+}
+
+export async function finishRun(runId: string): Promise<void> {
+  await db.runs.update(runId, { finishedAt: Date.now() })
 }
 
 export async function setPhoto(partId: string, full: Blob, thumb: Blob): Promise<void> {

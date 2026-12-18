@@ -7,6 +7,7 @@ import { cageName, useSettings } from '../lib/settings'
 export function PartDetail({ id }: { id: string }) {
   const settings = useSettings()
   const part = useLiveQuery(() => db.parts.get(id), [id], null)
+  const history = useLiveQuery(() => db.counts.where('partId').equals(id).reverse().sortBy('at'), [id], [])
 
   if (part === null) return <div className="screen" />
   if (!part)
@@ -70,6 +71,25 @@ export function PartDetail({ id }: { id: string }) {
           <span>{new Date(part.updatedAt).toLocaleString()}</span>
         </div>
       </section>
+
+      {history.length > 0 && (
+        <>
+          <h2 className="section-title">Count history</h2>
+          <section className="card fields">
+            {history.slice(0, 10).map((h) => {
+              const d = h.counted - h.expected
+              return (
+                <div key={h.id} className="field-row">
+                  <span className="muted">{new Date(h.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                  <span>
+                    {d === 0 ? <span className="ok">✓ {h.counted}</span> : <>{h.expected} → <strong>{h.counted}</strong> <span className={d > 0 ? 'plus' : 'minus'}>({d > 0 ? '+' : ''}{d})</span></>}
+                  </span>
+                </div>
+              )
+            })}
+          </section>
+        </>
+      )}
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useDeferredValue, useMemo, useState } from 'react'
+import { TabBar } from '../components/TabBar'
 import { Icon, Thumb } from '../components/Thumb'
 import { CAGES, db, type Cage } from '../lib/db'
 import { go } from '../lib/router'
@@ -33,7 +34,7 @@ export function PartList() {
   }
 
   return (
-    <div className="screen">
+    <div className="screen with-tabs">
       <header className="topbar">
         <h1>Parts</h1>
         <button className="icon-btn" onClick={() => go('/settings')} aria-label="Settings">
@@ -110,6 +111,7 @@ export function PartList() {
       <button className="fab" onClick={() => go('/new')} aria-label="Add part">
         <Icon name="plus" size={28} />
       </button>
+      <TabBar active="parts" />
     </div>
   )
 }

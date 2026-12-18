@@ -1,6 +1,10 @@
 import { useEffect } from 'react'
 import { requestPersistentStorage } from './lib/db'
 import { useRoute } from './lib/router'
+import { Count } from './screens/Count'
+import { CountLocation } from './screens/CountLocation'
+import { CountRun } from './screens/CountRun'
+import { RunSummary } from './screens/RunSummary'
 import { PartDetail } from './screens/PartDetail'
 import { PartEdit } from './screens/PartEdit'
 import { PartList } from './screens/PartList'
@@ -15,7 +19,7 @@ export default function App() {
 
   useEffect(() => {
     window.scrollTo(0, 0)
-  }, [route.name, 'id' in route ? route.id : ''])
+  }, [route.name, 'id' in route ? route.id : '', 'loc' in route ? route.loc : ''])
 
   switch (route.name) {
     case 'part':
@@ -23,7 +27,15 @@ export default function App() {
     case 'edit':
       return <PartEdit key={'e' + route.id} id={route.id} />
     case 'new':
-      return <PartEdit key="new" />
+      return <PartEdit key="new" cage={route.cage} loc={route.loc} />
+    case 'count':
+      return <Count />
+    case 'run':
+      return <CountRun id={route.id} />
+    case 'loc':
+      return <CountLocation key={route.id + route.loc} runId={route.id} loc={route.loc} />
+    case 'runSummary':
+      return <RunSummary id={route.id} />
     case 'settings':
       return <Settings />
     default:

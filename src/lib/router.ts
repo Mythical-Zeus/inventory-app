@@ -4,15 +4,25 @@ export type Route =
   | { name: 'list' }
   | { name: 'part'; id: string }
   | { name: 'edit'; id: string }
-  | { name: 'new' }
+  | { name: 'new'; cage?: string; loc?: string }
   | { name: 'settings' }
+  | { name: 'count' }
+  | { name: 'run'; id: string }
+  | { name: 'loc'; id: string; loc: string }
+  | { name: 'runSummary'; id: string }
 
 function parse(hash: string): Route {
-  const [, a, b] = hash.replace(/^#/, '').split('/')
-  if (a === 'part' && b) return { name: 'part', id: decodeURIComponent(b) }
-  if (a === 'edit' && b) return { name: 'edit', id: decodeURIComponent(b) }
-  if (a === 'new') return { name: 'new' }
+  const [path, query = ''] = hash.replace(/^#/, '').split('?')
+  const q = new URLSearchParams(query)
+  const [, a, b, c, d] = path.split('/').map(decodeURIComponent)
+  if (a === 'part' && b) return { name: 'part', id: b }
+  if (a === 'edit' && b) return { name: 'edit', id: b }
+  if (a === 'new') return { name: 'new', cage: q.get('cage') ?? undefined, loc: q.get('loc') ?? undefined }
   if (a === 'settings') return { name: 'settings' }
+  if (a === 'count' && b && c === 'done') return { name: 'runSummary', id: b }
+  if (a === 'count' && b && c === 'loc' && d !== undefined) return { name: 'loc', id: b, loc: d }
+  if (a === 'count' && b) return { name: 'run', id: b }
+  if (a === 'count') return { name: 'count' }
   return { name: 'list' }
 }
 
@@ -25,6 +35,8 @@ export function useRoute(): Route {
   const hash = useSyncExternalStore(subscribe, () => location.hash)
   return parse(hash)
 }
+
+export const enc = encodeURIComponent
 
 export function go(path: string, replace = false): void {
   if (replace) location.replace('#' + path)

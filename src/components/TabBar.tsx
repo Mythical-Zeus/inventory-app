@@ -1,0 +1,15 @@
+import { go } from '../lib/router'
+import { Icon } from './Thumb'
+
+export function TabBar({ active }: { active: 'parts' | 'count' }) {
+  return (
+    <nav className="tabbar">
+      <button className={active === 'parts' ? 'on' : ''} onClick={() => go('/', true)}>
+        <Icon name="box" /> <span>Parts</span>
+      </button>
+      <button className={active === 'count' ? 'on' : ''} onClick={() => go('/count', true)}>
+        <Icon name="check" /> <span>Count</span>
+      </button>
+    </nav>
+  )
+}

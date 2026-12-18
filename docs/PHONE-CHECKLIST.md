@@ -76,3 +76,8 @@ Things that can only be tested on the real phone. Note anything that fails and s
 45. [ ] **Not here:** if nothing matches, tap **add as a new part with this photo**. The new-part form opens with the photo and anything it could read from it.
 46. [ ] **Machine files:** open a machine. Add a photo, a PDF manual (**Add file**) and a link to a supplier or manual page (**Add link**). Open each one. Files are kept on the phone and go in backups, so big manuals make backups bigger.
 47. [ ] **Nameplate fill:** add a new machine, tap **Fill from nameplate photo** and photograph a motor or pump nameplate. It fills make, model and serial only where they're empty, and saves the photo with the machine. Check the numbers: worn plates can misread.
+
+## Added in 0.17.0
+48. [ ] **Count by weight:** on a shelf of screws or washers, tap the scale at the top of the count screen. Tap **Weigh** on a part, pick g / oz / lb, weigh 10–20 pieces, then weigh them all (and the bin, if they're in one). Compare the result with a hand count once. Next time that part offers **Last time: … each**, so you only weigh the lot.
+49. [ ] **Found on the wrong shelf:** while counting, tap **Found a part not listed here** and search for it. **It lives here now** moves it to this shelf so you can count it. **Put it back later** adds a to-do saying where it is and where it belongs. **Not in the app** adds a new part as before.
+50. [ ] **Labels to reprint:** move a labelled part or change its part # or description. Its page shows **Label out of date: reprint**, and More → Clean-up lists it. **Reprint these labels** opens Labels with them already picked. Labels you printed before 0.17.0 are checked against each part's history.

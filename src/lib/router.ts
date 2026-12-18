@@ -17,7 +17,7 @@ export type Route =
   | { name: 'run'; id: string }
   | { name: 'loc'; id: string; loc: string }
   | { name: 'runSummary'; id: string }
-  | { name: 'labels'; ids?: string[]; machines?: string[] }
+  | { name: 'labels'; ids?: string[]; machines?: string[]; reprint?: boolean }
   | { name: 'data' }
   | { name: 'scan' }
   | { name: 'more' }
@@ -61,7 +61,7 @@ function parse(hash: string): Route {
   if (a === 'count' && b && c === 'loc' && d !== undefined) return { name: 'loc', id: b, loc: d }
   if (a === 'count' && b) return { name: 'run', id: b }
   if (a === 'count') return { name: 'count' }
-  if (a === 'labels') return { name: 'labels', ids: q.get('ids')?.split(',').filter(Boolean), machines: q.get('machines')?.split(',').filter(Boolean) }
+  if (a === 'labels') return { name: 'labels', ids: q.get('ids')?.split(',').filter(Boolean), machines: q.get('machines')?.split(',').filter(Boolean), reprint: q.get('reprint') === '1' }
   return { name: 'list' }
 }
 

@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Icon } from '../components/Thumb'
-import { byLocation, db, locKey, natural, type Part, isActive } from '../lib/db'
+import { byLocation, db, labelOutOfDate, locKey, natural, type Part, isActive } from '../lib/db'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 import { duplicateGroups } from '../lib/dupes'
@@ -12,6 +12,7 @@ const CHECKS: { key: string; label: string; test: (p: Part) => boolean; action?:
   { key: 'pn', label: 'No part number', test: (p) => !p.partNumber.trim() },
   { key: 'desc', label: 'No description', test: (p) => !p.description.trim() },
   { key: 'label', label: 'No label printed', test: (p) => !p.labelAt, action: { label: 'Make labels', to: '/labels' } },
+  { key: 'reprint', label: 'Label out of date (moved or renamed since printing)', test: (p) => labelOutOfDate(p), action: { label: 'Reprint these labels', to: '/labels?reprint=1' } },
   { key: 'zero', label: 'Quantity is 0', test: (p) => p.quantity === 0 },
 ]
 

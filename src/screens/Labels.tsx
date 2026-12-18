@@ -1,8 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useDeferredValue, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { TabBar } from '../components/TabBar'
 import { Icon } from '../components/Thumb'
-import { byLocation, CAGES, db, locKey, markLabelled, natural, type Cage, type Part, isActive } from '../lib/db'
+import { byLocation, CAGES, db, locKey, markLabelled, labelOutOfDate, natural, type Cage, type Part, isActive } from '../lib/db'
 import { shareOrDownload } from '../lib/files'
 import { buildLabelPdf, buildMachinePdf, buildShelfPdf, PER_SHEET, SHEET, type MachineItem, type ShelfItem } from '../lib/labels'
 import { back } from '../lib/router'
@@ -12,13 +12,14 @@ import { cageName, useSettings } from '../lib/settings'
 const PAGE = 80
 const shelfOrder = (a: Part, b: Part) => a.cage.localeCompare(b.cage) || byLocation(locKey(a), locKey(b)) || natural(a.partNumber, b.partNumber)
 
-export function Labels({ initialIds, initialMachines }: { initialIds?: string[]; initialMachines?: string[] }) {
+export function Labels({ initialIds, initialMachines, reprint }: { initialIds?: string[]; initialMachines?: string[]; reprint?: boolean }) {
   const settings = useSettings()
   const parts = useLiveQuery(() => db.parts.filter(isActive).toArray(), [])
   const [selected, setSelected] = useState<Set<string>>(() => new Set(initialIds))
   const [query, setQuery] = useState('')
   const [cage, setCage] = useState<Cage | 'all'>('all')
-  const [onlyNew, setOnlyNew] = useState(false)
+  const [only, setOnly] = useState<'' | 'new' | 'reprint'>(reprint ? 'reprint' : '')
+  const picked = useRef(false)
   const [limit, setLimit] = useState(PAGE)
   const [skip, setSkip] = useState(0)
   const [busy, setBusy] = useState(false)
@@ -32,9 +33,16 @@ export function Labels({ initialIds, initialMachines }: { initialIds?: string[];
     if (!parts) return []
     let list = parts
     if (cage !== 'all') list = list.filter((p) => p.cage === cage)
-    if (onlyNew) list = list.filter((p) => !p.labelAt)
+    if (only === 'new') list = list.filter((p) => !p.labelAt)
+    if (only === 'reprint') list = list.filter((p) => labelOutOfDate(p))
     return q.trim() ? searchParts(list, q) : [...list].sort(shelfOrder)
-  }, [parts, cage, onlyNew, q])
+  }, [parts, cage, only, q])
+  const dirtyCount = parts?.filter((p) => labelOutOfDate(p)).length ?? 0
+  useEffect(() => {
+    if (!reprint || picked.current || !parts) return
+    picked.current = true
+    setSelected(new Set(parts.filter((p) => labelOutOfDate(p)).map((p) => p.id)))
+  }, [reprint, parts])
 
   const shelves = useMemo(() => {
     if (!parts) return []
@@ -152,7 +160,8 @@ export function Labels({ initialIds, initialMachines }: { initialIds?: string[];
             {c === 'all' ? 'All' : cageName(settings, c)}
           </button>
         ))}
-        {mode === 'parts' && <button className={onlyNew ? 'chip on' : 'chip'} onClick={() => setOnlyNew((v) => !v)}>No label yet</button>}
+        {mode === 'parts' && <button className={only === 'new' ? 'chip on' : 'chip'} onClick={() => setOnly((v) => (v === 'new' ? '' : 'new'))}>No label yet</button>}
+        {mode === 'parts' && (dirtyCount > 0 || only === 'reprint') && <button className={only === 'reprint' ? 'chip on' : 'chip'} onClick={() => setOnly((v) => (v === 'reprint' ? '' : 'reprint'))}>Needs reprint ({dirtyCount})</button>}
       </div>
       )}
 

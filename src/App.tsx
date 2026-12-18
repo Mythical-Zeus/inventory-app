@@ -107,7 +107,7 @@ function Screen() {
     case 'data':
       return <Data />
     case 'labels':
-      return <Labels key={(route.ids?.join(',') ?? '') + '|' + (route.machines?.join(',') ?? '')} initialIds={route.ids} initialMachines={route.machines} />
+      return <Labels key={(route.ids?.join(',') ?? '') + '|' + (route.machines?.join(',') ?? '') + (route.reprint ? '|r' : '')} initialIds={route.ids} initialMachines={route.machines} reprint={route.reprint} />
     case 'runSummary':
       return <RunSummary id={route.id} />
     case 'settings':

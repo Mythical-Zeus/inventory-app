@@ -34,6 +34,12 @@ export interface Part {
   pinned?: boolean
   /** Bearings, Belts, Electrical… (free text, suggested list in lib/categories). */
   category?: string
+  /** One piece's weight in grams, from Count by weight (kept for next time). */
+  pieceGrams?: number
+  /** The unit last used to weigh this part. */
+  weightUnit?: string
+  /** What its label said when it was printed (part #, description, cage, location), to spot out-of-date labels. */
+  labelSig?: string
   createdAt: number
   updatedAt: number
 }
@@ -209,6 +215,19 @@ db.version(6).stores({ extraPhotos: '++id, partId' })
 db.version(7).stores({ history: '++id, partId, at' })
 db.version(8).stores({ embeddings: 'key, partId' })
 db.version(9).stores({ machineMedia: '++id, machineId, kind' })
+// Labels to reprint: work out what each label said when printed, by undoing later changes in its history.
+db.version(10).stores({}).upgrade(async (tx) => {
+  const hist: HistoryEntry[] = await tx.table('history').toArray()
+  const byPart = new Map<string, HistoryEntry[]>()
+  for (const h of hist) byPart.set(h.partId, [...(byPart.get(h.partId) ?? []), h])
+  await tx.table('parts').toCollection().modify((p: Part) => {
+    if (!p.labelAt) return
+    const then: Record<string, unknown> = { ...p }
+    for (const h of (byPart.get(p.id) ?? []).filter((h) => h.at > p.labelAt!).sort((a, b) => b.at - a.at))
+      for (const c of h.changes) { const k = LABEL_FIELDS.find((f) => HISTORY_FIELDS[f] === c.field); if (k) then[k] = c.from }
+    p.labelSig = labelSig(then as unknown as Part)
+  })
+})
 
 // ---- Part history: every change to a part is logged by these hooks. ----
 
@@ -220,6 +239,13 @@ export const HISTORY_FIELDS: Partial<Record<keyof Part, string>> = {
   specUrl: 'Spec link', obsolete: 'Obsolete', category: 'Category',
 }
 const show = (v: unknown) => (v === true ? 'Yes' : v === false || v === undefined || v === null ? (v === false ? 'No' : '') : String(v))
+
+/** Fields printed on a part label: changing one after printing means the label is out of date. */
+export const LABEL_FIELDS = ['partNumber', 'description', 'cage', 'location'] as const
+/** The printed fields of a part, as one string. */
+export const labelSig = (p: Pick<Part, (typeof LABEL_FIELDS)[number]>) => LABEL_FIELDS.map((f) => String(p[f] ?? '').trim().replace(/\s+/g, ' ')).join('\u241f')
+/** Its label no longer matches the part (moved, renamed). Labels printed before this was tracked count as current. */
+export const labelOutOfDate = (p: Part) => !!p.labelAt && p.labelSig !== undefined && p.labelSig !== labelSig(p)
 
 let reason: string | null = 'Edited'
 /** Runs `fn` with changes logged under `why` (null = not logged: restores, counts, undo of counts). */
@@ -406,7 +432,8 @@ export async function undoCount(runId: string, partId: string): Promise<void> {
 
 export async function markLabelled(ids: string[]): Promise<void> {
   const at = Date.now()
-  await db.parts.bulkUpdate(ids.map((id) => ({ key: id, changes: { labelAt: at } })))
+  const parts = (await db.parts.bulkGet(ids)).filter((p): p is Part => !!p)
+  await db.parts.bulkUpdate(parts.map((p) => ({ key: p.id, changes: { labelAt: at, labelSig: labelSig(p) } })))
 }
 
 export async function finishRun(runId: string): Promise<void> {

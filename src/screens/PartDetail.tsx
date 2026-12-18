@@ -11,7 +11,7 @@ import { partUrl } from '../lib/labels'
 import { linkParts, unlink } from '../lib/machines'
 import { noteViewed } from '../lib/recent'
 import { Icon } from '../components/Thumb'
-import { db, savePart, splitAlts, withReason, isActive } from '../lib/db'
+import { db, labelOutOfDate, savePart, splitAlts, withReason, isActive } from '../lib/db'
 import { sharePart } from '../lib/sharePart'
 import { lookupQuery, supplierUrl } from '../lib/suppliers'
 import { back, go } from '../lib/router'
@@ -161,8 +161,8 @@ export function PartDetail({ id }: { id: string }) {
       )}
 
       <div className="row-btns stack-top wrap">
-        <button className="btn" onClick={() => go(`/labels?ids=${part.id}`)}>
-          <Icon name="qr" size={18} /> {part.labelAt ? 'Reprint label' : 'Make label'}
+        <button className={labelOutOfDate(part) ? 'btn warn-btn' : 'btn'} onClick={() => go(`/labels?ids=${part.id}`)}>
+          <Icon name="qr" size={18} /> {labelOutOfDate(part) ? 'Label out of date: reprint' : part.labelAt ? 'Reprint label' : 'Make label'}
         </button>
         <button className="btn" onClick={() => go(`/todo?part=${part.id}`)}>
           <Icon name="list" size={18} /> Add to-do

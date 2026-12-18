@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { heard, listen, voiceSupported } from '../lib/voice'
 import { toast } from '../lib/toast'
 import { Icon, Thumb } from '../components/Thumb'
-import { byLocation, db, locKey, natural, NO_LOCATION, recordCount, undoCount, type CountEntry, type Part, isActive } from '../lib/db'
+import { WeighSheet } from '../components/WeighSheet'
+import { FoundSheet } from '../components/FoundSheet'
+import { byLocation, db, locKey, natural, recordCount, undoCount, type CountEntry, type Part, isActive } from '../lib/db'
 import { back, enc, go } from '../lib/router'
 import { cageName, needsRecount, useSettings } from '../lib/settings'
 
@@ -17,6 +19,9 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   // Parts whose first count was off: the first number, waiting for a second count.
   const [recheck, setRecheck] = useState<Record<string, number>>({})
   const blind = settings.blindCount
+  const [found, setFound] = useState(false)
+  const [weighMode, setWeighMode] = useState(() => sessionStorage.getItem('inv.weigh') === '1')
+  useEffect(() => { if (weighMode) sessionStorage.setItem('inv.weigh', '1'); else sessionStorage.removeItem('inv.weigh') }, [weighMode])
 
   const submit = async (part: Part, n: number): Promise<'saved' | 'recount'> => {
     const entry = live.current.data?.byPart?.get(part.id)
@@ -113,6 +118,9 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
           <h1 className="truncate">{loc}</h1>
           <span>{cageName(settings, run.cage)} · {done} of {parts.length} counted</span>
         </div>
+        <button className={`icon-btn ${weighMode ? 'mic-on' : ''}`} onClick={() => setWeighMode(!weighMode)} aria-label={weighMode ? 'Stop counting by weight' : 'Count by weight'} aria-pressed={weighMode}>
+          <Icon name="scale" />
+        </button>
         {voiceSupported() && (
           <button className={`icon-btn ${voice ? 'mic-on' : ''}`} onClick={() => setVoice(!voice)} aria-label={voice ? 'Stop voice counting' : 'Count by voice'} aria-pressed={voice}>
             <Icon name="mic" />
@@ -130,22 +138,22 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
         </div>
       )}
 
+      {weighMode && <div className="hint-bar">Weigh mode: tap <strong>Weigh</strong> on a part. The weight of one piece is kept for next time. Tap the scale at the top to type counts again.</div>}
+
       {finished && <div className="warn static">This count is finished. Changes here still update quantities.</div>}
 
       <ul className="list">
         {parts.map((p) => (
-          <CountRow key={p.id} runId={runId} part={p} entry={byPart.get(p.id)} active={voice && current?.id === p.id} blind={blind} first={recheck[p.id]} onSubmit={submit} />
+          <CountRow key={p.id} runId={runId} part={p} entry={byPart.get(p.id)} active={voice && current?.id === p.id} blind={blind} first={recheck[p.id]} onSubmit={submit} weighMode={weighMode} />
         ))}
       </ul>
 
       {parts.length === 0 && <div className="empty"><p>No parts here.</p></div>}
 
-      <button
-        className="btn ghost wide"
-        onClick={() => go(`/new?cage=${run.cage}&loc=${enc(loc === NO_LOCATION ? '' : loc)}`)}
-      >
+      <button className="btn ghost wide" onClick={() => setFound(true)}>
         <Icon name="plus" size={18} /> Found a part not listed here
       </button>
+      {found && <FoundSheet cage={run.cage} loc={loc} onClose={() => setFound(false)} />}
 
       <div className="sticky-foot">
         {nextLoc ? (
@@ -160,12 +168,13 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   )
 }
 
-function CountRow({ runId, part, entry, active, blind, first, onSubmit }: {
-  runId: string; part: Part; entry?: CountEntry; active?: boolean; blind: boolean; first?: number
+function CountRow({ runId, part, entry, active, blind, first, onSubmit, weighMode }: {
+  runId: string; part: Part; entry?: CountEntry; active?: boolean; blind: boolean; first?: number; weighMode: boolean
   onSubmit: (p: Part, n: number) => Promise<'saved' | 'recount'>
 }) {
   const [value, setValue] = useState('')
   const [editing, setEditing] = useState(false)
+  const [weigh, setWeigh] = useState(false)
   const expected = entry ? entry.expected : part.quantity
 
   const commit = async () => {
@@ -210,6 +219,12 @@ function CountRow({ runId, part, entry, active, blind, first, onSubmit }: {
           <button className="icon-btn small" aria-label="Recount" onClick={() => { setEditing(true); setValue(String(entry.counted)) }}><Icon name="edit" size={18} /></button>
           <button className="icon-btn small" aria-label="Undo count" onClick={() => undoCount(runId, part.id)}><Icon name="undo" size={18} /></button>
         </div>
+      ) : weighMode ? (
+        <div className="count-entry">
+          <button type="button" className="weigh-wide" aria-label={`Count ${part.partNumber} by weight`} onClick={() => setWeigh(true)}>
+            <Icon name="scale" size={22} /> Weigh
+          </button>
+        </div>
       ) : (
         <form className="count-entry" onSubmit={(e) => { e.preventDefault(); commit() }}>
           <input
@@ -228,6 +243,7 @@ function CountRow({ runId, part, entry, active, blind, first, onSubmit }: {
           </button>
         </form>
       )}
+      {weigh && <WeighSheet part={part} onClose={() => setWeigh(false)} onCount={async (n) => { setWeigh(false); const r = await onSubmit(part, n); if (r === 'saved') setEditing(false) }} />}
     </li>
   )
 }

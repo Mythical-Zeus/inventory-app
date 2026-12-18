@@ -152,6 +152,23 @@ export interface MachineMedia {
   createdAt: number
 }
 
+/** One lubrication point on a machine: where, what, how much, how often. */
+export interface LubePoint {
+  id?: number
+  machineId: string
+  /** Where on the machine ("gearbox", "drive-end bearing"). */
+  point: string
+  /** Oil or grease, as written on the drum or in the manual. */
+  lubricant: string
+  /** The stocked part for this lubricant, when there is one. */
+  partId?: string
+  amount: string
+  /** How often, as text ("weekly", "every 2,000 h"). */
+  interval: string
+  notes: string
+  createdAt: number
+}
+
 /** One reference photo of a shelf, shown while counting it. Key: shelfKey(cage, loc). */
 export interface ShelfPhoto {
   key: string
@@ -187,6 +204,7 @@ export const db = new Dexie('inventory') as Dexie & {
   embeddings: EntityTable<Embedding, 'key'>
   machineMedia: EntityTable<MachineMedia, 'id'>
   shelfPhotos: EntityTable<ShelfPhoto, 'key'>
+  lube: EntityTable<LubePoint, 'id'>
 }
 
 db.version(1).stores({
@@ -232,6 +250,7 @@ db.version(8).stores({ embeddings: 'key, partId' })
 db.version(9).stores({ machineMedia: '++id, machineId, kind' })
 // Labels to reprint: work out what each label said when printed, by undoing later changes in its history.
 db.version(11).stores({ shelfPhotos: 'key, cage' })
+db.version(12).stores({ lube: '++id, machineId, partId' })
 db.version(10).stores({}).upgrade(async (tx) => {
   const hist: HistoryEntry[] = await tx.table('history').toArray()
   const byPart = new Map<string, HistoryEntry[]>()
@@ -517,7 +536,7 @@ export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []
  */
 export async function mergeParts(keepId: string, others: string[]): Promise<PartSnapshot> {
   const snap = await snapshot([keepId, ...others])
-  await withReason('Merged', () => db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.machines, db.extraPhotos, db.history], async () => {
+  await withReason('Merged', () => db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.machines, db.extraPhotos, db.history, db.lube], async () => {
     const keep = (await db.parts.get(keepId))!
     const rest = (await db.parts.bulkGet(others)).filter((p): p is Part => !!p)
     const merged: Part = { ...keep }
@@ -531,6 +550,9 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
       merged.altNumbers = [...alts].join('; ')
       merged.critical ||= !!o.critical
       merged.labelAt ??= o.labelAt
+      merged.shopStock ||= o.shopStock
+      // Mixed stock: the earliest use-by date is the one to watch.
+      if (o.useBy && (!merged.useBy || o.useBy < merged.useBy)) merged.useBy = o.useBy
       if (o.hasPhoto) {
         const ph = await db.photos.get(o.id)
         if (ph && !merged.hasPhoto) {
@@ -555,6 +577,7 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
     await db.parts.update(keepId, { whereUsed: await whereUsedText(keepId) })
     await db.extraPhotos.where('partId').anyOf(others).modify({ partId: keepId })
     await db.history.where('partId').anyOf(others).modify({ partId: keepId })
+    await db.lube.where('partId').anyOf(others).modify({ partId: keepId })
     await db.parts.bulkDelete(others)
     await db.photos.bulkDelete(others)
   }))

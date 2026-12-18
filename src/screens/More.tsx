@@ -12,6 +12,7 @@ export function More() {
     const ds = (await db.parts.filter((p) => !p.obsolete && !!p.useBy).toArray()).map((p) => daysLeft(p.useBy!)).filter((d): d is number => d !== undefined)
     return { all: ds.length, expired: ds.filter((d) => d < 0).length, soon: ds.filter((d) => d >= 0 && d <= 30).length }
   }, [])
+  const lubeCount = useLiveQuery(() => db.lube.count(), [])
   const rows: { icon: string; title: string; sub: string; to: string }[] = [
     { icon: 'qr', title: 'Labels', sub: 'Parts, shelves and machines · Avery 5160', to: '/labels' },
     { icon: 'list', title: 'To-do', sub: open ? `${open} open` : 'Nothing open', to: '/todo' },
@@ -19,6 +20,7 @@ export function More() {
     { icon: 'broom', title: 'Clean-up', sub: 'Missing photos, locations, labels · duplicates', to: '/cleanup' },
     { icon: 'truck', title: 'Vendors', sub: vendors ? `${vendors} vendor${vendors === 1 ? '' : 's'}` : 'None yet', to: '/vendors' },
     { icon: 'search', title: 'Size lookup', sub: 'Bearings, belts, seals, chain, motor frames, threads, fittings · search by size', to: '/sizes' },
+    { icon: 'drop', title: 'Lube chart', sub: lubeCount ? `${lubeCount} lube point${lubeCount === 1 ? '' : 's'} · by oil and grease` : 'Which oil or grease each machine takes', to: '/lube' },
     { icon: 'wrench', title: 'Shop tables', sub: 'V-belt ID, belt length, hose, motor amps, fuses, bolt torque', to: '/shop' },
     { icon: 'ruler', title: 'Converter', sub: 'Inch/mm and fractions, pressure, torque, temp, flow…', to: '/converter' },
     { icon: 'file', title: 'Import & export', sub: 'CSV, full backup with photos', to: '/data' },

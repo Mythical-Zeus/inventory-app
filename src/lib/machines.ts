@@ -1,6 +1,6 @@
-import { db, emptyMachine, machineNames, natural, whereUsedText, type Machine, type MachineMedia, type PartMachine } from './db'
+import { db, emptyMachine, machineNames, natural, whereUsedText, type Machine, type LubePoint, type MachineMedia, type PartMachine } from './db'
 
-const TABLES = () => [db.parts, db.machines, db.partMachines, db.machineMedia]
+const TABLES = () => [db.parts, db.machines, db.partMachines, db.machineMedia, db.lube]
 
 /** Recomputes "Where used" text for these parts from their links. */
 async function sync(partIds: string[]): Promise<void> {
@@ -78,7 +78,7 @@ export async function setPartMachinesByNames(partId: string, text: string, mode:
   await setPartMachines(partId, ids)
 }
 
-export interface DeletedMachine { machine: Machine; links: PartMachine[]; media?: MachineMedia[] }
+export interface DeletedMachine { machine: Machine; links: PartMachine[]; media?: MachineMedia[]; lube?: LubePoint[] }
 
 export async function deleteMachine(id: string): Promise<DeletedMachine | undefined> {
   return db.transaction('rw', TABLES(), async () => {
@@ -86,11 +86,13 @@ export async function deleteMachine(id: string): Promise<DeletedMachine | undefi
     if (!machine) return undefined
     const links = await db.partMachines.where('machineId').equals(id).toArray()
     const media = await db.machineMedia.where('machineId').equals(id).toArray()
+    const lube = await db.lube.where('machineId').equals(id).toArray()
+    await db.lube.where('machineId').equals(id).delete()
     await db.partMachines.where('machineId').equals(id).delete()
     await db.machineMedia.where('machineId').equals(id).delete()
     await db.machines.delete(id)
     await sync(links.map((l) => l.partId))
-    return { machine, links, media }
+    return { machine, links, media, lube }
   })
 }
 
@@ -99,6 +101,7 @@ export async function restoreMachine(d: DeletedMachine): Promise<void> {
     await db.machines.put(d.machine)
     await db.partMachines.bulkPut(d.links)
     if (d.media?.length) await db.machineMedia.bulkPut(d.media)
+    if (d.lube?.length) await db.lube.bulkPut(d.lube)
     await sync(d.links.map((l) => l.partId))
   })
 }

@@ -149,3 +149,63 @@ export function listen(
   begin()
   return () => { active = false; try { rec?.abort() } catch { /* already stopped */ } }
 }
+
+/** Listens for one phrase (for search). Shows words as they come; ends after a pause. Returns a cancel function. */
+export function listenOnce(
+  onText: (alternatives: string[], final: boolean) => void,
+  onState: (s: 'listening' | 'stopped' | 'denied' | 'error') => void,
+): () => void {
+  const C = ctor()
+  if (!C) { onState('error'); return () => {} }
+  const rec = new C()
+  rec.lang = navigator.language || 'en-US'
+  rec.continuous = false
+  rec.interimResults = true
+  rec.maxAlternatives = 4
+  let done = false
+  rec.onresult = (e) => {
+    const r = e.results[e.results.length - 1]
+    if (!r) return
+    onText(Array.from(r, (a) => a.transcript), r.isFinal)
+    if (r.isFinal) done = true
+  }
+  rec.onerror = (e) => {
+    if (e.error === 'not-allowed' || e.error === 'service-not-allowed') onState('denied')
+    else if (e.error !== 'no-speech' && e.error !== 'aborted') onState('error')
+  }
+  rec.onend = () => { onState('stopped'); if (!done) onText([], true) }
+  try { rec.start(); onState('listening') } catch { onState('error') }
+  return () => { try { rec.abort() } catch { /* already stopped */ } }
+}
+
+const FRACTIONS: [RegExp, string][] = [
+  [/\b(one |a )?half\b/g, '1/2'], [/\b(one |a )?quarter\b/g, '1/4'], [/\bthree quarters?\b/g, '3/4'],
+  [/\b(one |an )?eighths?\b/g, '1/8'], [/\bthree eighths?\b/g, '3/8'], [/\bfive eighths?\b/g, '5/8'], [/\bseven eighths?\b/g, '7/8'],
+  [/\bone sixteenths?\b/g, '1/16'], [/\bthree sixteenths?\b/g, '3/16'], [/\bfive sixteenths?\b/g, '5/16'], [/\bseven sixteenths?\b/g, '7/16'], [/\bnine sixteenths?\b/g, '9/16'],
+]
+const DIGIT_WORDS: Record<string, string> = { zero: '0', oh: '0', o: '0', one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9' }
+const FILLER = /\b(find|search( for)?|look( for| up)?|show( me)?|i need|do we have|where( is| are)?|the|a|an|some|part number|part|number|please|inches|inch|in stock)\b/g
+
+/** Turns a spoken search into search text: "half inch NPT elbow" → "1/2 npt elbow", "six two oh five" → "6205". */
+export function spokenQuery(said: string): string {
+  let t = ` ${said.toLowerCase().replace(/[,?!.]/g, ' ')} `
+  t = t.replace(/\b(\d+|one|two|three|four|five|six|seven|eight|nine) and (a|one) (half|quarter)\b/g, (_m, n: string, _a, f: string) => `${DIGIT_WORDS[n] ?? n}-${f === 'half' ? '1/2' : '1/4'}`)
+  t = t.replace(/\b(\d+|one|two|three|four|five|six|seven|eight|nine) and three quarters?\b/g, (_m, n: string) => `${DIGIT_WORDS[n] ?? n}-3/4`)
+  // Fractions before fillers ("three eighths" must not lose "a"/"one").
+  for (const [re, f] of FRACTIONS.filter(([, f]) => f.split('/')[0] !== '1')) t = t.replace(re, f)
+  for (const [re, f] of FRACTIONS.filter(([, f]) => f.split('/')[0] === '1')) t = t.replace(re, f)
+  t = t.replace(/(\d) and (\d\/\d+)/g, '$1-$2').replace(/(\d) (\d\/\d+)/g, '$1-$2')
+  t = t.replace(/\b(dash|minus)\s+/g, '-').replace(/\b(by|times)\b/g, 'x').replace(/\bmetric\s+(\d)/g, 'm$1').replace(/\bm (\d)/g, 'm$1')
+  t = t.replace(FILLER, ' ')
+  // Runs of spoken single digits become one number.
+  const words = t.split(/\s+/).filter(Boolean)
+  const out: string[] = []
+  for (const w of words) {
+    const d = DIGIT_WORDS[w]
+    const prev = out[out.length - 1]
+    if (d !== undefined && prev !== undefined && /^\d+$/.test(prev) && prev.length < 12 && (words.indexOf(w) > 0)) out[out.length - 1] = prev + d
+    else out.push(d ?? w)
+  }
+  // Plurals: descriptions say BOLT, WASHER, BEARING.
+  return out.map((w) => (/^[a-z]{4,}s$/.test(w) && !/(ss|us|is)$/.test(w) ? w.slice(0, -1) : w)).join(' ').trim()
+}

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { PartPicker } from '../components/Pickers'
 import { NfcButton } from '../components/NfcButton'
 import { MachineMediaSection } from '../components/MachineMedia'
+import { LubeSection } from '../components/LubeSection'
 import { findFrame } from '../lib/sizes'
 import { machineUrl } from '../lib/labels'
 import { Icon, Thumb } from '../components/Thumb'
@@ -132,6 +133,8 @@ export function MachineDetail({ id }: { id: string }) {
           <p className="muted">Tap <strong>Add parts</strong> to pick from your inventory, or <strong>New part</strong> to add one that's not in the app yet.</p>
         </div>
       )}
+
+      <LubeSection machineId={id} />
 
       <MachineMediaSection machineId={id} />
 

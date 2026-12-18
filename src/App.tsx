@@ -18,6 +18,7 @@ import { Due } from './screens/Due'
 import { Equipment } from './screens/Equipment'
 import { Converter } from './screens/Converter'
 import { Shop } from './screens/Shop'
+import { Lube } from './screens/Lube'
 import { ShelfLife } from './screens/ShelfLife'
 import { Plan } from './screens/Plan'
 import { Sizes } from './screens/Sizes'
@@ -84,6 +85,8 @@ function Screen() {
       return <Sizes key={(route.q ?? '') + '|' + (route.tab ?? '')} q={route.q} tab={route.tab} />
     case 'shelflife':
       return <ShelfLife />
+    case 'lube':
+      return <Lube />
     case 'shop':
       return <Shop key={route.tab ?? ''} tab={route.tab} />
     case 'converter':

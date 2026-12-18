@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Fragment, useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { BulkEdit } from '../components/BulkEdit'
 import { TabBar } from '../components/TabBar'
 import { Icon, Thumb } from '../components/Thumb'
@@ -8,6 +8,8 @@ import { recentIds } from '../lib/recent'
 import { go } from '../lib/router'
 import { searchParts } from '../lib/search'
 import { SCAN_EVENT } from '../lib/scanner'
+import { listenOnce, spokenQuery, voiceSupported } from '../lib/voice'
+import { toast } from '../lib/toast'
 import { cageName, updateSettings, useSettings, type Settings } from '../lib/settings'
 
 const PAGE = 60
@@ -67,6 +69,27 @@ export function PartList() {
     return recentIds().map((id) => byId.get(id)).filter((p): p is Part => !!p)
   }, [parts, searching])
 
+  const [hearing, setHearing] = useState<string | null>(null)
+  const stopVoice = useRef<() => void>(undefined)
+  useEffect(() => () => stopVoice.current?.(), [])
+  const voiceSearch = () => {
+    if (hearing !== null) { stopVoice.current?.(); setHearing(null); return }
+    setHearing('')
+    stopVoice.current = listenOnce((alts, final) => {
+      if (!final) { setHearing(alts[0] ?? ''); return }
+      setHearing(null)
+      if (!alts.length) return
+      // Of the recognizer's guesses, take the one that finds the most parts.
+      const qs = [...new Set(alts.map(spokenQuery).filter(Boolean))]
+      const best = parts ? qs.map((q) => ({ q, n: searchParts(parts, q).length })).sort((a, b) => b.n - a.n)[0]?.q : qs[0]
+      if (best) setQ(best)
+    }, (st) => {
+      if (st === 'denied') { setHearing(null); toast('Microphone blocked. Allow it for this app in Chrome site settings.') }
+      else if (st === 'error') { setHearing(null); toast('Voice search needs a connection on some phones.') }
+      else if (st === 'stopped') setHearing((h) => (h === '' ? null : h))
+    })
+  }
+
   const setQ = (q: string) => {
     setQuery(q)
     setLimit(PAGE)
@@ -122,8 +145,8 @@ export function PartList() {
         <input
           type="search"
           inputMode="search"
-          placeholder="Part #, description, manufacturer…"
-          value={query}
+          placeholder={hearing !== null ? 'Listening… say a part # or size' : 'Part #, description, manufacturer…'}
+          value={hearing ? hearing : query}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.currentTarget.blur(); openIfOne() } }}
           enterKeyHint="search"
@@ -134,6 +157,11 @@ export function PartList() {
         {query && (
           <button className="clear" onClick={() => setQ('')} aria-label="Clear search">
             <Icon name="x" size={18} />
+          </button>
+        )}
+        {voiceSupported() && (
+          <button className={`scan-btn mic-btn ${hearing !== null ? 'on' : ''}`} onClick={voiceSearch} aria-label={hearing !== null ? 'Stop listening' : 'Search by voice'} aria-pressed={hearing !== null}>
+            <Icon name="mic" size={22} />
           </button>
         )}
         <button className="scan-btn" onClick={() => go('/scan')} aria-label="Read part number with camera">

@@ -111,3 +111,8 @@ Things that can only be tested on the real phone. Note anything that fails and s
 68. [ ] **Motor amps:** Shop tables → Motor amps. Pick 3-phase and your voltage, check a motor you know. These are the code-table amps for wire and breaker sizing; overloads go by the nameplate.
 69. [ ] **Fuse ID:** Shop tables → Fuse ID. Measure a fuse (cap diameter and length) and check it names the right class. Midget and Class CC are the same size: CC has a button on one end.
 70. [ ] **Bolt torque:** Shop tables → Bolt torque. Pick inch or metric, the grade (head marks) and dry / oiled. Compare a few with the chart you use. The maker's torque spec always wins.
+
+## Added in 0.23.0
+71. [ ] **Lube points:** open a machine, under **Lubrication** tap **Add point**. Enter where (gearbox), the oil or grease (pick your stocked one from the list to link it), amount and how often. Tap a point to change or delete it.
+72. [ ] **Lube chart:** More → **Lube chart** lists each oil and grease with every machine and point that takes it, and how much you have. Search by lubricant, machine or point.
+73. [ ] **Voice search:** on the Parts tab, tap the microphone next to the camera and say a part # or what it is: “six two oh five”, “half inch NPT elbow”, “five sixteenths washer”. Check what it typed; tap the mic again to stop. Chrome may need a connection for speech on some phones.

@@ -36,6 +36,10 @@ export interface Settings {
   /** Drive's version stamp of the file as of the last sync (to spot edits made on the PC). */
   driveModified?: string
   lastSyncAt?: number
+  /** Weekly backup with photos into Drive (Inventory App › Backups), on Wi-Fi. */
+  driveBackup?: boolean
+  /** When the last backup went to Drive. */
+  driveBackupAt?: number
   /** Ask for a second count when off by more than this % (0 = any difference, -1 = never). */
   recountOver: number
   /** Count every shelf in these cages by a date (see lib/plan). */

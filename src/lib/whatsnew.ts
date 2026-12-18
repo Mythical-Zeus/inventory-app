@@ -1,6 +1,16 @@
 /** Shown once on the Parts tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.29.0',
+    items: [
+      'A dot on the More tab shows Drive sync: green in sync, amber waiting, red needs you',
+      'Import & export → What came from the PC: the parts each sync changed, added or removed',
+      'Every MC file you export is also copied to Drive (Inventory App › MC exports)',
+      'Weekly backup to Drive, with photos, on Wi-Fi: switch it on under Google Drive sync',
+      'Before an MC file, big count differences since the last one are shown for a check',
+    ],
+  },
+  {
     v: '0.28.0',
     items: [
       'Google Drive sync: Import & export → Connect Google Drive. The CSV in Drive and this phone now keep each other up to date',

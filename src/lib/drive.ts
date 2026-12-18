@@ -135,8 +135,48 @@ export async function findMaster(knownId?: string): Promise<DriveFile | undefine
   return findOne(`name='${FILE_NAME}' and mimeType!='application/vnd.google-apps.folder' and trashed=false`)
 }
 
+const FOLDER_MIME = 'application/vnd.google-apps.folder'
+
+/** A folder this app made (found or made now); `parent` for one inside another. */
+async function folder(name: string, parent?: string): Promise<string> {
+  const f = await findOne(`name='${name}' and mimeType='${FOLDER_MIME}' and trashed=false${parent ? ` and '${parent}' in parents` : ''}`)
+  return (f ?? (await create({ name, mimeType: FOLDER_MIME, ...(parent ? { parents: [parent] } : {}) }))).id
+}
+
 /** Makes "Inventory App/parts_master.csv" holding `text`. */
 export async function createMaster(text: string): Promise<DriveFile> {
-  const folder = (await findOne(`name='${FOLDER_NAME}' and mimeType='application/vnd.google-apps.folder' and trashed=false`)) ?? (await create({ name: FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' }))
-  return create({ name: FILE_NAME, parents: [folder.id], mimeType: 'text/csv' }, text)
+  return create({ name: FILE_NAME, parents: [await folder(FOLDER_NAME)], mimeType: 'text/csv' }, text)
+}
+
+/**
+ * Saves a file of any size in "Inventory App/<sub>" (a file of the same name there is replaced).
+ * Google's resumable upload: one request opens the upload, one sends the file.
+ */
+export async function saveToDrive(sub: string, name: string, blob: Blob): Promise<DriveFile> {
+  const parent = await folder(sub, await folder(FOLDER_NAME))
+  const same = await findOne(`name='${name}' and '${parent}' in parents and trashed=false`)
+  const type = blob.type || 'application/octet-stream'
+  const headers = { 'Content-Type': 'application/json; charset=UTF-8', 'X-Upload-Content-Type': type }
+  const start = same
+    ? await api(`/upload/drive/v3/files/${q(same.id)}?uploadType=resumable&fields=id,modifiedTime`, { method: 'PATCH', headers, body: '{}' })
+    : await api('/upload/drive/v3/files?uploadType=resumable&fields=id,modifiedTime', { method: 'POST', headers, body: JSON.stringify({ name, parents: [parent] }) })
+  const at = start.ok ? start.headers.get('Location') : null
+  if (!at) throw new Error('Google Drive didn’t take the upload. Try again in a minute.')
+  let r: Response
+  try {
+    r = await fetch(at, { method: 'PUT', headers: { 'Content-Type': type }, body: blob })
+  } catch {
+    throw new Error('The upload to Google Drive was cut off. Try again where there’s good signal.')
+  }
+  if (!r.ok) throw new Error(`Google Drive said no (${r.status}). Try again in a minute.`)
+  return r.json()
+}
+
+/** Keeps the newest `keep` files in "Inventory App/<sub>"; older ones go to Drive's bin (recoverable for 30 days). */
+export async function keepNewest(sub: string, keep: number): Promise<void> {
+  const parent = await folder(sub, await folder(FOLDER_NAME))
+  const r = await api(`/drive/v3/files?q=${q(`'${parent}' in parents and trashed=false`)}&fields=files(id)&orderBy=createdTime desc&pageSize=100&spaces=drive`)
+  for (const f of ((await r.json()).files ?? []).slice(keep) as { id: string }[]) {
+    await api(`/drive/v3/files/${q(f.id)}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) })
+  }
 }

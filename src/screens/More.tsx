@@ -4,6 +4,7 @@ import { Icon } from '../components/Thumb'
 import { db } from '../lib/db'
 import { go } from '../lib/router'
 import { daysLeft } from '../lib/shelflife'
+import { driveDot, useSync } from '../lib/sync'
 
 export function More() {
   const open = useLiveQuery(() => db.todos.filter((t) => !t.done).count(), [])
@@ -13,6 +14,7 @@ export function More() {
     return { all: ds.length, expired: ds.filter((d) => d < 0).length, soon: ds.filter((d) => d >= 0 && d <= 30).length }
   }, [])
   const lubeCount = useLiveQuery(() => db.lube.count(), [])
+  const dot = driveDot(useSync())
   const unplaced = useLiveQuery(() => db.parts.filter((p) => !p.obsolete && !p.location.trim()).count(), [])
   const rows: { icon: string; title: string; sub: string; to: string }[] = [
     { icon: 'qr', title: 'Labels', sub: 'Parts, shelves and machines · Avery 5160', to: '/labels' },
@@ -25,7 +27,7 @@ export function More() {
     { icon: 'drop', title: 'Lube chart', sub: lubeCount ? `${lubeCount} lube point${lubeCount === 1 ? '' : 's'} · by oil and grease` : 'Which oil or grease each machine takes', to: '/lube' },
     { icon: 'wrench', title: 'Shop tables', sub: 'V-belt ID, belt length, hose, motor amps, fuses, bolt torque', to: '/shop' },
     { icon: 'ruler', title: 'Converter', sub: 'Inch/mm and fractions, pressure, torque, temp, flow…', to: '/converter' },
-    { icon: 'file', title: 'Import & export', sub: 'CSV, full backup with photos', to: '/data' },
+    { icon: 'file', title: 'Import & export', sub: dot ? dot.label.replace(/^Drive sync: |^Drive: /, 'Drive: ') : 'CSV, full backup with photos', to: '/data' },
     { icon: 'gear', title: 'Settings', sub: 'Theme, glove mode, cages, label printing', to: '/settings' },
   ]
   return (

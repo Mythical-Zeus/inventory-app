@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Thumb'
 import { inspectBackup, makeBackup, restoreBackup } from '../lib/backup'
 import { CAGES, db, type Cage } from '../lib/db'
-import { applyMcImport, changedItems, compareOnHand, type OnHandCheck, exportMc, exportMcPhotos, markRetired, mcIssues, noteSent, planMcImport, readSheet, retireText, toRetire, undoMcImport, planStockroomImport, applyStockroomImport, undoStockroomImport, type StkPlan, type McPlan, type McPrefer, type RetireRow } from '../lib/mc'
+import { applyMcImport, bigCountsSince, type BigCount, changedItems, compareOnHand, type OnHandCheck, exportMc, exportMcPhotos, markRetired, mcIssues, noteSent, planMcImport, readSheet, retireText, toRetire, undoMcImport, planStockroomImport, applyStockroomImport, undoStockroomImport, type StkPlan, type McPlan, type McPrefer, type RetireRow } from '../lib/mc'
 import { toast } from '../lib/toast'
-import { connect, disconnect, hasLocalChanges, reconnect, syncNow, useSync } from '../lib/sync'
+import { backupToDrive, connect, copyToDrive, disconnect, hasLocalChanges, reconnect, syncNow, useSync } from '../lib/sync'
 import { shareOrDownload, stamp } from '../lib/files'
 import { back, go } from '../lib/router'
 import { cageName, updateSettings, useSettings } from '../lib/settings'
@@ -65,16 +65,26 @@ export function Data() {
     }
   })
 
+  // Big count differences since the last MC file are shown first, so a miscount doesn't go to MC unseen.
+  const [review, setReview] = useState<{ onlyChanges: boolean; rows: BigCount[] }>()
+  const startMcExport = async (onlyChanges: boolean) => {
+    const rows = await bigCountsSince(s.lastMcExportAt ?? 0, s)
+    if (rows.length) setReview({ onlyChanges, rows })
+    else exportForMc(onlyChanges)
+  }
   const exportForMc = (onlyChanges: boolean) => run('Building Maintenance Connection file…', async () => {
     const builtAt = Date.now() // anything changed after this goes in the next changes-only file
     const r = await exportMc(s, onlyChanges ? s.lastMcExportAt : undefined)
     if (!r.items) throw new Error(onlyChanges ? 'Nothing has changed since the last MC file.' : 'No parts with a Part # to export. Maintenance Connection needs a Part # (ItemID) for each item.')
-    const res = await shareOrDownload(r.blob, `MC_Inventory_${onlyChanges ? 'changes_' : ''}${stamp()}.xlsx`, 'Maintenance Connection inventory')
+    const name = `MC_Inventory_${onlyChanges ? 'changes_' : ''}${stamp()}.xlsx`
+    const res = await shareOrDownload(r.blob, name, 'Maintenance Connection inventory')
     if (res === 'cancelled') return
+    setBusy('Copying to Drive…')
+    const copy = await copyToDrive('MC exports', name, r.blob, 10)
     updateSettings({ lastMcExportAt: builtAt })
     noteSent(r.sent)
     const left = [r.noPartNumber && `${r.noPartNumber} without a Part #`, r.obsolete && `${r.obsolete} obsolete`].filter(Boolean).join(' and ')
-    setMsg(`${r.items.toLocaleString()} items, ${r.rows.toLocaleString()} stockroom rows ${res === 'shared' ? 'shared' : 'saved to Downloads'}.${left ? ` Left out: ${left}.` : ''}`)
+    setMsg(`${r.items.toLocaleString()} items, ${r.rows.toLocaleString()} stockroom rows ${res === 'shared' ? 'shared' : 'saved to Downloads'}.${left ? ` Left out: ${left}.` : ''}${copy}`)
   })
 
   const mcPhotos = () => run('Packing photos…', async () => {
@@ -189,6 +199,15 @@ export function Data() {
             ) : (
               <button className="btn wide" onClick={() => driveDo('Syncing with Drive…', syncNow)} disabled={!!busy || sync.status === 'syncing'}>Sync now</button>
             )}
+            {s.driveFileId && <button className="btn ghost wide from-pc-link" onClick={() => go('/sync')}>What came from the PC</button>}
+            <div className="toggle-row inline drive-backup">
+              <div>
+                <strong>Weekly backup to Drive</strong>
+                <span className="muted small block">{s.driveBackupAt ? `Last: ${when(s.driveBackupAt)}` : 'With photos, on Wi-Fi'} · keeps the newest 4</span>
+              </div>
+              <button className={`switch ${s.driveBackup ? 'on' : ''}`} role="switch" aria-checked={!!s.driveBackup} aria-label="Weekly backup to Drive" onClick={() => updateSettings({ driveBackup: !s.driveBackup })}><span /></button>
+            </div>
+            <button className="btn ghost wide backup-drive-now" disabled={!!busy} onClick={() => driveDo('Making backup…', async () => setMsg(await backupToDrive((d, t) => setBusy(`Adding photos ${d}/${t}…`))))}>Back up to Drive now</button>
             {s.driveFileId && <a className="btn ghost wide" href={`https://drive.google.com/file/d/${s.driveFileId}/view`} target="_blank" rel="noreferrer">Open the CSV in Drive</a>}
             <details className="detail-list">
               <summary>Editing the CSV on a PC</summary>
@@ -232,11 +251,11 @@ export function Data() {
             <Icon name="chevron" />
           </button>
         )}
-        <button className="btn wide" onClick={() => exportForMc(false)} disabled={!!busy || !counts?.parts}>
+        <button className="btn wide" onClick={() => startMcExport(false)} disabled={!!busy || !counts?.parts}>
           <Icon name="upload" size={18} /> Export MC file (.xlsx)
         </button>
         {s.lastMcExportAt && (
-          <button className="btn ghost wide" onClick={() => exportForMc(true)} disabled={!!busy || !mcChanged}>
+          <button className="btn ghost wide" onClick={() => startMcExport(true)} disabled={!!busy || !mcChanged}>
             {mcChanged ? `Only changes (${mcChanged.toLocaleString()} item${mcChanged === 1 ? '' : 's'})` : 'No changes since last MC file'}
           </button>
         )}
@@ -409,6 +428,30 @@ export function Data() {
           </div>
         )
       })()}
+
+      {review && (
+        <div className="sheet-modal" role="dialog" aria-label="Check big count differences">
+          <div className="sheet-card scroll">
+            <h2>Check before MC</h2>
+            <p className="muted small">{review.rows.length} part{review.rows.length === 1 ? '' : 's'} counted since the last MC file {review.rows.length === 1 ? 'is' : 'are'} off by more than {s.recountOver < 0 ? 10 : s.recountOver}%. These numbers will go to MC as on-hand. Tap one to look at it.</p>
+            <ul className="list big-counts">
+              {review.rows.map((r) => (
+                <li key={r.part.id}>
+                  <button className="row simple" onClick={() => { setReview(undefined); go('/part/' + r.part.id) }}>
+                    <div className="row-main">
+                      <div className="row-title mono">{r.part.partNumber || r.part.description}</div>
+                      <div className="row-sub">{cageName(s, r.part.cage)}{r.part.location ? ` · ${r.part.location}` : ''} · was {r.expected}, counted {r.counted}</div>
+                    </div>
+                    <span className={`count-diff ${r.counted < r.expected ? 'err-text' : 'ok-text'}`}>{r.counted > r.expected ? '+' : ''}{+(r.counted - r.expected).toFixed(3)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <button className="btn primary wide" onClick={() => { const o = review.onlyChanges; setReview(undefined); exportForMc(o) }}>They’re right: export</button>
+            <button className="link center" onClick={() => setReview(undefined)}>Cancel</button>
+          </div>
+        </div>
+      )}
 
       {showRetire && (
         <div className="sheet-modal" role="dialog" aria-label="Retire in MC">

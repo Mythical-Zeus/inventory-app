@@ -8,7 +8,9 @@
  */
 import { useSyncExternalStore } from 'react'
 import { db, deletePart, LOCAL_CHANGE, PART_CHANGED_EVENT, restorePart, withReason, type DeletedPart, type Part } from './db'
-import { createMaster, fileMeta, findMaster, NeedSignIn, readFile, signedIn, signIn, whoAmI, writeFile } from './drive'
+import { createMaster, fileMeta, findMaster, keepNewest, NeedSignIn, readFile, saveToDrive, signedIn, signIn, whoAmI, writeFile } from './drive'
+import { makeBackup } from './backup'
+import { stamp } from './files'
 import { setPartMachinesByNames } from './machines'
 import { getSettings, updateSettings, type Settings } from './settings'
 import { csvFieldsOf, EXCEL_DATE, EXCEL_SCI, FIELDS, parsePartsCsv, partsToCsv, sameCsvFields, type CsvPart } from './transfer'
@@ -75,6 +77,68 @@ export function planSync(baseText: string | undefined, driveText: string, parts:
   return plan
 }
 
+// ---------- Copies of files in Drive ----------
+
+/** Puts a copy of a file the user just saved in "Inventory App/<sub>", keeping the newest `keep`. Returns a line for the screen ('' when Drive is off). */
+export async function copyToDrive(sub: string, name: string, blob: Blob, keep: number): Promise<string> {
+  if (!getSettings().driveOn) return ''
+  if (!signedIn()) return ' Not copied to Drive: Google’s sign-in ran out (Reconnect, then export again).'
+  try {
+    await saveToDrive(sub, name, blob)
+    await keepNewest(sub, keep).catch(() => undefined)
+    return ` Copy in Drive: Inventory App › ${sub}.`
+  } catch (e) {
+    if (e instanceof NeedSignIn) { set({ status: 'signin' }); return ' Not copied to Drive: Google’s sign-in ran out (Reconnect, then export again).' }
+    return ` Not copied to Drive: ${(e as Error).message}`
+  }
+}
+
+/** The full backup (parts, photos, counts…) into "Inventory App › Backups", keeping the newest 4. Returns what happened, for the screen. */
+let backingUp = false
+export async function backupToDrive(onProgress?: (done: number, total: number) => void): Promise<string> {
+  if (backingUp) return 'A backup to Drive is already running.'
+  if (!signedIn()) { set({ status: 'signin' }); throw new Error('Google’s sign-in ran out. Tap Reconnect, then back up again.') }
+  backingUp = true
+  try {
+    const blob = await makeBackup(getSettings(), onProgress)
+    await saveToDrive('Backups', `parts-backup_${stamp()}.zip`, blob)
+    await keepNewest('Backups', 4).catch(() => undefined)
+    const now = Date.now()
+    updateSettings({ driveBackupAt: now, lastBackupAt: now })
+    return `Backup saved to Drive: Inventory App › Backups (${(blob.size / 1024 / 1024).toFixed(1)} MB). The newest 4 are kept.`
+  } finally {
+    backingUp = false
+  }
+}
+
+const WEEK = 7 * 864e5
+let backupRetryAt = 0
+/** Once a week, on Wi-Fi, when the weekly backup is on: done quietly, with a note when it's saved. */
+async function maybeBackup() {
+  const s = getSettings()
+  const conn = (navigator as Navigator & { connection?: { type?: string; saveData?: boolean } }).connection
+  if (!s.driveOn || !s.driveBackup || backingUp || Date.now() < backupRetryAt || Date.now() - (s.driveBackupAt ?? 0) < WEEK) return
+  if (conn?.type === 'cellular' || conn?.saveData) return // wait for Wi-Fi
+  try {
+    toast(await backupToDrive(), undefined, 6000)
+  } catch (e) {
+    backupRetryAt = Date.now() + 6 * 3600_000
+    if (e instanceof NeedSignIn) set({ status: 'signin' })
+    else toast(`Weekly backup to Drive didn’t finish (${(e as Error).message}). It will try again later.`, undefined, 6000)
+  }
+}
+
+// ---------- What the PC changed ----------
+
+/** One sync that changed parts on this phone: which ones, and how. Newest first, last 20 kept (db.kv). */
+export interface PcChange { at: number; added: { id: string; pn: string; desc: string }[]; changed: { id: string; pn: string; desc: string; fields: (keyof CsvPart)[] }[]; removed: { id: string; pn: string; desc: string }[] }
+const LOG = 'syncLog'
+export const readPcLog = async () => ((await db.kv.get(LOG))?.value as PcChange[] | undefined) ?? []
+async function logPcChange(c: PcChange) {
+  if (!c.added.length && !c.changed.length && !c.removed.length) return
+  await db.kv.put({ key: LOG, value: [c, ...(await readPcLog())].slice(0, 20) })
+}
+
 /** Changed fields between two versions, for the conflict screen. */
 export function differing(a?: CsvPart, b?: CsvPart): (keyof CsvPart)[] {
   if (!a || !b) return []
@@ -93,6 +157,22 @@ export const syncState = () => state
 
 /** Unsynced phone changes since the last sync. */
 export const hasLocalChanges = () => Number(localStorage.getItem(LOCAL_CHANGE) ?? 0) > (getSettings().lastSyncAt ?? 0)
+
+// Screens showing "changes waiting" re-render shortly after a phone edit (at most every 0.4 s).
+let poke: ReturnType<typeof setTimeout> | undefined
+window.addEventListener(PART_CHANGED_EVENT, () => { poke ??= setTimeout(() => { poke = undefined; set({ ...state }) }, 400) })
+
+/** The tab bar's status dot: green in sync, amber waiting, red needs you; none when Drive is off. */
+export type Dot = { tone: 'ok' | 'wait' | 'bad'; label: string }
+export function driveDot(st: SyncState): Dot | undefined {
+  if (!getSettings().driveOn || st.status === 'off') return undefined
+  if (st.status === 'conflicts') return { tone: 'bad', label: 'Drive sync: parts need you to pick' }
+  if (st.status === 'error') return { tone: 'bad', label: 'Drive sync: last sync didn’t finish' }
+  if (st.status === 'signin') return { tone: 'wait', label: 'Drive sync: tap Reconnect' }
+  if (st.status === 'syncing') return { tone: 'wait', label: 'Drive sync: syncing' }
+  if (hasLocalChanges()) return { tone: 'wait', label: 'Drive sync: changes waiting' }
+  return { tone: 'ok', label: 'Drive: in sync' }
+}
 
 const BASE = 'syncBase'
 const readBase = async () => (await db.kv.get(BASE))?.value as string | undefined
@@ -226,6 +306,12 @@ async function applyToPhone(plan: SyncPlan, choices?: Record<string, 'phone' | '
   const sameMachines = (a: string, b: string) => machineNames(a).map((x) => x.toLowerCase()).sort().join('\n') === machineNames(b).map((x) => x.toLowerCase()).sort().join('\n')
   for (const p of add) if (machineNames(p.whereUsed).length) await setPartMachinesByNames(p.id, p.whereUsed)
   for (const { before, after } of update) if (!sameMachines(before.whereUsed ?? '', after.whereUsed)) await setPartMachinesByNames(before.id, after.whereUsed)
+  await logPcChange({
+    at: now,
+    added: add.map((p) => ({ id: p.id, pn: p.partNumber, desc: p.description })),
+    changed: update.map(({ before, after }) => ({ id: before.id, pn: after.partNumber, desc: after.description, fields: differing(csvFieldsOf(before), after) })).filter((c) => c.fields.length),
+    removed: removed.map(({ part: p }) => ({ id: p.id, pn: p.partNumber, desc: p.description })),
+  })
   return removed
 }
 
@@ -249,6 +335,7 @@ export function startAutoSync(): void {
     const s = getSettings()
     if (!s.driveOn || state.status === 'conflicts' || state.status === 'syncing' || !navigator.onLine) return
     if (!signedIn()) { if (hasLocalChanges() || state.status !== 'signin') set({ status: 'signin' }); return }
+    if (state.status === 'idle') void maybeBackup()
     if (hasLocalChanges() || state.status === 'error') return void syncNow()
     // Nothing to send: only look at Drive's version stamp (cheap) and sync if the PC saved a new one.
     try {

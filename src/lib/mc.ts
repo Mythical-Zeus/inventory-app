@@ -6,8 +6,8 @@
  *   ItemID = Part # · ManufacturerID = Vendor, else Manufacturer · Model = Mfr part #, else Part #
  *   StockRoomID = the cage's MC stockroom ID from Settings (defaults to the cage name) · Bin = location
  */
-import { db, type Cage, type Part, newId, withReason, emptyPart } from './db'
-import { cageName, type Settings } from './settings'
+import { db, type Cage, type CountEntry, type Part, newId, withReason, emptyPart } from './db'
+import { cageName, needsRecount, type Settings } from './settings'
 import { readZip, ZipWriter } from './zip'
 import { guessCategory } from './categories'
 
@@ -537,4 +537,21 @@ export async function mcLosesOnDelete(ids: string[]): Promise<string[]> {
   const all = await db.parts.toArray()
   const kept = new Set(all.filter((p) => !gone.has(p.id) && !p.obsolete && p.partNumber.trim()).map((p) => key(p.partNumber)))
   return [...new Set(all.filter((p) => gone.has(p.id) && p.partNumber.trim() && sent.has(key(p.partNumber)) && !kept.has(key(p.partNumber))).map((p) => p.partNumber.trim()))]
+}
+
+/** A count since the last MC file that changed on-hand by a lot (the same rule as the recount prompt, 10% if that's off). */
+export interface BigCount { part: Part; expected: number; counted: number; at: number }
+export async function bigCountsSince(since: number, s: Settings): Promise<BigCount[]> {
+  const rule = { recountOver: s.recountOver < 0 ? 10 : s.recountOver }
+  const latest = new Map<string, CountEntry>()
+  // Over several counts of one part: the expected from the first, the number from the latest.
+  for (const c of (await db.counts.where('at').above(since).toArray()).sort((a, b) => a.at - b.at)) {
+    const first = latest.get(c.partId)
+    latest.set(c.partId, first ? { ...c, expected: first.expected } : c)
+  }
+  const parts = new Map((await db.parts.bulkGet([...latest.keys()])).filter((p): p is Part => !!p && !p.obsolete).map((p) => [p.id, p]))
+  return [...latest.values()]
+    .filter((c) => parts.has(c.partId) && needsRecount(rule, c.expected, c.counted))
+    .map((c) => ({ part: parts.get(c.partId)!, expected: c.expected, counted: c.counted, at: c.at }))
+    .sort((a, b) => Math.abs(b.counted - b.expected) - Math.abs(a.counted - a.expected))
 }

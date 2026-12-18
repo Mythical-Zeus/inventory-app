@@ -894,3 +894,12 @@ body { overflow-wrap: break-word; }
 .drive-status .dot-st.err { background: #ef4444; }
 .drive-help { margin: 8px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 .drive-error { margin: 0; }
+
+/* Drive sync status dot on the More tab */
+.tab-icon { position: relative; display: inline-flex; }
+.tab-dot { position: absolute; top: -2px; right: -5px; width: 9px; height: 9px; border-radius: 50%; border: 2px solid var(--surface); box-sizing: content-box; }
+.tab-dot.ok { background: var(--ok, #22c55e); }
+.tab-dot.wait { background: var(--warn, #f59e0b); }
+.tab-dot.bad { background: var(--danger, #ef4444); }
+.ok-text { color: var(--ok); }
+.count-diff { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }

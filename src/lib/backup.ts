@@ -159,7 +159,7 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
   }
   // Keep this phone's own export/backup dates and lock; take everything else from the backup.
   // The fingerprint lock is tied to the old phone, so it is not carried over.
-  const { lastExportAt: _e, lastBackupAt: _b, backupNagUntil: _n, lockCred: _l, lastMcExportAt: _m, driveOn: _d1, driveFileId: _d2, driveEmail: _d3, driveModified: _d4, lastSyncAt: _d5, ...rest } = manifest.settings
+  const { lastExportAt: _e, lastBackupAt: _b, backupNagUntil: _n, lockCred: _l, lastMcExportAt: _m, driveOn: _d1, driveFileId: _d2, driveEmail: _d3, driveModified: _d4, lastSyncAt: _d5, driveBackup: _d6, driveBackupAt: _d7, ...rest } = manifest.settings
   updateSettings(rest)
   // The parts were all replaced: the next Drive sync compares afresh (differences are shown, not guessed).
   await db.kv.delete('syncBase')

@@ -158,3 +158,8 @@ Things that can only be tested on the real phone. Note anything that fails and s
 103. [ ] **Deleted on PC:** delete a row in the PC's CSV and upload it. The phone removes that part and shows **Undo**.
 104. [ ] **Reconnect:** after an hour or more, make a change. The Parts tab shows **Drive sync paused** with **Reconnect**; tapping it signs you back in and syncs.
 105. [ ] **Excel-safe CSV:** give a part a description starting with `=` (like `=2 x 4`). Export the CSV and open it in Excel: it shows as text, not a formula. Import it back: the description is unchanged.
+106. [ ] **Sync dot:** with Drive connected, the **More** tab has a green dot. Change a part: it turns amber, then green again after the sync.
+107. [ ] **From the PC:** after a PC edit syncs, Import & export → **What came from the PC** lists the part and what changed. Tap it to open the part.
+108. [ ] **MC copy in Drive:** export the MC file. The message ends "Copy in Drive", and Drive has **Inventory App › MC exports** with the file.
+109. [ ] **Backup to Drive:** tap **Back up to Drive now** on Wi-Fi. Drive gets **Inventory App › Backups** with a .zip (this checks large uploads work on the real Google). Then switch on **Weekly backup to Drive**.
+110. [ ] **Check before MC:** count a part well off its on-hand, then export the MC file. It shows the part first; **They're right: export** carries on.

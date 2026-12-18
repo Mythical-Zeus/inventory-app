@@ -1,8 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Icon } from '../components/Thumb'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
-import { differing, resolve, syncState, useSync, type Conflict } from '../lib/sync'
+import { differing, readPcLog, resolve, syncState, useSync, type Conflict, type PcChange } from '../lib/sync'
 import { toast } from '../lib/toast'
 import type { CsvPart } from '../lib/transfer'
 import type { Cage } from '../lib/db'
@@ -42,17 +42,7 @@ export function Sync() {
     go('/data', true)
   }
 
-  if (sync.status !== 'conflicts' || !conflicts.length) {
-    return (
-      <div className="screen">
-        <header className="topbar">
-          <button className="icon-btn" onClick={() => back('/data')} aria-label="Back"><Icon name="back" /></button>
-          <h1>Drive sync</h1>
-        </header>
-        <div className="empty"><Icon name="check" size={40} /><p>Nothing waiting for you.</p><button className="btn" onClick={() => go('/data')}>Import &amp; export</button></div>
-      </div>
-    )
-  }
+  if (sync.status !== 'conflicts' || !conflicts.length) return <FromPc />
   return (
     <div className="screen">
       <header className="topbar">
@@ -103,6 +93,50 @@ export function Sync() {
           {busy ? 'Syncing…' : chosen < conflicts.length ? `Pick ${conflicts.length - chosen} more` : 'Apply and sync'}
         </button>
       </div>
+    </div>
+  )
+}
+
+const when = (t: number) => {
+  const d = new Date(t), today = new Date()
+  const day = d.toDateString() === today.toDateString() ? 'Today' : d.toDateString() === new Date(today.getTime() - 864e5).toDateString() ? 'Yesterday' : d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' })
+  return `${day} ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`
+}
+
+/** No picks waiting: what recent syncs brought from the PC onto this phone. */
+function FromPc() {
+  const sync = useSync()
+  const [log, setLog] = useState<PcChange[]>()
+  useEffect(() => { readPcLog().then(setLog) }, [sync])
+  const Row = ({ p, note, gone }: { p: { id: string; pn: string; desc: string }; note: string; gone?: boolean }) => (
+    <li>
+      <button className="row simple" disabled={gone} onClick={() => go('/part/' + p.id)}>
+        <div className="row-main">
+          <div className="row-title mono">{p.pn || p.desc || p.id}</div>
+          <div className="row-sub">{p.pn ? p.desc + ' · ' : ''}{note}</div>
+        </div>
+        {!gone && <Icon name="chevron" />}
+      </button>
+    </li>
+  )
+  return (
+    <div className="screen">
+      <header className="topbar">
+        <button className="icon-btn" onClick={() => back('/data')} aria-label="Back"><Icon name="back" /></button>
+        <div className="title-stack"><h1>From the PC</h1><span>What Drive sync changed on this phone</span></div>
+      </header>
+      <p className="muted small pad">Nothing waiting for you to pick. Below: the last {log?.length || ''} sync{log?.length === 1 ? '' : 's'} that brought changes from the CSV on Drive.</p>
+      {log && !log.length && <div className="empty"><Icon name="check" size={40} /><p>No changes from the PC yet.</p><button className="btn" onClick={() => go('/data')}>Import &amp; export</button></div>}
+      {log?.map((c) => (
+        <section key={c.at} className="from-pc">
+          <h2 className="section-title pad">{when(c.at)} · {[c.added.length && `${c.added.length} added`, c.changed.length && `${c.changed.length} changed`, c.removed.length && `${c.removed.length} removed`].filter(Boolean).join(', ')}</h2>
+          <ul className="list">
+            {c.added.map((p) => <Row key={'a' + p.id} p={p} note="Added" />)}
+            {c.changed.map((p) => <Row key={'c' + p.id} p={p} note={p.fields.map((f) => LABEL[f] ?? f).join(', ')} />)}
+            {c.removed.map((p) => <Row key={'r' + p.id} p={p} note="Removed" gone />)}
+          </ul>
+        </section>
+      ))}
     </div>
   )
 }

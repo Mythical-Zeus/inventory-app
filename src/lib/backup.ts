@@ -1,4 +1,4 @@
-import { db, machinesFromText, withReason, type HistoryEntry, type ExtraPhoto, type CountEntry, type CountRun, type Machine, type Part, type PartMachine, type Todo, type Vendor } from './db'
+import { db, machinesFromText, withReason, type HistoryEntry, type MachineMedia, type ExtraPhoto, type CountEntry, type CountRun, type Machine, type Part, type PartMachine, type Todo, type Vendor } from './db'
 import { updateSettings, type Settings } from './settings'
 import { readZip, ZipWriter } from './zip'
 
@@ -18,6 +18,7 @@ interface Manifest {
   partMachines?: PartMachine[]
   extraPhotos?: Omit<ExtraPhoto, 'full' | 'thumb'>[]
   history?: HistoryEntry[]
+  machineMedia?: Omit<MachineMedia, 'blob' | 'thumb'>[]
 }
 
 export async function makeBackup(settings: Settings, onProgress?: (done: number, total: number) => void): Promise<Blob> {
@@ -29,6 +30,12 @@ export async function makeBackup(settings: Settings, onProgress?: (done: number,
   for (const k of extraKeys) {
     const e = await db.extraPhotos.get(k)
     if (e) manifest.extraPhotos.push({ id: e.id, partId: e.partId, createdAt: e.createdAt })
+  }
+  const mediaKeys = (await db.machineMedia.toCollection().primaryKeys()) as number[]
+  manifest.machineMedia = []
+  for (const k of mediaKeys) {
+    const m = await db.machineMedia.get(k)
+    if (m) { const { blob: _b, thumb: _t, ...meta } = m; manifest.machineMedia.push(meta) }
   }
   await zip.add('data.json', JSON.stringify(manifest))
   let i = 0
@@ -48,6 +55,11 @@ export async function makeBackup(settings: Settings, onProgress?: (done: number,
     }
     onProgress?.(++i, photoKeys.length + extraKeys.length)
   }
+  for (const k of mediaKeys) {
+    const m = await db.machineMedia.get(k)
+    if (m?.blob) await zip.add(`machine/${k}`, m.blob)
+    if (m?.thumb) await zip.add(`machine-thumbs/${k}.jpg`, m.thumb)
+  }
   return zip.finish()
 }
 
@@ -65,8 +77,8 @@ export async function inspectBackup(file: Blob): Promise<{ info: BackupInfo; ent
 
 /** Replaces everything on this phone with the backup's contents. */
 export async function restoreBackup(entries: Map<string, Blob>, manifest: Manifest, onProgress?: (done: number, total: number) => void): Promise<void> {
-  await withReason(null, () => db.transaction('rw', [db.parts, db.photos, db.runs, db.counts, db.vendors, db.todos, db.machines, db.partMachines, db.extraPhotos, db.history], async () => {
-    await Promise.all([db.history.clear(), db.extraPhotos.clear(), db.parts.clear(), db.photos.clear(), db.runs.clear(), db.counts.clear(), db.vendors.clear(), db.todos.clear(), db.machines.clear(), db.partMachines.clear()])
+  await withReason(null, () => db.transaction('rw', [db.parts, db.photos, db.runs, db.counts, db.vendors, db.todos, db.machines, db.partMachines, db.extraPhotos, db.history, db.machineMedia, db.embeddings], async () => {
+    await Promise.all([db.machineMedia.clear(), db.embeddings.clear(), db.history.clear(), db.extraPhotos.clear(), db.parts.clear(), db.photos.clear(), db.runs.clear(), db.counts.clear(), db.vendors.clear(), db.todos.clear(), db.machines.clear(), db.partMachines.clear()])
     const parts = manifest.parts.map((p) => ({ ...p, whereUsed: p.whereUsed ?? '', vendor: p.vendor ?? '', vendorPn: p.vendorPn ?? '', leadTime: p.leadTime ?? '', altNumbers: p.altNumbers ?? '', critical: !!p.critical, specUrl: p.specUrl ?? '' }))
     if (manifest.machines) {
       await db.machines.bulkAdd(manifest.machines)
@@ -109,6 +121,15 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
       })),
     )
     await db.extraPhotos.bulkPut(batch)
+  }
+  for (const m of manifest.machineMedia ?? []) {
+    const blob = entries.get(`machine/${m.id}`)
+    const thumb = entries.get(`machine-thumbs/${m.id}.jpg`)
+    await db.machineMedia.put({
+      ...m,
+      ...(blob ? { blob: new Blob([await blob.arrayBuffer()], { type: m.type || 'application/octet-stream' }) } : {}),
+      ...(thumb ? { thumb: new Blob([await thumb.arrayBuffer()], { type: 'image/jpeg' }) } : {}),
+    })
   }
   // Keep this phone's own export/backup dates; take everything else from the backup.
   const { theme, cageNames, lastCage } = manifest.settings

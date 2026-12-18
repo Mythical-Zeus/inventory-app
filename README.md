@@ -27,6 +27,7 @@ No paid services. All data lives on the phone; the master CSV syncs with Google 
 | NFC tags for parts, shelves and machines (write in-app, tap to open); count by voice; fingerprint lock (screen gate, not encryption); Bluetooth/USB barcode scanner input | ✅ |
 | Part history (counts, quantity changes, moves, edits, imports, merges), blind count, recount prompt when a count is off, pinned parts, unit converter | ✅ |
 | Size lookup (bearings, V / timing / ribbed belts, AS568 + metric O-rings) with same-size parts in stock, categories with auto-sort, noun-first standard descriptions | ✅ |
+| Find a part by photo (on-phone image matching, no internet after a one-time 19 MB download), machine photos, manuals, files and links, fill machine make/model/serial from a nameplate photo | ✅ |
 
 Out of scope: check-in/out, low-stock alerts, reorder lists, POs, receiving, cost, reports, work orders, multiple users.
 

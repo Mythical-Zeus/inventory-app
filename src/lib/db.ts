@@ -63,6 +63,18 @@ export interface HistoryEntry {
   changes: { field: string; from: string; to: string }[]
 }
 
+/** A photo's fingerprint for Find by photo (recomputed when missing; not backed up). */
+export interface Embedding {
+  /** 'm:<partId>' for the main photo, 'x:<extraId>' for an extra one. */
+  key: string
+  partId: string
+  /** Size of the photo it came from, to notice a replaced photo. */
+  sig: number
+  vec: Float32Array
+  /** Centre crop (the part, less background). */
+  vec2?: Float32Array
+}
+
 /** One walk through a cage. Open until finished. */
 export interface CountRun {
   id: string
@@ -116,6 +128,20 @@ export interface Machine {
   updatedAt: number
 }
 
+/** A machine's photo, stored file (manual, drawing) or web link. */
+export interface MachineMedia {
+  id?: number
+  machineId: string
+  kind: 'photo' | 'file' | 'link'
+  name: string
+  url?: string
+  blob?: Blob
+  thumb?: Blob
+  type?: string
+  size?: number
+  createdAt: number
+}
+
 /** "This part is used on this machine", with how many it takes. */
 export interface PartMachine {
   id?: number
@@ -138,6 +164,8 @@ export const db = new Dexie('inventory') as Dexie & {
   partMachines: EntityTable<PartMachine, 'id'>
   extraPhotos: EntityTable<ExtraPhoto, 'id'>
   history: EntityTable<HistoryEntry, 'id'>
+  embeddings: EntityTable<Embedding, 'key'>
+  machineMedia: EntityTable<MachineMedia, 'id'>
 }
 
 db.version(1).stores({
@@ -179,6 +207,8 @@ db.version(5)
 
 db.version(6).stores({ extraPhotos: '++id, partId' })
 db.version(7).stores({ history: '++id, partId, at' })
+db.version(8).stores({ embeddings: 'key, partId' })
+db.version(9).stores({ machineMedia: '++id, machineId, kind' })
 
 // ---- Part history: every change to a part is logged by these hooks. ----
 

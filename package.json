@@ -1,16 +1,17 @@
 {
   "name": "inventory-app",
   "private": true,
-  "version": "0.15.0",
+  "version": "0.16.0",
   "type": "module",
   "scripts": {
-    "dev": "npm run ocr && vite",
-    "build": "npm run ocr && tsc -b && vite build",
+    "dev": "npm run assets && vite",
+    "build": "npm run assets && tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "ocr": "node scripts/copy-ocr.mjs"
+    "assets": "node scripts/copy-ocr.mjs && node scripts/copy-embed.mjs"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "^1.4.0",
     "@tesseract.js-data/eng": "^1.0.0",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",

@@ -1,5 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { fillFromPhoto } from '../lib/fillPhoto'
+import { addMachinePhoto, nameplateFields } from '../lib/machineMedia'
 import { Icon } from '../components/Thumb'
 import { db, emptyMachine, natural, withReason, type Machine } from '../lib/db'
 import { deleteMachine, restoreMachine, saveMachine } from '../lib/machines'
@@ -11,6 +13,9 @@ export function MachineEdit({ id }: { id?: string }) {
   const [m, setM] = useState<Machine | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [retire, setRetire] = useState(true)
+  const [reading, setReading] = useState(false)
+  const plateRef = useRef<HTMLInputElement>(null)
+  const plate = useRef<Blob | undefined>(undefined)
   const areas = useLiveQuery(async () => [...new Set((await db.machines.toArray()).map((x) => x.area).filter(Boolean))].sort(natural), [], [])
   const clash = useLiveQuery(async () => {
     const n = m?.name.trim().toLowerCase()
@@ -40,6 +45,7 @@ export function MachineEdit({ id }: { id?: string }) {
     if (clash) return alert(`There's already a machine called “${clash.name}”.`)
     const clean = { ...m, name: m.name.trim().replace(/\s+/g, ' '), area: m.area.trim(), assetNo: m.assetNo.trim(), make: m.make.trim(), model: m.model.trim(), serial: m.serial.trim(), notes: m.notes.trim() }
     await saveMachine(clean)
+    if (plate.current) await addMachinePhoto(clean.id, plate.current)
     if (id) back()
     else go(`/machine/${clean.id}`, true)
   }
@@ -77,6 +83,27 @@ export function MachineEdit({ id }: { id?: string }) {
         <label>Asset # (Maintenance Connection)
           <input value={m.assetNo} onChange={(e) => set('assetNo', e.target.value)} autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
         </label>
+        <button type="button" className="btn wide plate-btn" onClick={() => plateRef.current?.click()} disabled={reading}>
+          <Icon name="scan" size={18} /> {reading ? 'Reading nameplate…' : 'Fill from nameplate photo'}
+        </button>
+        <input ref={plateRef} type="file" accept="image/*" capture="environment" hidden onChange={async (e) => {
+          const f = e.target.files?.[0]
+          e.target.value = ''
+          if (!f) return
+          setReading(true)
+          try {
+            const r = await fillFromPhoto(f)
+            const got = nameplateFields(r.lines, r.manufacturer)
+            plate.current = f
+            const filled = (['make', 'model', 'serial'] as const).filter((k) => got[k] && !m[k].trim())
+            setM((cur) => cur && ({ ...cur, ...Object.fromEntries(filled.map((k) => [k, got[k]!])) }))
+            toast(filled.length ? `Filled ${filled.join(', ')}. Check them. The photo will be saved with the machine.` : 'Couldn’t read make, model or serial. The photo will still be saved with the machine.')
+          } catch {
+            toast('Couldn’t read that photo')
+          } finally {
+            setReading(false)
+          }
+        }} />
         <div className="two">
           <label>Make<input value={m.make} onChange={(e) => set('make', e.target.value)} /></label>
           <label>Model<input value={m.model} onChange={(e) => set('model', e.target.value)} autoCapitalize="characters" spellCheck={false} /></label>

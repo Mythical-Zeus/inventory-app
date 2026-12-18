@@ -665,3 +665,24 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .count-actions-right { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .sort select { max-width: 118px; text-overflow: ellipsis; }
 .sort.on select { border-color: var(--accent); color: var(--accent); }
+
+/* Find by photo */
+.status-card { display: flex; align-items: center; gap: 14px; }
+.status-card p { margin: 0; }
+.find-shot { position: relative; margin: 12px 0; border-radius: 14px; overflow: hidden; background: #000; }
+.find-shot img { display: block; width: 100%; max-height: 38vh; object-fit: contain; }
+.find-busy { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 10px; background: rgba(0, 0, 0, 0.5); color: #fff; font-weight: 600; }
+.match-tag { font-weight: 700; color: var(--muted); }
+.match-tag.strong { color: var(--ok); }
+.match-tag.maybe { color: var(--warn); }
+.find-link { display: flex; align-items: center; gap: 6px; margin-top: 14px; padding: 8px 14px; border-radius: 999px; background: rgba(0, 0, 0, 0.55); color: #fff; font-weight: 600; font-size: 14px; }
+.scan-bottom { flex-direction: column; align-items: center; }
+.status-card .spinner { margin: 0; flex: none; }
+
+/* Machine media */
+.machine-photos .gal-thumb, .machine-photos .gal-add { width: 84px; height: 84px; }
+.gal-del { position: absolute; bottom: calc(24px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); }
+.doc-row { display: flex; align-items: center; gap: 4px; }
+.doc-row .row { flex: 1; min-width: 0; }
+.link-form { margin-top: 8px; }
+.plate-btn { margin-bottom: 4px; }

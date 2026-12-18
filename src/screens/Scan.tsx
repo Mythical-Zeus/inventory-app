@@ -147,12 +147,14 @@ export function Scan() {
         <div className="scan-panel">
           <p>Camera not available here. Take a photo instead.</p>
           <button className="btn primary wide" onClick={() => fileRef.current?.click()}><Icon name="camera" size={18} /> Take photo</button>
+          <button className="btn wide" onClick={() => go('/findphoto', true)}>No label? Find by photo</button>
         </div>
       )}
 
       {phase === 'live' && (
         <div className="scan-bottom">
           <button className="shutter" onClick={capture} disabled={engine !== 'ready'} aria-label="Read text"><span /></button>
+          <button className="find-link" onClick={() => go('/findphoto', true)}><Icon name="camera" size={16} /> No label? Find by photo</button>
         </div>
       )}
 

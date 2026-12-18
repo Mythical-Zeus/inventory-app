@@ -14,7 +14,7 @@ type Restore = Awaited<ReturnType<typeof inspectBackup>>
 
 export function Data() {
   const s = useSettings()
-  const counts = useLiveQuery(async () => ({ parts: await db.parts.count(), photos: await db.photos.count() }), [])
+  const counts = useLiveQuery(async () => ({ parts: await db.parts.count(), photos: await db.photos.count(), machines: await db.machines.count() }), [])
   const csvInput = useRef<HTMLInputElement>(null)
   const zipInput = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState<string>()
@@ -103,7 +103,7 @@ export function Data() {
       <h2 className="section-title">Full backup with photos</h2>
       <div className="card stack">
         <p className="muted small">Everything on this phone in one .zip: parts, photos, count history and settings. Use it to move to a new phone or recover after Chrome data is cleared.</p>
-        <button className="btn wide" onClick={backup} disabled={!!busy || !counts?.parts}>
+        <button className="btn wide" onClick={backup} disabled={!!busy || (!counts?.parts && !counts?.machines)}>
           <Icon name="upload" size={18} /> Make backup ({(counts?.photos ?? 0).toLocaleString()} photo{counts?.photos === 1 ? "" : "s"})
         </button>
         <button className="btn ghost wide" onClick={() => zipInput.current?.click()} disabled={!!busy}>

@@ -37,13 +37,19 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // jsPDF's optional HTML-rendering helpers; never used, so don't store them offline.
-        globIgnores: ['**/html2canvas-*', '**/purify.es-*', '**/index.es-*', 'ocr/**'],
+        globIgnores: ['**/html2canvas-*', '**/purify.es-*', '**/index.es-*', 'ocr/**', 'embed/**'],
         // OCR engine (~4 MB) is cached on first use, not on install; the app warms it up once.
         runtimeCaching: [
           {
             urlPattern: ({ url }) => url.pathname.includes('/ocr/'),
             handler: 'CacheFirst',
             options: { cacheName: 'ocr', expiration: { maxEntries: 10 } },
+          },
+          {
+            // Photo matching engine + model (~19 MB), cached the first time Find by photo is used.
+            urlPattern: ({ url }) => url.pathname.includes('/embed/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'embed', expiration: { maxEntries: 6 } },
           },
         ],
       },

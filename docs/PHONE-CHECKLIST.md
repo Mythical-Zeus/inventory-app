@@ -69,3 +69,10 @@ Things that can only be tested on the real phone. Note anything that fails and s
 40. [ ] **Sort into categories:** More → Clean-up → **Sort into categories**. Check the guesses, untick wrong ones or pick another category, then Apply. Undo is on the message at the bottom. Then try the **Type** filter on the Parts list.
 41. [ ] **Standard descriptions:** More → Clean-up → **Standard descriptions**. Read 20 or so suggestions before applying. If the style isn't what Maintenance Connection or your team wants, tell me what to change before you apply them all. The old descriptions stay in each part's history.
 42. [ ] **CSV:** the export now has a **Category** column at the end. Older files without it still import.
+
+## Added in 0.16.0
+43. [ ] **Find by photo, first run:** on Wi-Fi, open Scan → **No label? Find by photo** (or More → Find by photo). The first time it downloads about 19 MB once, then looks through your part photos. After that it works offline.
+44. [ ] **Find by photo, real parts:** take a photo of a part that already has a photo in the app. It should be in the top 3. Matching goes by how the part looks, not its label, so same-looking parts (two bearings of different sizes) can swap places: check the size before you trust it. Try a few from each cage and tell me how often it's right.
+45. [ ] **Not here:** if nothing matches, tap **add as a new part with this photo**. The new-part form opens with the photo and anything it could read from it.
+46. [ ] **Machine files:** open a machine. Add a photo, a PDF manual (**Add file**) and a link to a supplier or manual page (**Add link**). Open each one. Files are kept on the phone and go in backups, so big manuals make backups bigger.
+47. [ ] **Nameplate fill:** add a new machine, tap **Fill from nameplate photo** and photograph a motor or pump nameplate. It fills make, model and serial only where they're empty, and saves the photo with the machine. Check the numbers: worn plates can misread.

@@ -18,6 +18,7 @@ import { Due } from './screens/Due'
 import { Equipment } from './screens/Equipment'
 import { Converter } from './screens/Converter'
 import { Sizes } from './screens/Sizes'
+import { FindPhoto } from './screens/FindPhoto'
 import { Tidy } from './screens/Tidy'
 import { MachineDetail } from './screens/MachineDetail'
 import { MachineEdit } from './screens/MachineEdit'
@@ -73,6 +74,8 @@ function Screen() {
       return <Cleanup />
     case 'tidy':
       return <Tidy key={route.mode} mode={route.mode} />
+    case 'findphoto':
+      return <FindPhoto />
     case 'sizes':
       return <Sizes key={route.q ?? ''} q={route.q} />
     case 'converter':

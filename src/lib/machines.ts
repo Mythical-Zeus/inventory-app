@@ -1,6 +1,6 @@
-import { db, emptyMachine, machineNames, natural, whereUsedText, type Machine, type PartMachine } from './db'
+import { db, emptyMachine, machineNames, natural, whereUsedText, type Machine, type MachineMedia, type PartMachine } from './db'
 
-const TABLES = () => [db.parts, db.machines, db.partMachines]
+const TABLES = () => [db.parts, db.machines, db.partMachines, db.machineMedia]
 
 /** Recomputes "Where used" text for these parts from their links. */
 async function sync(partIds: string[]): Promise<void> {
@@ -78,17 +78,19 @@ export async function setPartMachinesByNames(partId: string, text: string, mode:
   await setPartMachines(partId, ids)
 }
 
-export interface DeletedMachine { machine: Machine; links: PartMachine[] }
+export interface DeletedMachine { machine: Machine; links: PartMachine[]; media?: MachineMedia[] }
 
 export async function deleteMachine(id: string): Promise<DeletedMachine | undefined> {
   return db.transaction('rw', TABLES(), async () => {
     const machine = await db.machines.get(id)
     if (!machine) return undefined
     const links = await db.partMachines.where('machineId').equals(id).toArray()
+    const media = await db.machineMedia.where('machineId').equals(id).toArray()
     await db.partMachines.where('machineId').equals(id).delete()
+    await db.machineMedia.where('machineId').equals(id).delete()
     await db.machines.delete(id)
     await sync(links.map((l) => l.partId))
-    return { machine, links }
+    return { machine, links, media }
   })
 }
 
@@ -96,6 +98,7 @@ export async function restoreMachine(d: DeletedMachine): Promise<void> {
   await db.transaction('rw', TABLES(), async () => {
     await db.machines.put(d.machine)
     await db.partMachines.bulkPut(d.links)
+    if (d.media?.length) await db.machineMedia.bulkPut(d.media)
     await sync(d.links.map((l) => l.partId))
   })
 }

@@ -42,15 +42,22 @@ export function PartList() {
   const parts = useLiveQuery(() => db.parts.toArray(), [])
   const searching = deferred.trim() !== ''
   const [showObsolete, setShowObsolete] = useState(false)
+  const [catFilter, setCatFilterState] = useState(() => sessionStorage.getItem('inv.cat') ?? '')
+  const setCatFilter = (c: string) => { setCatFilterState(c); sessionStorage.setItem('inv.cat', c); setLimit(PAGE) }
+  const catCounts = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const p of parts ?? []) if (!p.obsolete) { const c = p.category?.trim() || ''; m.set(c, (m.get(c) ?? 0) + 1) }
+    return [...m.entries()].filter(([c]) => c).sort((a, b) => a[0].localeCompare(b[0])).concat(m.has('') && m.size > 1 ? [['', m.get('')!]] : [])
+  }, [parts])
   const obsoleteCount = useMemo(() => parts?.filter((p) => p.obsolete).length ?? 0, [parts])
 
   const results = useMemo(() => {
     if (!parts) return []
-    const inCage = cage === 'all' ? parts : parts.filter((p) => p.cage === cage)
+    const inCage = (cage === 'all' ? parts : parts.filter((p) => p.cage === cage)).filter((p) => !catFilter || (catFilter === '-' ? !p.category?.trim() : p.category?.trim() === catFilter))
     // Obsolete parts: found by search, otherwise only with the Obsolete chip on.
     if (showObsolete) return sortParts(inCage.filter((p) => p.obsolete), settings.listSort)
     return searching ? searchParts(inCage, deferred) : sortParts(inCage.filter((p) => !p.obsolete), settings.listSort)
-  }, [parts, cage, deferred, searching, settings.listSort, showObsolete])
+  }, [parts, cage, deferred, searching, settings.listSort, showObsolete, catFilter])
 
   const pinned = useMemo(() => (parts && !searching ? sortParts(parts.filter((p) => p.pinned), 'pn') : []), [parts, searching])
 
@@ -171,10 +178,17 @@ export function PartList() {
         {parts && parts.length > 0 && (
           <button className="link" onClick={() => (selecting ? endSelect() : setSelecting(true))}>{selecting ? 'Done' : 'Select'}</button>
         )}
+        {catCounts.length > 0 && !selecting && (
+<label className={`sort ${catFilter ? 'on' : ''}`}>
+          <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label="Category filter">
+            <option value="">All types</option>
+            {catCounts.map(([c, n]) => <option key={c || '-'} value={c || '-'}>{c || 'No category'} ({n})</option>)}
+          </select>
+          </label>
+        )}
         {!searching && !selecting && (
           <label className="sort">
-            <span className="muted">Sort</span>
-            <select value={settings.listSort} onChange={(e) => { updateSettings({ listSort: e.target.value as Settings['listSort'] }); setLimit(PAGE) }}>
+            <select aria-label="Sort" value={settings.listSort} onChange={(e) => { updateSettings({ listSort: e.target.value as Settings['listSort'] }); setLimit(PAGE) }}>
               {SORTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
             </select>
           </label>

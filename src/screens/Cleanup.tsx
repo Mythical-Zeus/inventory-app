@@ -20,6 +20,7 @@ export function Cleanup() {
   const parts = useLiveQuery(() => db.parts.filter(isActive).toArray(), [])
   const [open, setOpen] = useState<string>()
   const dupes = parts ? duplicateGroups(parts).length : 0
+  const uncategorized = parts ? parts.filter((p) => !p.category?.trim()).length : 0
 
   const sorted = (list: Part[]) => [...list].sort((a, b) => a.cage.localeCompare(b.cage) || byLocation(locKey(a), locKey(b)) || natural(a.partNumber, b.partNumber))
 
@@ -35,6 +36,23 @@ export function Cleanup() {
         <div className="row-main">
           <div className="row-title">Possible duplicates</div>
           <div className="row-sub">{dupes ? `${dupes} group${dupes === 1 ? '' : 's'} to review` : 'None found'}</div>
+        </div>
+        <Icon name="chevron" />
+      </button>
+
+      <button className="row simple dupe-link" onClick={() => go('/tidy/cat')}>
+        <Icon name="tag" />
+        <div className="row-main">
+          <div className="row-title">Sort into categories</div>
+          <div className="row-sub">{!parts ? 'Checking…' : uncategorized ? `${uncategorized.toLocaleString()} part${uncategorized === 1 ? '' : 's'} with no category` : 'Every part has a category'}</div>
+        </div>
+        <Icon name="chevron" />
+      </button>
+      <button className="row simple dupe-link" onClick={() => go('/tidy/desc')}>
+        <Icon name="edit" />
+        <div className="row-main">
+          <div className="row-title">Standard descriptions</div>
+          <div className="row-sub">NOUN, MODIFIER, size — ready for Maintenance Connection</div>
         </div>
         <Icon name="chevron" />
       </button>

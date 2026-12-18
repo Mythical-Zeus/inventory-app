@@ -32,6 +32,8 @@ export interface Part {
   labelAt?: number
   /** Shown at the top of the Parts list. */
   pinned?: boolean
+  /** Bearings, Belts, Electrical… (free text, suggested list in lib/categories). */
+  category?: string
   createdAt: number
   updatedAt: number
 }
@@ -185,7 +187,7 @@ export const HISTORY_FIELDS: Partial<Record<keyof Part, string>> = {
   partNumber: 'Part #', description: 'Description', manufacturer: 'Manufacturer', mfrPartNumber: 'Mfr part #',
   cage: 'Cage', location: 'Location', quantity: 'Quantity', uom: 'Unit', notes: 'Notes', whereUsed: 'Machines',
   vendor: 'Vendor', vendorPn: 'Vendor part #', leadTime: 'Lead time', altNumbers: 'Alt numbers', critical: 'Critical',
-  specUrl: 'Spec link', obsolete: 'Obsolete',
+  specUrl: 'Spec link', obsolete: 'Obsolete', category: 'Category',
 }
 const show = (v: unknown) => (v === true ? 'Yes' : v === false || v === undefined || v === null ? (v === false ? 'No' : '') : String(v))
 

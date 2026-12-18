@@ -26,10 +26,11 @@ No paid services. All data lives on the phone; the master CSV syncs with Google 
 | Fill from photo: reads a nameplate / box label (text + barcodes, on the phone) and suggests part #, maker, description and specs for review | ✅ |
 | NFC tags for parts, shelves and machines (write in-app, tap to open); count by voice; fingerprint lock (screen gate, not encryption); Bluetooth/USB barcode scanner input | ✅ |
 | Part history (counts, quantity changes, moves, edits, imports, merges), blind count, recount prompt when a count is off, pinned parts, unit converter | ✅ |
+| Size lookup (bearings, V / timing / ribbed belts, AS568 + metric O-rings) with same-size parts in stock, categories with auto-sort, noun-first standard descriptions | ✅ |
 
 Out of scope: check-in/out, low-stock alerts, reorder lists, POs, receiving, cost, reports, work orders, multiple users.
 
-CSV columns 11–18 (Where Used, Vendor, Vendor Part Number, Lead Time, Alt Part Numbers, Critical, Spec Link, Obsolete) were added after the original ten; files with only the first ten still import and leave those fields alone. `Critical` is `Yes` or blank; alternate numbers are separated with `;`. `Where Used` lists the part's machines separated with `;` — editing it in the CSV attaches the part to those machines (new names become new machines).
+CSV columns 11–19 (Where Used, Vendor, Vendor Part Number, Lead Time, Alt Part Numbers, Critical, Spec Link, Obsolete, Category) were added after the original ten; files with only the first ten still import and leave those fields alone. `Critical` is `Yes` or blank; alternate numbers are separated with `;`. `Where Used` lists the part's machines separated with `;` — editing it in the CSV attaches the part to those machines (new names become new machines).
 
 Real-phone test list: [docs/PHONE-CHECKLIST.md](docs/PHONE-CHECKLIST.md).
 

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { linkParts, machineByName } from '../lib/machines'
 import { CAGES, db, restoreSnapshot, snapshot, withReason, type Cage, type Part } from '../lib/db'
 import { cageName, useSettings } from '../lib/settings'
+import { allCategories } from '../lib/categories'
 import { toast } from '../lib/toast'
 
 type Tri = 'same' | 'yes' | 'no'
@@ -14,6 +15,8 @@ export function BulkEdit({ ids, onClose }: { ids: string[]; onClose: (changed: b
   const [location, setLocation] = useState('')
   const [vendor, setVendor] = useState('')
   const [uom, setUom] = useState('')
+  const [category, setCategory] = useState('')
+  const cats = useLiveQuery(async () => allCategories((await db.parts.toArray()).map((p) => p.category)), [], [] as string[])
   const [whereUsed, setWhereUsed] = useState('')
   const [critical, setCritical] = useState<Tri>('same')
   const [obsolete, setObsolete] = useState<Tri>('same')
@@ -25,6 +28,7 @@ export function BulkEdit({ ids, onClose }: { ids: string[]; onClose: (changed: b
     ...(location.trim() ? { location: location.trim() } : {}),
     ...(vendor.trim() ? { vendor: vendor.trim() } : {}),
     ...(uom.trim() ? { uom: uom.trim().toUpperCase() } : {}),
+    ...(category.trim() ? { category: category.trim() } : {}),
     ...(critical !== 'same' ? { critical: critical === 'yes' } : {}),
     ...(obsolete !== 'same' ? { obsolete: obsolete === 'yes' } : {}),
   }
@@ -73,6 +77,7 @@ export function BulkEdit({ ids, onClose }: { ids: string[]; onClose: (changed: b
           <label>Vendor<input value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="Leave as is" /></label>
           <label>Unit<input value={uom} onChange={(e) => setUom(e.target.value)} placeholder="Leave as is" autoCapitalize="characters" /></label>
         </div>
+        <label>Category<input value={category} onChange={(e) => setCategory(e.target.value)} placeholder="Leave as is" list="bulk-cats" /><datalist id="bulk-cats">{cats.map((c) => <option key={c} value={c} />)}</datalist></label>
         <label>Add to machine<input value={whereUsed} onChange={(e) => setWhereUsed(e.target.value)} placeholder="Leave as is" list="bulk-machines" /><datalist id="bulk-machines">{machineList.map((m) => <option key={m} value={m} />)}</datalist><span className="hint">Existing name or a new one (it gets created)</span></label>
         <span className="label">Critical</span>
         <div className="seg">

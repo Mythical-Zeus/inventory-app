@@ -1,16 +1,17 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { MachinePicker } from '../components/Pickers'
 import { MoveSheet } from '../components/MoveSheet'
 import { Gallery } from '../components/Gallery'
 import { toast } from '../lib/toast'
+import { decodePart } from '../lib/sizes'
 import { PartHistory } from '../components/PartHistory'
 import { NfcButton } from '../components/NfcButton'
 import { partUrl } from '../lib/labels'
 import { linkParts, unlink } from '../lib/machines'
 import { noteViewed } from '../lib/recent'
 import { Icon } from '../components/Thumb'
-import { db, savePart, splitAlts, withReason } from '../lib/db'
+import { db, savePart, splitAlts, withReason, isActive } from '../lib/db'
 import { sharePart } from '../lib/sharePart'
 import { lookupQuery, supplierUrl } from '../lib/suppliers'
 import { back, go } from '../lib/router'
@@ -30,6 +31,12 @@ export function PartDetail({ id }: { id: string }) {
     return links.flatMap((l, i) => (ms[i] ? [{ ...ms[i]!, qty: l.qty }] : [])).sort((a, b) => a.name.localeCompare(b.name))
   }, [id])
 
+  const size = useMemo(() => (part ? decodePart(part) : undefined), [part])
+  const sameSize = useLiveQuery(async () => {
+    if (!size) return undefined
+    return (await db.parts.filter(isActive).toArray()).filter((p) => decodePart(p)?.key === size.key).length
+  }, [size?.key])
+
   if (part === null) return <div className="screen" />
   if (!part)
     return (
@@ -45,6 +52,7 @@ export function PartDetail({ id }: { id: string }) {
   const adjust = (d: number) => withReason('Adjusted', () => savePart({ ...part, quantity: Math.max(0, part.quantity + d) }))
 
   const fields: [string, string][] = [
+    ['Category', part.category ?? ''],
     ['Manufacturer', part.manufacturer],
     ['Mfr part #', part.mfrPartNumber],
     ['Unit', part.uom],
@@ -117,6 +125,16 @@ export function PartDetail({ id }: { id: string }) {
           <span>{new Date(part.updatedAt).toLocaleString()}</span>
         </div>
       </section>
+
+      {size && (
+        <button className="card size-line" onClick={() => go(`/sizes?q=${encodeURIComponent(size.code)}`)}>
+          <div className="row-main">
+            <div className="size-kind">{size.title}</div>
+            <div className="size-dims">{size.facts.filter(([k]) => k !== 'Type' && k !== 'Standard').map(([k, v]) => `${k === 'Suffix' ? '' : k + ' '}${k === 'Suffix' ? v.split(':')[0] : v.split(' (')[0]}`).join(' · ')}</div>
+            <div className="accent small">Same size in stock{sameSize !== undefined ? `: ${sameSize}` : ''} ›</div>
+          </div>
+        </button>
+      )}
 
       {lookupQuery(part) && settings.suppliers.length > 0 && (
         <section className="lookup">

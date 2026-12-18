@@ -11,6 +11,8 @@ import { MachinePicker } from '../components/Pickers'
 import { setPartMachines } from '../lib/machines'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
+import { allCategories, guessCategory } from '../lib/categories'
+import { standardize } from '../lib/describe'
 
 const UNITS = ['EA', 'PR', 'SET', 'KIT', 'BOX', 'PK', 'RL', 'FT', 'IN', 'M', 'LB', 'GAL', 'QT', 'OZ', 'TUBE', 'CAN']
 
@@ -58,6 +60,10 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
   const previewUrl = useBlobUrl(
     photo.kind === 'new' ? photo.full : photo.kind === 'keep' ? storedPhoto?.full : undefined,
   )
+
+  const usedCats = useLiveQuery(async () => allCategories((await db.parts.toArray()).map((p) => p.category)), [], [] as string[])
+  const stdDesc = useMemo(() => (part ? standardize(part) : undefined), [part])
+  const catGuess = useMemo(() => (part && !part.category?.trim() ? guessCategory(part) : undefined), [part])
 
   const locations = useLiveQuery(
     async () => {
@@ -138,6 +144,7 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
       leadTime: (part.leadTime ?? '').trim(),
       altNumbers: splitAlts(part.altNumbers).join('; '),
       specUrl: (part.specUrl ?? '').trim(),
+      category: (part.category ?? '').trim() || undefined,
       quantity: Number.isFinite(part.quantity) ? Math.max(0, part.quantity) : 0,
     }
     await savePart(clean)
@@ -198,6 +205,20 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
         </label>
         <label>Description
           <input value={part.description} onChange={(e) => set('description', e.target.value)} />
+          {stdDesc && stdDesc !== part.description.trim() && (
+            <button type="button" className="suggest" onClick={() => set('description', stdDesc)}>
+              <span className="muted">Standard:</span> {stdDesc} <strong>Use</strong>
+            </button>
+          )}
+        </label>
+        <label>Category
+          <input value={part.category ?? ''} onChange={(e) => set('category', e.target.value)} list="cat-list" placeholder="Bearings, Belts, Electrical…" />
+          <datalist id="cat-list">{usedCats.map((c) => <option key={c} value={c} />)}</datalist>
+          {catGuess && (
+            <button type="button" className="suggest" onClick={() => set('category', catGuess)}>
+              <span className="muted">Suggested:</span> {catGuess} <strong>Use</strong>
+            </button>
+          )}
         </label>
         <div className="two">
           <label>Manufacturer

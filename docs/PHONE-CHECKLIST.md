@@ -62,3 +62,10 @@ Things that can only be tested on the real phone. Note anything that fails and s
 35. [ ] **Blind count:** turn on in More → Settings → Counting. The count screen no longer shows expected quantities, and ✓ needs a number. Try a shelf both ways and see which you trust more.
 36. [ ] **Pin:** on a part you use a lot, tap the pin at the top. It appears in a row at the top of Parts. Tap the pin again to remove it.
 37. [ ] **Converter:** More → Converter. Type 3/8 in inches (fractions work), try mm to inches, psi to bar, ft·lb to N·m.
+
+## Added in 0.15.0
+38. [ ] **Size lookup:** More → Size lookup. Type a few numbers you know by heart (a bearing, a belt, an O-ring dash number) and check the sizes against your catalog or chart. Tell me any that are wrong. The O-ring sizes come from the AS568 table; please check two or three against your supplier's chart.
+39. [ ] **Same size in stock:** open a bearing or belt part. A card under the details shows its size and how many of your parts are the same size (any brand). Tap it to see them.
+40. [ ] **Sort into categories:** More → Clean-up → **Sort into categories**. Check the guesses, untick wrong ones or pick another category, then Apply. Undo is on the message at the bottom. Then try the **Type** filter on the Parts list.
+41. [ ] **Standard descriptions:** More → Clean-up → **Standard descriptions**. Read 20 or so suggestions before applying. If the style isn't what Maintenance Connection or your team wants, tell me what to change before you apply them all. The old descriptions stay in each part's history.
+42. [ ] **CSV:** the export now has a **Category** column at the end. Older files without it still import.

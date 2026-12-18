@@ -4,6 +4,7 @@ import { TabBar } from '../components/TabBar'
 import { CAGES, db, startRun, type Cage, isActive } from '../lib/db'
 import { go } from '../lib/router'
 import { isDue, lastCountedMap } from '../lib/due'
+import { planLine, planStatus } from '../lib/plan'
 import { cageName, useSettings } from '../lib/settings'
 
 const fmtDate = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -25,8 +26,9 @@ export function Count() {
     const critical = parts.filter((p) => p.critical)
     const critDue = critical.filter((p) => isDue(p, last, settings.criticalDays, now)).length
     const stale = parts.filter((p) => isDue(p, last, 90, now)).length
-    return { perCage, open, openProgress, finished, finishedCounts, critical: critical.length, critDue, stale }
-  }, [settings.criticalDays])
+    const plan = settings.countPlan ? planStatus(settings.countPlan, parts, last, now) : undefined
+    return { perCage, open, openProgress, finished, finishedCounts, critical: critical.length, critDue, stale, plan }
+  }, [settings.criticalDays, settings.countPlan])
 
   const begin = async (c: Cage) => {
     const run = await startRun(c)
@@ -39,6 +41,16 @@ export function Count() {
         <h1>Cycle count</h1>
       </header>
 
+      {data && (
+        <button className="card due-card plan-link" onClick={() => go('/plan')}>
+          <span className="num"><Icon name="list" size={22} /></span>
+          <div className="row-main">
+            <div className="row-title">{data.plan ? `Count plan · ${data.plan.doneParts.toLocaleString()} of ${data.plan.totalParts.toLocaleString()}` : 'Plan a full count'}</div>
+            <div className="row-sub">{data.plan ? planLine(data.plan) : 'Pick a finish date; get a few shelves a day'}</div>
+          </div>
+          <Icon name="chevron" />
+        </button>
+      )}
       {data && data.critical > 0 && (
         <button className={`card due-card ${data.critDue ? 'crit' : 'ok'}`} onClick={() => go(`/due?crit=1&days=${settings.criticalDays}`)}>
           <span className="num">{data.critDue ? data.critDue.toLocaleString() : <Icon name="check" size={22} />}</span>

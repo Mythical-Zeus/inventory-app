@@ -56,3 +56,24 @@ export function duplicateGroups(parts: Part[]): DupeGroup[] {
     .filter((g) => g.length > 1 && !dismissed.has(groupKey(g.map((p) => p.id))))
     .map((g) => ({ reason: reasonOf.get(firstKey.get(g[0].id)!) ?? '', parts: g }))
 }
+
+/** Groups from look-alike photo pairs (joined when they share a part), minus dismissed groups and ones already found by number. */
+export function photoGroups(pairs: { a: string; b: string; score: number }[], parts: Part[], known: DupeGroup[]): DupeGroup[] {
+  const byId = new Map(parts.map((p) => [p.id, p]))
+  const parent = new Map<string, string>()
+  const find = (x: string): string => { const p = parent.get(x) ?? x; if (p === x) return x; const r = find(p); parent.set(x, r); return r }
+  const best = new Map<string, number>()
+  for (const { a, b, score } of pairs) {
+    if (!byId.has(a) || !byId.has(b)) continue
+    parent.set(find(a), find(b))
+    best.set(a, Math.max(best.get(a) ?? 0, score)); best.set(b, Math.max(best.get(b) ?? 0, score))
+  }
+  const groups = new Map<string, string[]>()
+  for (const id of best.keys()) groups.set(find(id), [...(groups.get(find(id)) ?? []), id])
+  const dismissed = dismissedGroups()
+  const knownKeys = new Set(known.map((g) => groupKey(g.parts.map((p) => p.id))))
+  return [...groups.values()]
+    .filter((ids) => ids.length > 1 && ids.length <= 6 && !dismissed.has(groupKey(ids)) && !knownKeys.has(groupKey(ids)))
+    .map((ids) => ({ reason: `Photos look alike (${Math.round(Math.max(...ids.map((i) => best.get(i)!)) * 100)}%)`, parts: ids.map((i) => byId.get(i)!) }))
+    .sort((x, y) => y.reason.localeCompare(x.reason))
+}

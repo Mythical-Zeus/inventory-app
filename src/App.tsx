@@ -17,12 +17,14 @@ import { Dupes } from './screens/Dupes'
 import { Due } from './screens/Due'
 import { Equipment } from './screens/Equipment'
 import { Converter } from './screens/Converter'
+import { Plan } from './screens/Plan'
 import { Sizes } from './screens/Sizes'
 import { FindPhoto } from './screens/FindPhoto'
 import { Tidy } from './screens/Tidy'
 import { MachineDetail } from './screens/MachineDetail'
 import { MachineEdit } from './screens/MachineEdit'
 import { PhotoWalk } from './screens/PhotoWalk'
+import { PhotoCheck } from './screens/PhotoCheck'
 import { More } from './screens/More'
 import { Todo } from './screens/Todo'
 import { VendorDetail, Vendors } from './screens/Vendors'
@@ -80,6 +82,8 @@ function Screen() {
       return <Sizes key={(route.q ?? '') + '|' + (route.tab ?? '')} q={route.q} tab={route.tab} />
     case 'converter':
       return <Converter />
+    case 'plan':
+      return <Plan />
     case 'equipment':
       return <Equipment />
     case 'machine':
@@ -89,7 +93,9 @@ function Screen() {
     case 'due':
       return <Due key={`${route.days}-${route.crit}`} days={route.days} crit={route.crit} />
     case 'photowalk':
-      return <PhotoWalk />
+      return <PhotoWalk key={route.retake ? 'r' : 'w'} retake={route.retake} />
+    case 'photocheck':
+      return <PhotoCheck />
     case 'dupes':
       return <Dupes />
     case 'more':

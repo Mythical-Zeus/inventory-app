@@ -100,3 +100,28 @@ export async function findSimilar(photo: Blob, limit = 12): Promise<Match[]> {
   })
   return [...best.entries()].map(([partId, score]) => ({ partId, score })).sort((a, b) => b.score - a.score).slice(0, limit)
 }
+
+export interface LookAlike { a: string; b: string; score: number }
+
+/**
+ * Pairs of parts whose main photos look alike (possible double entries). Compares every pair of main photos,
+ * whole and centre crop; yields to the UI between rows so it stays responsive on a few thousand photos.
+ */
+export async function lookAlikePairs(min: number, onProgress: (done: number, total: number) => void, stop: () => boolean): Promise<LookAlike[]> {
+  const es = (await db.embeddings.toArray()).filter((e) => e.key.startsWith('m:'))
+  const out: LookAlike[] = []
+  for (let i = 0; i < es.length; i++) {
+    if (stop()) break
+    const a = es[i]
+    for (let j = i + 1; j < es.length; j++) {
+      const b = es[j]
+      if (a.partId === b.partId) continue
+      // Both views must agree: the whole photo and the centre (the part itself, less background).
+      const s = Math.min(dot(a.vec, b.vec), a.vec2 && b.vec2 ? dot(a.vec2, b.vec2) : dot(a.vec, b.vec))
+      if (s >= min) out.push({ a: a.partId, b: b.partId, score: s })
+    }
+    if (i % 25 === 0) { onProgress(i, es.length); await new Promise((r) => setTimeout(r, 0)) }
+  }
+  onProgress(es.length, es.length)
+  return out.sort((x, y) => y.score - x.score)
+}

@@ -89,3 +89,8 @@ Things that can only be tested on the real phone. Note anything that fails and s
 54. [ ] **Fittings chart:** Size lookup → **Fittings**. Check a few dash sizes you know against a fitting in your hand (thread and seat).
 55. [ ] **Chain, sprockets, seals, motors:** type 40-2, 40B18, 25x47x7 TC, 184TC. Then open a machine whose model or notes include its frame (“Frame 184TC”): a frame line shows the shaft and key, and tapping it lists bearings and seals that fit. Nameplate fill now adds the frame to the notes when it can read it.
 56. [ ] **Tables to check:** please compare a few rows of the thread, fitting, chain and NEMA frame tables with your catalogs or charts and tell me anything that's off.
+
+## Added in 0.19.0
+57. [ ] **Count plan:** Count tab → **Plan a full count**. Pick a finish date, the cages and the days you count. The plan lists today's shelves (whole shelves, about the same number of parts each day) and says if you're on track or behind. Counts from any screen count toward it. Change the date or start over with the pencil.
+58. [ ] **Look-alike photos:** More → Clean-up → Possible duplicates → **Compare photos**. It finds parts whose photos are nearly the same (often one part entered twice). It can't tell sizes apart: check the labels before merging. **Show weaker matches** finds more, with false alarms. Tell me if it misses real doubles or flags too many.
+59. [ ] **Photo check:** More → Clean-up → **Photo check** → Check photos. Blurry, too dark and washed-out photos are listed. **Retake these** walks you through them shelf by shelf and replaces each photo. **Looks fine** hides one you're happy with.

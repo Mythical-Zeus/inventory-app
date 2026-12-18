@@ -25,7 +25,11 @@ export interface Settings {
   blindCount: boolean
   /** Ask for a second count when off by more than this % (0 = any difference, -1 = never). */
   recountOver: number
+  /** Count every shelf in these cages by a date (see lib/plan). */
+  countPlan?: CountPlan
 }
+
+import type { CountPlan } from './plan'
 
 const KEY = 'inv.settings'
 const defaults: Settings = {

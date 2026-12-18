@@ -41,6 +41,14 @@ export function Cleanup() {
         <Icon name="chevron" />
       </button>
 
+      <button className="row simple dupe-link" onClick={() => go('/photocheck')}>
+        <Icon name="camera" />
+        <div className="row-main">
+          <div className="row-title">Photo check</div>
+          <div className="row-sub">Blurry, too dark or missing photos</div>
+        </div>
+        <Icon name="chevron" />
+      </button>
       <button className="row simple dupe-link" onClick={() => go('/tidy/cat')}>
         <Icon name="tag" />
         <div className="row-main">

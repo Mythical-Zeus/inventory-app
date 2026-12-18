@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
-import { Icon } from '../components/Thumb'
+import { Icon, Thumb } from '../components/Thumb'
 import { byLocation, CAGES, db, locKey, natural, setPhoto, type Cage, type Part, isActive } from '../lib/db'
 import { processPhoto } from '../lib/image'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 
 /** Walks shelf by shelf through parts without a photo: one tap opens the camera, then on to the next. */
-export function PhotoWalk() {
+/** Retake mode: the part ids Photo check flagged, kept in sessionStorage (the list can be long for a URL). */
+export const RETAKE_KEY = 'inv.retake'
+
+export function PhotoWalk({ retake }: { retake?: boolean }) {
   const settings = useSettings()
+  const retaken = useRef(new Set<string>())
   const [cage, setCage] = useState<Cage | 'all'>('all')
   const [list, setList] = useState<Part[] | undefined>()
   const [i, setI] = useState(0)
@@ -19,13 +23,14 @@ export function PhotoWalk() {
   // Snapshot the list once per cage choice so it doesn't shift as photos are added.
   useEffect(() => {
     let live = true
-    db.parts.filter((p) => isActive(p) && !p.hasPhoto && (cage === 'all' || p.cage === cage)).toArray().then((ps) => {
+    const ids = retake ? new Set<string>(JSON.parse(sessionStorage.getItem(RETAKE_KEY) ?? '[]')) : undefined
+    db.parts.filter((p) => isActive(p) && (ids ? ids.has(p.id) && !retaken.current.has(p.id) : !p.hasPhoto) && (cage === 'all' || p.cage === cage)).toArray().then((ps) => {
       if (!live) return
       ps.sort((a, b) => a.cage.localeCompare(b.cage) || byLocation(locKey(a), locKey(b)) || natural(a.partNumber, b.partNumber))
       setList(ps); setI(0)
     })
     return () => { live = false }
-  }, [cage, pass])
+  }, [cage, pass, retake])
 
   const part = list?.[i]
   const next = list?.[i + 1]
@@ -36,6 +41,7 @@ export function PhotoWalk() {
     try {
       const { full, thumb } = await processPhoto(f)
       await setPhoto(part.id, full, thumb)
+      retaken.current.add(part.id)
       setAdded((n) => n + 1)
       setI((n) => n + 1)
     } finally {
@@ -49,8 +55,8 @@ export function PhotoWalk() {
       <header className="topbar">
         <button className="icon-btn" onClick={() => back('/cleanup')} aria-label="Back"><Icon name="back" /></button>
         <div className="title-stack">
-          <h1>Photo walk</h1>
-          <span>{list ? (list.length ? `${Math.min(i + 1, list.length)} of ${list.length.toLocaleString()} · ${added} added` : 'No parts missing a photo') : '…'}</span>
+          <h1>{retake ? 'Retake photos' : 'Photo walk'}</h1>
+          <span>{list ? (list.length ? `${Math.min(i + 1, list.length)} of ${list.length.toLocaleString()} · ${added} ${retake ? 'retaken' : 'added'}` : retake ? 'Nothing to retake' : 'No parts missing a photo') : '…'}</span>
         </div>
       </header>
 
@@ -67,6 +73,7 @@ export function PhotoWalk() {
             <div className="walk-loc"><Icon name="pin" size={20} /> {cageName(settings, part.cage)} · {locKey(part)}</div>
             <div className="walk-pn">{part.partNumber || <span className="muted">No part #</span>}</div>
             <div className="walk-desc">{part.description || '—'}</div>
+            {retake && <div className="walk-old"><Thumb partId={part.id} hasPhoto={part.hasPhoto} /><span className="muted small">Current photo: will be replaced</span></div>}
             {(part.manufacturer || part.mfrPartNumber) && <div className="muted">{[part.manufacturer, part.mfrPartNumber].filter(Boolean).join(' · ')}</div>}
             <button className="link-btn" onClick={() => go(`/part/${part.id}`)}>Open part</button>
           </section>
@@ -86,8 +93,8 @@ export function PhotoWalk() {
       {list && !part && (
         <div className="empty">
           <Icon name="check" size={44} />
-          <p>{list.length ? `Walk finished. ${added} photo${added === 1 ? '' : 's'} added${list.length - added ? `, ${list.length - added} skipped` : ''}.` : 'Every part here has a photo.'}</p>
-          {list.length > 0 && <button className="btn" onClick={() => (added < list.length ? setPass(pass + 1) : back('/cleanup'))}>{added < list.length ? 'Go through skipped ones' : 'Done'}</button>}
+          <p>{list.length ? `Walk finished. ${added} photo${added === 1 ? '' : 's'} ${retake ? 'retaken' : 'added'}${list.length - added ? `, ${list.length - added} skipped` : ''}.` : retake ? 'Nothing left to retake.' : 'Every part here has a photo.'}</p>
+          {list.length > 0 && <button className="btn" onClick={() => (added < list.length ? (setAdded(0), setPass(pass + 1)) : back('/cleanup'))}>{added < list.length ? 'Go through skipped ones' : 'Done'}</button>}
         </div>
       )}
     </div>

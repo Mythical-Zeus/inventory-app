@@ -31,7 +31,15 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // jsPDF's optional HTML-rendering helpers; never used, so don't store them offline.
-        globIgnores: ['**/html2canvas-*', '**/purify.es-*', '**/index.es-*'],
+        globIgnores: ['**/html2canvas-*', '**/purify.es-*', '**/index.es-*', 'ocr/**'],
+        // OCR engine (~4 MB) is cached on first use, not on install; the app warms it up once.
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.includes('/ocr/'),
+            handler: 'CacheFirst',
+            options: { cacheName: 'ocr', expiration: { maxEntries: 10 } },
+          },
+        ],
       },
     }),
   ],

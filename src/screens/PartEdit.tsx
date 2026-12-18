@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, useBlobUrl } from '../components/Thumb'
-import { CAGES, db, deletePart, emptyPart, removePhoto, savePart, setPhoto, type Cage, type Part } from '../lib/db'
+import { CAGES, db, deletePart, emptyPart, removePhoto, restorePart, savePart, setPhoto, type Cage, type Part } from '../lib/db'
+import { toast } from '../lib/toast'
 import { processPhoto } from '../lib/image'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
@@ -18,6 +19,8 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const pnRef = useRef<HTMLInputElement>(null)
+  const addAnother = useRef(false)
 
   // Initialise the form once the record (or a blank one) is available.
   useEffect(() => {
@@ -97,12 +100,21 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
     if (photo.kind === 'remove') await removePhoto(clean.id)
     setBusy(false)
     if (id) back()
-    else go(`/part/${clean.id}`, true)
+    else if (addAnother.current) {
+      // Same cage and shelf, everything else cleared: fast entry while walking the cages.
+      addAnother.current = false
+      setPart({ ...emptyPart(clean.cage), location: clean.location, uom: clean.uom })
+      setPhotoState({ kind: 'keep' })
+      toast(`Saved ${clean.partNumber || clean.description}`, { label: 'View', run: () => go(`/part/${clean.id}`) })
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+      pnRef.current?.focus()
+    } else go(`/part/${clean.id}`, true)
   }
 
   const onDelete = async () => {
-    await deletePart(part.id)
+    const removed = await deletePart(part.id)
     go('/', true)
+    if (removed) toast(`Deleted ${removed.part.partNumber || removed.part.description}`, { label: 'Undo', run: () => restorePart(removed) }, 7000)
   }
 
   return (
@@ -132,7 +144,7 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
         </div>
 
         <label>Part number
-          <input value={part.partNumber} onChange={(e) => set('partNumber', e.target.value)} autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+          <input ref={pnRef} value={part.partNumber} onChange={(e) => set('partNumber', e.target.value)} autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
         </label>
         <label>Description
           <input value={part.description} onChange={(e) => set('description', e.target.value)} />
@@ -180,6 +192,12 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
         <label>Notes
           <textarea rows={3} value={part.notes} onChange={(e) => set('notes', e.target.value)} />
         </label>
+
+        {!id && (
+          <button type="submit" className="btn wide" disabled={busy} onClick={() => (addAnother.current = true)}>
+            Save &amp; add another on this shelf
+          </button>
+        )}
 
         {id && (
           <div className="danger-zone">

@@ -1,13 +1,30 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useDeferredValue, useMemo, useState } from 'react'
+import { Fragment, useDeferredValue, useMemo, useState } from 'react'
 import { TabBar } from '../components/TabBar'
 import { Icon, Thumb } from '../components/Thumb'
-import { CAGES, db, type Cage } from '../lib/db'
+import { byLocation, CAGES, db, locKey, natural, type Cage, type Part } from '../lib/db'
+import { recentIds } from '../lib/recent'
 import { go } from '../lib/router'
 import { searchParts } from '../lib/search'
-import { cageName, updateSettings, useSettings } from '../lib/settings'
+import { cageName, updateSettings, useSettings, type Settings } from '../lib/settings'
 
 const PAGE = 60
+const DAY = 86_400_000
+
+const SORTS: { key: Settings['listSort']; label: string }[] = [
+  { key: 'pn', label: 'Part #' },
+  { key: 'shelf', label: 'Shelf' },
+  { key: 'qty', label: 'Lowest qty' },
+  { key: 'recent', label: 'Recently changed' },
+]
+
+function sortParts(parts: Part[], sort: Settings['listSort']): Part[] {
+  const a = [...parts]
+  if (sort === 'shelf') return a.sort((x, y) => x.cage.localeCompare(y.cage) || byLocation(locKey(x), locKey(y)) || natural(x.partNumber, y.partNumber))
+  if (sort === 'qty') return a.sort((x, y) => x.quantity - y.quantity || natural(x.partNumber, y.partNumber))
+  if (sort === 'recent') return a.sort((x, y) => y.updatedAt - x.updatedAt)
+  return a.sort((x, y) => natural(x.partNumber, y.partNumber))
+}
 
 export function PartList() {
   const settings = useSettings()
@@ -16,12 +33,19 @@ export function PartList() {
   const [limit, setLimit] = useState(PAGE)
   const deferred = useDeferredValue(query)
   const parts = useLiveQuery(() => db.parts.toArray(), [])
+  const searching = deferred.trim() !== ''
 
   const results = useMemo(() => {
     if (!parts) return []
     const inCage = cage === 'all' ? parts : parts.filter((p) => p.cage === cage)
-    return searchParts(inCage, deferred)
-  }, [parts, cage, deferred])
+    return searching ? searchParts(inCage, deferred) : sortParts(inCage, settings.listSort)
+  }, [parts, cage, deferred, searching, settings.listSort])
+
+  const recent = useMemo(() => {
+    if (!parts || searching) return []
+    const byId = new Map(parts.map((p) => [p.id, p]))
+    return recentIds().map((id) => byId.get(id)).filter((p): p is Part => !!p)
+  }, [parts, searching])
 
   const setQ = (q: string) => {
     setQuery(q)
@@ -33,6 +57,14 @@ export function PartList() {
     setLimit(PAGE)
   }
 
+  // Backup reminder until Drive sync takes over.
+  const lastSafe = Math.max(settings.lastExportAt ?? 0, settings.lastBackupAt ?? 0)
+  const days = lastSafe ? Math.floor((Date.now() - lastSafe) / DAY) : Infinity
+  const nag = !!parts && parts.length >= 10 && days >= 7 && (settings.backupNagUntil ?? 0) < Date.now()
+
+  const grouped = !searching && settings.listSort === 'shelf'
+  const shown = results.slice(0, limit)
+
   return (
     <div className="screen with-tabs">
       <header className="topbar">
@@ -41,6 +73,17 @@ export function PartList() {
           <Icon name="gear" />
         </button>
       </header>
+
+      {nag && (
+        <div className="banner">
+          <div>
+            <strong>{days === Infinity ? 'No backup yet' : `Last backup ${days} days ago`}</strong>
+            <span>{parts!.length.toLocaleString()} parts only on this phone</span>
+          </div>
+          <button className="btn small primary" onClick={() => go('/data')}>Back up</button>
+          <button className="icon-btn small" aria-label="Remind me tomorrow" onClick={() => updateSettings({ backupNagUntil: Date.now() + DAY })}><Icon name="x" size={18} /></button>
+        </div>
+      )}
 
       <div className="search">
         <Icon name="search" size={20} />
@@ -59,6 +102,9 @@ export function PartList() {
             <Icon name="x" size={18} />
           </button>
         )}
+        <button className="scan-btn" onClick={() => go('/scan')} aria-label="Read part number with camera">
+          <Icon name="scan" size={22} />
+        </button>
       </div>
 
       <div className="chips" role="tablist">
@@ -69,8 +115,27 @@ export function PartList() {
         ))}
       </div>
 
+      {recent.length > 0 && (
+        <div className="recent">
+          <span className="recent-label">Recent</span>
+          <div className="recent-strip">
+            {recent.map((p) => (
+              <button key={p.id} className="recent-chip" onClick={() => go(`/part/${p.id}`)}>{p.partNumber || p.description}</button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="count-line">
-        {parts === undefined ? 'Loading…' : `${results.length.toLocaleString()} ${results.length === 1 ? 'part' : 'parts'}`}
+        <span>{parts === undefined ? 'Loading…' : `${results.length.toLocaleString()} ${results.length === 1 ? 'part' : 'parts'}`}</span>
+        {!searching && (
+          <label className="sort">
+            <span className="muted">Sort</span>
+            <select value={settings.listSort} onChange={(e) => { updateSettings({ listSort: e.target.value as Settings['listSort'] }); setLimit(PAGE) }}>
+              {SORTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+            </select>
+          </label>
+        )}
       </div>
 
       {parts && parts.length === 0 && (
@@ -82,25 +147,39 @@ export function PartList() {
       )}
 
       <ul className="list">
-        {results.slice(0, limit).map((p) => (
-          <li key={p.id}>
-            <button className="row" onClick={() => go(`/part/${p.id}`)}>
-              <Thumb partId={p.id} hasPhoto={p.hasPhoto} />
-              <div className="row-main">
-                <div className="row-title">{p.partNumber || <span className="muted">No part #</span>}</div>
-                <div className="row-sub">{p.description || p.manufacturer || '—'}</div>
-                <div className="row-meta">
-                  <span className="tag">{cageName(settings, p.cage)}</span>
-                  {p.location && <span>{p.location}</span>}
-                </div>
-              </div>
-              <div className="row-qty">
-                <strong>{p.quantity}</strong>
-                <span>{p.uom}</span>
-              </div>
-            </button>
-          </li>
-        ))}
+        {shown.map((p, i) => {
+          const head = grouped && (i === 0 || shown[i - 1].cage !== p.cage || locKey(shown[i - 1]) !== locKey(p))
+          return (
+            <Fragment key={p.id}>
+              {head && (
+                <li className="shelf-head">
+                  <Icon name="pin" size={16} />
+                  {cage === 'all' && <span className="tag">{cageName(settings, p.cage)}</span>}
+                  <strong>{locKey(p)}</strong>
+                </li>
+              )}
+              <li>
+                <button className="row" onClick={() => go(`/part/${p.id}`)}>
+                  <Thumb partId={p.id} hasPhoto={p.hasPhoto} />
+                  <div className="row-main">
+                    <div className="row-title">{p.partNumber || <span className="muted">No part #</span>}</div>
+                    <div className="row-sub">{p.description || p.manufacturer || '—'}</div>
+                    {!grouped && (
+                      <div className="row-meta">
+                        <span className="tag">{cageName(settings, p.cage)}</span>
+                        {p.location && <span>{p.location}</span>}
+                      </div>
+                    )}
+                  </div>
+                  <div className="row-qty">
+                    <strong>{p.quantity}</strong>
+                    <span>{p.uom}</span>
+                  </div>
+                </button>
+              </li>
+            </Fragment>
+          )
+        })}
       </ul>
       {results.length > limit && (
         <button className="btn ghost wide" onClick={() => setLimit((l) => l + PAGE * 2)}>
@@ -108,7 +187,7 @@ export function PartList() {
         </button>
       )}
 
-      <button className="fab" onClick={() => go('/new')} aria-label="Add part">
+      <button className="fab" onClick={() => go(cage === 'all' ? '/new' : `/new?cage=${cage}`)} aria-label="Add part">
         <Icon name="plus" size={28} />
       </button>
       <TabBar active="parts" />

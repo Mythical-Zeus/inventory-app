@@ -6,6 +6,8 @@ export interface Settings {
   cageNames: Record<Cage, string>
   lastCage: Cage | 'all'
   lastExportAt?: number
+  listSort: 'pn' | 'shelf' | 'qty' | 'recent'
+  backupNagUntil?: number
   lastBackupAt?: number
 }
 
@@ -14,6 +16,7 @@ const defaults: Settings = {
   theme: 'dark',
   cageNames: { '1': 'Cage 1', '2': 'Cage 2', '3': 'Cage 3' },
   lastCage: 'all',
+  listSort: 'pn',
 }
 
 let current: Settings = load()

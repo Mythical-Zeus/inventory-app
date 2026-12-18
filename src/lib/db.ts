@@ -91,11 +91,27 @@ export async function savePart(part: Part): Promise<void> {
   await db.parts.put({ ...part, updatedAt: Date.now() })
 }
 
-export async function deletePart(id: string): Promise<void> {
-  await db.transaction('rw', db.parts, db.photos, db.counts, async () => {
+export interface DeletedPart { part: Part; photo?: Photo; counts: CountEntry[] }
+
+/** Deletes a part and returns everything removed, so it can be undone. */
+export async function deletePart(id: string): Promise<DeletedPart | undefined> {
+  return db.transaction('rw', db.parts, db.photos, db.counts, async () => {
+    const part = await db.parts.get(id)
+    if (!part) return undefined
+    const photo = await db.photos.get(id)
+    const counts = await db.counts.where('partId').equals(id).toArray()
     await db.parts.delete(id)
     await db.photos.delete(id)
     await db.counts.where('partId').equals(id).delete()
+    return { part, photo, counts }
+  })
+}
+
+export async function restorePart(d: DeletedPart): Promise<void> {
+  await db.transaction('rw', db.parts, db.photos, db.counts, async () => {
+    await db.parts.put(d.part)
+    if (d.photo) await db.photos.put(d.photo)
+    if (d.counts.length) await db.counts.bulkPut(d.counts)
   })
 }
 

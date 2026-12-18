@@ -1,5 +1,7 @@
 import { useEffect } from 'react'
+import { ToastHost } from './components/ToastHost'
 import { requestPersistentStorage } from './lib/db'
+import { warmUpOcr } from './lib/ocr'
 import { useRoute } from './lib/router'
 import { Count } from './screens/Count'
 import { CountLocation } from './screens/CountLocation'
@@ -10,13 +12,24 @@ import { Labels } from './screens/Labels'
 import { PartDetail } from './screens/PartDetail'
 import { PartEdit } from './screens/PartEdit'
 import { PartList } from './screens/PartList'
+import { Scan } from './screens/Scan'
 import { Settings } from './screens/Settings'
 
 export default function App() {
+  return (
+    <>
+      <Screen />
+      <ToastHost />
+    </>
+  )
+}
+
+function Screen() {
   const route = useRoute()
 
   useEffect(() => {
     requestPersistentStorage()
+    warmUpOcr()
   }, [])
 
   useEffect(() => {
@@ -36,6 +49,8 @@ export default function App() {
       return <CountRun id={route.id} />
     case 'loc':
       return <CountLocation key={route.id + route.loc} runId={route.id} loc={route.loc} />
+    case 'scan':
+      return <Scan />
     case 'data':
       return <Data />
     case 'labels':

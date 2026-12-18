@@ -1,4 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useEffect } from 'react'
+import { noteViewed } from '../lib/recent'
 import { Icon, Thumb } from '../components/Thumb'
 import { db, savePart } from '../lib/db'
 import { back, go } from '../lib/router'
@@ -7,6 +9,9 @@ import { cageName, useSettings } from '../lib/settings'
 export function PartDetail({ id }: { id: string }) {
   const settings = useSettings()
   const part = useLiveQuery(() => db.parts.get(id), [id], null)
+  useEffect(() => {
+    if (part) noteViewed(part.id)
+  }, [part?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const history = useLiveQuery(() => db.counts.where('partId').equals(id).reverse().sortBy('at'), [id], [])
 
   if (part === null) return <div className="screen" />

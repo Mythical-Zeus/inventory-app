@@ -196,6 +196,11 @@ export function spokenQuery(said: string): string {
   for (const [re, f] of FRACTIONS.filter(([, f]) => f.split('/')[0] === '1')) t = t.replace(re, f)
   t = t.replace(/(\d) and (\d\/\d+)/g, '$1-$2').replace(/(\d) (\d\/\d+)/g, '$1-$2')
   t = t.replace(/\b(dash|minus)\s+/g, '-').replace(/\b(by|times)\b/g, 'x').replace(/\bmetric\s+(\d)/g, 'm$1').replace(/\bm (\d)/g, 'm$1')
+  // "A 42", "B 56": a letter then a number is one part number (not "a 10 inch …", not "6 x 20").
+  // "a" only with 2–3 digits (A-belts), so "a 6205 bearing" stays a bearing.
+  const UNIT_NEXT = '(?! ?(inch|inches|in|mm|millimet\\w*|ft|foot|feet|long)\\b)'
+  t = t.replace(new RegExp(`\\b([b-hj-wyz]) (\\d{2,})(?![\\d/.])${UNIT_NEXT}`, 'g'), '$1$2')
+  t = t.replace(new RegExp(`\\b(a) (\\d{2,3})(?![\\d/.])${UNIT_NEXT}`, 'g'), '$1$2')
   t = t.replace(FILLER, ' ')
   // Runs of spoken single digits become one number.
   const words = t.split(/\s+/).filter(Boolean)

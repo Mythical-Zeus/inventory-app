@@ -37,6 +37,8 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
     if (id && machineIds === null) db.partMachines.where('partId').equals(id).toArray().then((ls) => setMachineIds(ls.map((l) => l.machineId)))
   }, [id, machineIds])
   const pnRef = useRef<HTMLInputElement>(null)
+  /** The part as it was when the form opened, to tell what was edited here from what changed elsewhere meanwhile. */
+  const loaded = useRef<Part | null>(null)
   const addAnother = useRef(false)
 
   // Initialise the form once the record (or a blank one) is available.
@@ -46,7 +48,7 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
       const c = (CAGES as readonly string[]).includes(cage ?? '') ? (cage as Cage) : settings.lastCage === 'all' ? '1' : settings.lastCage
       setPart({ ...emptyPart(c), location: loc ?? '' })
     }
-    else if (existing) setPart(existing)
+    else if (existing) { loaded.current = existing; setPart(existing) }
   }, [id, existing, part, settings.lastCage, cage, loc])
 
   // Photo handed over from the Scan screen ("Add as new part from this photo").
@@ -95,6 +97,7 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
   const title = useMemo(() => (id ? 'Edit part' : 'New part'), [id])
 
   if (existing === null && id) return <div className="screen" />
+  if (id && existing === undefined && !part) return <div className="screen"><header className="topbar"><button className="icon-btn" onClick={() => back()} aria-label="Back"><Icon name="back" /></button><h1>Edit part</h1></header><div className="empty"><p>This part no longer exists.</p></div></div>
   if (!part) return <div className="screen" />
 
   const set = <K extends keyof Part>(k: K, v: Part[K]) => setPart({ ...part, [k]: v })
@@ -148,6 +151,14 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
       useBy: part.useBy || undefined,
       category: (part.category ?? '').trim() || undefined,
       quantity: Number.isFinite(part.quantity) ? Math.max(0, part.quantity) : 0,
+    }
+    // A count, label print or weight saved while this form was open is kept unless that field was edited here.
+    const now = id ? await db.parts.get(clean.id) : undefined
+    const orig = loaded.current
+    if (now && orig) {
+      const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+      const keys = new Set([...Object.keys(clean), ...Object.keys(now)]) as Set<keyof Part>
+      for (const k of keys) if (same(part[k], orig[k]) && !same(now[k], orig[k])) (clean as unknown as Record<string, unknown>)[k] = now[k]
     }
     await savePart(clean)
     if (machineIds) await setPartMachines(clean.id, machineIds)

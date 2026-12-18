@@ -154,7 +154,8 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
     const { n: _n, ...meta } = m
     await db.shelfPhotos.put({ ...meta, full: new Blob([await full.arrayBuffer()], { type: 'image/jpeg' }), thumb: new Blob([await thumb.arrayBuffer()], { type: 'image/jpeg' }) })
   }
-  // Keep this phone's own export/backup dates; take everything else from the backup.
-  const { theme, cageNames, lastCage } = manifest.settings
-  updateSettings({ theme, cageNames, lastCage })
+  // Keep this phone's own export/backup dates and lock; take everything else from the backup.
+  // The fingerprint lock is tied to the old phone, so it is not carried over.
+  const { lastExportAt: _e, lastBackupAt: _b, backupNagUntil: _n, lockCred: _l, ...rest } = manifest.settings
+  updateSettings(rest)
 }

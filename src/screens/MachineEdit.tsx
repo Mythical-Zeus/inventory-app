@@ -36,6 +36,7 @@ export function MachineEdit({ id }: { id?: string }) {
     else if (existing) setM(existing)
   }, [id, existing, m])
 
+  if (id && existing === undefined && !m) return <div className="screen"><div className="empty"><p>Machine not found.</p><button className="btn" onClick={() => go('/equipment', true)}>Equipment</button></div></div>
   if (!m) return <div className="screen" />
   const set = <K extends keyof Machine>(k: K, v: Machine[K]) => setM({ ...m, [k]: v })
 

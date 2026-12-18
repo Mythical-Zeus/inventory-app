@@ -462,13 +462,15 @@ export async function recordCount(runId: string, part: Part, counted: number): P
   }))
 }
 
-/** Undo a count in this run: restores the quantity the app expected. */
+/** Undo a count in this run: restores the quantity the app expected, unless it was changed since. */
 export async function undoCount(runId: string, partId: string): Promise<void> {
   await withReason(null, () => db.transaction('rw', db.parts, db.counts, async () => {
     const prior = await db.counts.where('[runId+partId]').equals([runId, partId]).first()
     if (!prior) return
     await db.counts.delete(prior.id!)
-    await db.parts.update(partId, { quantity: prior.expected, updatedAt: Date.now() })
+    // Only put the old number back if the quantity is still what this count set (not edited since).
+    const p = await db.parts.get(partId)
+    if (p && p.quantity === prior.counted) await db.parts.update(partId, { quantity: prior.expected, updatedAt: Date.now() })
   }))
 }
 

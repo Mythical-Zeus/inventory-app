@@ -80,6 +80,7 @@ export function PartDetail({ id }: { id: string }) {
       <section className="card hero">
         {part.critical && <span className="crit-badge">Critical</span>}
         {part.obsolete && <span className="obs-badge">Obsolete</span>}
+        {part.shopStock && <span className="obs-badge stock-badge">Shop stock</span>}
         <div className="hero-desc">{part.description || <span className="muted">No description</span>}</div>
         <div className="loc">
           <Icon name="pin" size={18} />

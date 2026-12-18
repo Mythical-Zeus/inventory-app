@@ -5,7 +5,8 @@ import { toast } from '../lib/toast'
 import { Icon, Thumb } from '../components/Thumb'
 import { WeighSheet } from '../components/WeighSheet'
 import { FoundSheet } from '../components/FoundSheet'
-import { byLocation, db, locKey, natural, recordCount, undoCount, type CountEntry, type Part, isActive } from '../lib/db'
+import { ShelfPhoto } from '../components/ShelfPhoto'
+import { byLocation, db, locKey, NO_LOCATION, natural, recordCount, undoCount, type CountEntry, type Part, isActive } from '../lib/db'
 import { back, enc, go } from '../lib/router'
 import { cageName, needsRecount, useSettings } from '../lib/settings'
 
@@ -139,6 +140,8 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
       )}
 
       {weighMode && <div className="hint-bar">Weigh mode: tap <strong>Weigh</strong> on a part. The weight of one piece is kept for next time. Tap the scale at the top to type counts again.</div>}
+
+      {loc !== NO_LOCATION && <ShelfPhoto cage={run.cage} loc={loc} compact />}
 
       {finished && <div className="warn static">This count is finished. Changes here still update quantities.</div>}
 

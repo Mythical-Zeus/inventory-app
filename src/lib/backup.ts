@@ -1,4 +1,4 @@
-import { db, machinesFromText, withReason, type HistoryEntry, type MachineMedia, type ExtraPhoto, type CountEntry, type CountRun, type Machine, type Part, type PartMachine, type Todo, type Vendor } from './db'
+import { db, machinesFromText, withReason, type HistoryEntry, type MachineMedia, type ShelfPhoto, type ExtraPhoto, type CountEntry, type CountRun, type Machine, type Part, type PartMachine, type Todo, type Vendor } from './db'
 import { updateSettings, type Settings } from './settings'
 import { readZip, ZipWriter } from './zip'
 
@@ -19,6 +19,7 @@ interface Manifest {
   extraPhotos?: Omit<ExtraPhoto, 'full' | 'thumb'>[]
   history?: HistoryEntry[]
   machineMedia?: Omit<MachineMedia, 'blob' | 'thumb'>[]
+  shelfPhotos?: (Omit<ShelfPhoto, 'full' | 'thumb'> & { n: number })[]
 }
 
 export async function makeBackup(settings: Settings, onProgress?: (done: number, total: number) => void): Promise<Blob> {
@@ -36,6 +37,12 @@ export async function makeBackup(settings: Settings, onProgress?: (done: number,
   for (const k of mediaKeys) {
     const m = await db.machineMedia.get(k)
     if (m) { const { blob: _b, thumb: _t, ...meta } = m; manifest.machineMedia.push(meta) }
+  }
+  const shelfKeys = (await db.shelfPhotos.toCollection().primaryKeys()) as string[]
+  manifest.shelfPhotos = []
+  for (const [n, k] of shelfKeys.entries()) {
+    const sp = await db.shelfPhotos.get(k)
+    if (sp) manifest.shelfPhotos.push({ key: sp.key, cage: sp.cage, loc: sp.loc, at: sp.at, n })
   }
   await zip.add('data.json', JSON.stringify(manifest))
   let i = 0
@@ -60,6 +67,13 @@ export async function makeBackup(settings: Settings, onProgress?: (done: number,
     if (m?.blob) await zip.add(`machine/${k}`, m.blob)
     if (m?.thumb) await zip.add(`machine-thumbs/${k}.jpg`, m.thumb)
   }
+  for (const m of manifest.shelfPhotos) {
+    const sp = await db.shelfPhotos.get(m.key)
+    if (sp) {
+      await zip.add(`shelf/${m.n}.jpg`, sp.full)
+      await zip.add(`shelf-thumbs/${m.n}.jpg`, sp.thumb)
+    }
+  }
   return zip.finish()
 }
 
@@ -77,8 +91,8 @@ export async function inspectBackup(file: Blob): Promise<{ info: BackupInfo; ent
 
 /** Replaces everything on this phone with the backup's contents. */
 export async function restoreBackup(entries: Map<string, Blob>, manifest: Manifest, onProgress?: (done: number, total: number) => void): Promise<void> {
-  await withReason(null, () => db.transaction('rw', [db.parts, db.photos, db.runs, db.counts, db.vendors, db.todos, db.machines, db.partMachines, db.extraPhotos, db.history, db.machineMedia, db.embeddings], async () => {
-    await Promise.all([db.machineMedia.clear(), db.embeddings.clear(), db.history.clear(), db.extraPhotos.clear(), db.parts.clear(), db.photos.clear(), db.runs.clear(), db.counts.clear(), db.vendors.clear(), db.todos.clear(), db.machines.clear(), db.partMachines.clear()])
+  await withReason(null, () => db.transaction('rw', [db.parts, db.photos, db.runs, db.counts, db.vendors, db.todos, db.machines, db.partMachines, db.extraPhotos, db.history, db.machineMedia, db.embeddings, db.shelfPhotos], async () => {
+    await Promise.all([db.shelfPhotos.clear(), db.machineMedia.clear(), db.embeddings.clear(), db.history.clear(), db.extraPhotos.clear(), db.parts.clear(), db.photos.clear(), db.runs.clear(), db.counts.clear(), db.vendors.clear(), db.todos.clear(), db.machines.clear(), db.partMachines.clear()])
     const parts = manifest.parts.map((p) => ({ ...p, whereUsed: p.whereUsed ?? '', vendor: p.vendor ?? '', vendorPn: p.vendorPn ?? '', leadTime: p.leadTime ?? '', altNumbers: p.altNumbers ?? '', critical: !!p.critical, specUrl: p.specUrl ?? '' }))
     if (manifest.machines) {
       await db.machines.bulkAdd(manifest.machines)
@@ -130,6 +144,13 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
       ...(blob ? { blob: new Blob([await blob.arrayBuffer()], { type: m.type || 'application/octet-stream' }) } : {}),
       ...(thumb ? { thumb: new Blob([await thumb.arrayBuffer()], { type: 'image/jpeg' }) } : {}),
     })
+  }
+  for (const m of manifest.shelfPhotos ?? []) {
+    const full = entries.get(`shelf/${m.n}.jpg`)
+    const thumb = entries.get(`shelf-thumbs/${m.n}.jpg`)
+    if (!full || !thumb) continue
+    const { n: _n, ...meta } = m
+    await db.shelfPhotos.put({ ...meta, full: new Blob([await full.arrayBuffer()], { type: 'image/jpeg' }), thumb: new Blob([await thumb.arrayBuffer()], { type: 'image/jpeg' }) })
   }
   // Keep this phone's own export/backup dates; take everything else from the backup.
   const { theme, cageNames, lastCage } = manifest.settings

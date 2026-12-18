@@ -256,6 +256,14 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
           <button type="button" className={`switch ${part.critical ? 'on' : ''}`} role="switch" aria-checked={!!part.critical} aria-label="Critical part" onClick={() => set('critical', !part.critical)}><span /></button>
         </div>
 
+        <div className="toggle-row inline">
+          <div>
+            <strong>Shop stock</strong>
+            <span className="muted small block">Used across many machines (fasteners, fittings…): not listed under “Not linked to any machine”</span>
+          </div>
+          <button type="button" className={`switch ${part.shopStock ? 'on' : ''}`} role="switch" aria-checked={!!part.shopStock} aria-label="Shop stock" onClick={() => set('shopStock', !part.shopStock)}><span /></button>
+        </div>
+
         {(id || part.obsolete) && (
           <div className="toggle-row inline">
             <div>

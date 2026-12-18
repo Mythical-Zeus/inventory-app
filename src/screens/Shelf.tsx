@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { PartPicker } from '../components/Pickers'
 import { NfcButton } from '../components/NfcButton'
+import { ShelfPhoto } from '../components/ShelfPhoto'
 import { shelfUrl } from '../lib/labels'
 import { toast } from '../lib/toast'
 import { Icon, Thumb } from '../components/Thumb'
@@ -42,6 +43,8 @@ export function Shelf({ cage, loc }: { cage: string; loc: string }) {
           <span>{valid ? cageName(settings, cage as Cage) : 'Unknown cage'} · {parts?.length ?? '…'} parts</span>
         </div>
       </header>
+
+      {valid && <ShelfPhoto cage={cage as Cage} loc={parts?.[0]?.location.trim() || loc} />}
 
       <ul className="list">
         {parts?.map((p) => (

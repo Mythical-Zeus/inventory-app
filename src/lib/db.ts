@@ -40,6 +40,8 @@ export interface Part {
   weightUnit?: string
   /** What its label said when it was printed (part #, description, cage, location), to spot out-of-date labels. */
   labelSig?: string
+  /** General shop stock (fasteners, fittings…) used across many machines: not flagged for having no machine. */
+  shopStock?: boolean
   createdAt: number
   updatedAt: number
 }
@@ -148,6 +150,16 @@ export interface MachineMedia {
   createdAt: number
 }
 
+/** One reference photo of a shelf, shown while counting it. Key: shelfKey(cage, loc). */
+export interface ShelfPhoto {
+  key: string
+  cage: Cage
+  loc: string
+  full: Blob
+  thumb: Blob
+  at: number
+}
+
 /** "This part is used on this machine", with how many it takes. */
 export interface PartMachine {
   id?: number
@@ -172,6 +184,7 @@ export const db = new Dexie('inventory') as Dexie & {
   history: EntityTable<HistoryEntry, 'id'>
   embeddings: EntityTable<Embedding, 'key'>
   machineMedia: EntityTable<MachineMedia, 'id'>
+  shelfPhotos: EntityTable<ShelfPhoto, 'key'>
 }
 
 db.version(1).stores({
@@ -216,6 +229,7 @@ db.version(7).stores({ history: '++id, partId, at' })
 db.version(8).stores({ embeddings: 'key, partId' })
 db.version(9).stores({ machineMedia: '++id, machineId, kind' })
 // Labels to reprint: work out what each label said when printed, by undoing later changes in its history.
+db.version(11).stores({ shelfPhotos: 'key, cage' })
 db.version(10).stores({}).upgrade(async (tx) => {
   const hist: HistoryEntry[] = await tx.table('history').toArray()
   const byPart = new Map<string, HistoryEntry[]>()
@@ -236,7 +250,7 @@ export const HISTORY_FIELDS: Partial<Record<keyof Part, string>> = {
   partNumber: 'Part #', description: 'Description', manufacturer: 'Manufacturer', mfrPartNumber: 'Mfr part #',
   cage: 'Cage', location: 'Location', quantity: 'Quantity', uom: 'Unit', notes: 'Notes', whereUsed: 'Machines',
   vendor: 'Vendor', vendorPn: 'Vendor part #', leadTime: 'Lead time', altNumbers: 'Alt numbers', critical: 'Critical',
-  specUrl: 'Spec link', obsolete: 'Obsolete', category: 'Category',
+  specUrl: 'Spec link', obsolete: 'Obsolete', category: 'Category', shopStock: 'Shop stock',
 }
 const show = (v: unknown) => (v === true ? 'Yes' : v === false || v === undefined || v === null ? (v === false ? 'No' : '') : String(v))
 
@@ -277,7 +291,7 @@ db.parts.hook('updating', function (mods, key, obj, trans) {
   for (const [k, v] of Object.entries(mods)) {
     const name = HISTORY_FIELDS[k as keyof Part]
     if (!name) continue
-    const bool = k === 'critical' || k === 'obsolete'
+    const bool = k === 'critical' || k === 'obsolete' || k === 'shopStock'
     const from = show(bool ? !!(obj as unknown as Record<string, unknown>)[k] : (obj as unknown as Record<string, unknown>)[k])
     const to = show(bool ? !!v : v)
     if (from === to) continue
@@ -609,3 +623,6 @@ export async function undoRemoveMainPhoto(partId: string, r: { main?: Photo; pro
     }
   })
 }
+
+/** Shelf photos are matched the same way the Shelf screen matches locations: trimmed, any case. */
+export const shelfKey = (cage: string, loc: string) => `${cage}|${loc.trim().replace(/\s+/g, ' ').toLowerCase()}`

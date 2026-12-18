@@ -31,6 +31,7 @@ No paid services. All data lives on the phone; the master CSV syncs with Google 
 | Count by weight (any scale; piece weight kept per part), found-on-the-wrong-shelf (move here or log a put-back to-do), labels to reprint after a move or rename | ✅ |
 | Size lookup tabs: threads (UNC/UNF, metric, NPT, BSP) with tap drills and wrench sizes, thread ID from calipers, hydraulic fitting chart (JIC, ORB, SAE 45°, ORFS, DIN 24°), bolt grades; roller chain, sprockets, oil seals, NEMA motor frames (also on machine pages); brand seal-suffix equivalents; search stock by shaft, bore, width, O-ring, belt length, chain pitch | ✅ |
 | Count plan (finish date, count days, today's shelves, on track / behind), look-alike photo duplicates, photo check (blurry / dark / washed out, retake walk) | ✅ |
+| Parts not linked to any machine (by category: link to a machine or mark shop stock), shelf photos (one reference photo per shelf, shown while counting) | ✅ |
 
 Out of scope: check-in/out, low-stock alerts, reorder lists, POs, receiving, cost, reports, work orders, multiple users.
 

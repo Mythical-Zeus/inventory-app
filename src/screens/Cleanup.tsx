@@ -5,6 +5,10 @@ import { byLocation, db, labelOutOfDate, locKey, natural, type Part, isActive } 
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 import { duplicateGroups } from '../lib/dupes'
+import { MachinePicker } from '../components/Pickers'
+import { linkParts } from '../lib/machines'
+import { toast } from '../lib/toast'
+import { restoreSnapshot, snapshot, withReason } from '../lib/db'
 
 const CHECKS: { key: string; label: string; test: (p: Part) => boolean; action?: { label: string; to: string } }[] = [
   { key: 'photo', label: 'No photo', test: (p) => !p.hasPhoto, action: { label: 'Start photo walk', to: '/photowalk' } },
@@ -67,6 +71,7 @@ export function Cleanup() {
       </button>
 
       <ul className="list stack-top">
+        {parts && <NoMachine parts={parts} open={open === 'nomachine'} onToggle={() => setOpen(open === 'nomachine' ? undefined : 'nomachine')} />}
         {CHECKS.map((c) => {
           const hits = parts?.filter(c.test) ?? []
           const isOpen = open === c.key
@@ -98,5 +103,96 @@ export function Cleanup() {
         })}
       </ul>
     </div>
+  )
+}
+
+/** Parts linked to no machine, by category. Pick some to link them, or mark them shop stock. */
+function NoMachine({ parts, open, onToggle }: { parts: Part[]; open: boolean; onToggle: () => void }) {
+  const settings = useSettings()
+  const linked = useLiveQuery(async () => new Set((await db.partMachines.toArray()).map((l) => l.partId)), [])
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const [linking, setLinking] = useState(false)
+  const [picked, setPicked] = useState<string[]>([])
+  const finishLink = async () => {
+    setLinking(false)
+    const machines = picked
+    setPicked([])
+    if (!machines.length) return
+    const ids = [...sel]
+    const snap = await snapshot(ids)
+    await withReason('Linked to machine', async () => { for (const m of machines) await linkParts(m, ids) })
+    setSel(new Set())
+    toast(`Linked ${ids.length} part${ids.length === 1 ? '' : 's'} to ${machines.length} machine${machines.length === 1 ? '' : 's'}`, { label: 'Undo', run: () => restoreSnapshot(snap) }, 8000)
+  }
+  if (!linked) return null
+  const hits = parts.filter((p) => !p.shopStock && !linked.has(p.id))
+  const stock = parts.filter((p) => p.shopStock).length
+  const groups = new Map<string, Part[]>()
+  for (const p of [...hits].sort((a, b) => natural(a.partNumber, b.partNumber))) {
+    const c = p.category?.trim() || 'No category'
+    groups.set(c, [...(groups.get(c) ?? []), p])
+  }
+  const cats = [...groups.keys()].sort((a, b) => (a === 'No category' ? 1 : b === 'No category' ? -1 : a.localeCompare(b)))
+  const toggle = (ids: string[], on: boolean) => setSel((s) => { const n = new Set(s); for (const id of ids) on ? n.add(id) : n.delete(id); return n })
+  const markStock = async () => {
+    const ids = [...sel]
+    const snap = await snapshot(ids)
+    await withReason('Marked shop stock', () => db.parts.bulkUpdate(ids.map((key) => ({ key, changes: { shopStock: true, updatedAt: Date.now() } }))))
+    setSel(new Set())
+    toast(`${ids.length} marked as shop stock`, { label: 'Undo', run: () => restoreSnapshot(snap) }, 8000)
+  }
+  return (
+    <li className="check-card">
+      <button className="row simple" onClick={onToggle} disabled={!hits.length}>
+        <span className={`count-pill ${hits.length ? '' : 'zero'}`}>{hits.length ? hits.length.toLocaleString() : '✓'}</span>
+        <div className="row-main">
+          <div className="row-title">Not linked to any machine</div>
+          {stock > 0 && <div className="row-sub">{stock.toLocaleString()} shop-stock part{stock === 1 ? '' : 's'} left out</div>}
+        </div>
+        {hits.length > 0 && <span className={`chev ${open ? 'up' : ''}`}><Icon name="chevron" /></span>}
+      </button>
+      {open && (
+        <div className="check-body">
+          <p className="muted small">Pick parts to link them to the machine they belong to. Parts used everywhere (bolts, fittings) can be marked <strong>shop stock</strong> so they stop showing here.</p>
+          {cats.map((c) => {
+            const list = groups.get(c)!
+            const all = list.every((p) => sel.has(p.id))
+            return (
+              <div key={c} className="nm-group">
+                <div className="nm-head">
+                  <strong>{c}</strong><span className="muted small">{list.length}</span>
+                  <button className="link" onClick={() => toggle(list.map((p) => p.id), !all)}>{all ? 'None' : 'All'}</button>
+                </div>
+                <ul className="mini-list">
+                  {list.slice(0, 100).map((p) => (
+                    <li key={p.id} className="nm-item">
+                      <button className={`checkbox ${sel.has(p.id) ? 'on' : ''}`} aria-label={`Select ${p.partNumber}`} aria-pressed={sel.has(p.id)} onClick={() => toggle([p.id], !sel.has(p.id))}>{sel.has(p.id) && <Icon name="check" size={16} />}</button>
+                      <button onClick={() => go(`/part/${p.id}`)}>
+                        <span className="mono">{p.partNumber || p.description || p.id}</span>
+                        <span className="muted small">{p.partNumber ? p.description : ''}{p.location ? ` · ${cageName(settings, p.cage)} ${p.location}` : ''}</span>
+                      </button>
+                    </li>
+                  ))}
+                  {list.length > 100 && <li className="muted small">…and {list.length - 100} more (use All to pick them too)</li>}
+                </ul>
+              </div>
+            )
+          })}
+        </div>
+      )}
+      {sel.size > 0 && (
+        <div className="label-dock select-dock">
+          <div className="select-bar tight">
+            <strong>{sel.size.toLocaleString()} selected</strong>
+            <button className="link" onClick={() => setSel(new Set())}>Clear</button>
+          </div>
+          <div className="row-btns">
+            <button className="btn" onClick={markStock}>Shop stock</button>
+            <button className="btn primary" onClick={() => setLinking(true)}>Link to machine</button>
+          </div>
+        </div>
+      )}
+      {linking && <MachinePicker selected={picked} onToggle={(id, on) => setPicked((p) => (on ? [...p, id] : p.filter((x) => x !== id)))} onClose={finishLink} />}
+    </li>
   )
 }

@@ -48,3 +48,10 @@ Things that can only be tested on the real phone. Note anything that fails and s
 25. [ ] **Supplier buttons:** open a part with a maker's part # and tap each button (Grainger, McMaster-Carr, Motion, MSC, Zoro, Google). Each should open a search for that number. I couldn't test these sites from my side; if one goes to the wrong page, fix its link in More → Settings → Supplier search buttons, or tell me.
 26. [ ] **Scan a QR label in the app:** Parts → scan icon, point at a part, shelf or machine label. It should open with no button press.
 27. [ ] **Move parts here:** scan a shelf label, tap **Move parts here**, pick two parts. They should now list on that shelf. Then tap Undo.
+
+## Added in 0.13.0
+28. [ ] **More photos:** on a part, tap **+** under the photo to add a second and third photo. Tap one and choose **Make main**; the list should now show that photo. Delete one, then tap Undo.
+29. [ ] **NFC tag:** buy a few NTAG215 stickers (cheap, any brand). Open a part, tap **NFC tag**, and hold the sticker to the back of the phone. Then lock the phone, unlock it and tap the sticker; it should open that part. Do the same on a shelf and a machine. NFC must be on (Settings → Connections → NFC).
+30. [ ] **Count by voice:** start a count, open a shelf, tap the mic at the top. Say a number for the highlighted part, "same" if it matches, "skip", "undo", "next" for the next shelf, "stop" to finish. Try it in the noisy part of the plant. If it stops right away with no signal in the cage, tell me: some phones need a connection for speech.
+31. [ ] **Fingerprint lock:** More → Settings → **Fingerprint lock** on. Leave the app for longer than the time you picked, come back; it should ask for your fingerprint. It keeps people out of the app; it does not encrypt the data. Back up first, just in case.
+32. [ ] **Barcode scanner (optional):** pair a Bluetooth scanner in keyboard mode. On any screen, scan a QR label: it opens it. Scan a part # barcode: it searches Parts and opens the part if there's exactly one match.

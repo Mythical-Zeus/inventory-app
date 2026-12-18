@@ -147,7 +147,7 @@ export async function planImport(parsed: ParsedCsv): Promise<ImportPlan> {
 
 export async function applyImport(plan: ImportPlan, deleteMissing: boolean): Promise<void> {
   const now = Date.now()
-  await db.transaction('rw', db.parts, db.photos, db.counts, async () => {
+  await db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines, db.extraPhotos], async () => {
     if (plan.add.length)
       await db.parts.bulkAdd(plan.add.map((p) => ({ ...p, hasPhoto: false, createdAt: now, updatedAt: now })))
     if (plan.update.length)
@@ -158,6 +158,7 @@ export async function applyImport(plan: ImportPlan, deleteMissing: boolean): Pro
       await db.photos.bulkDelete(ids)
       await db.counts.where('partId').anyOf(ids).delete()
       await db.partMachines.where('partId').anyOf(ids).delete()
+      await db.extraPhotos.where('partId').anyOf(ids).delete()
     }
   })
   // "Where used" in the file is the list of machines: link (creating machines as needed) where it changed.

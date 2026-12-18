@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { PartPicker } from '../components/Pickers'
+import { NfcButton } from '../components/NfcButton'
+import { shelfUrl } from '../lib/labels'
 import { toast } from '../lib/toast'
 import { Icon, Thumb } from '../components/Thumb'
 import { CAGES, db, natural, restoreSnapshot, snapshot, startRun, type Cage } from '../lib/db'
@@ -60,9 +62,10 @@ export function Shelf({ cage, loc }: { cage: string; loc: string }) {
       {valid && (
         <>
           {!!parts?.length && <button className="btn primary wide shelf-count" onClick={countShelf}><Icon name="check" size={18} /> Count shelf</button>}
-          <div className="row-btns">
+          <div className="row-btns wrap">
             <button className="btn" onClick={() => setPicking(true)}><Icon name="box" size={18} /> Move parts here</button>
             <button className="btn" onClick={() => go(`/new?cage=${cage}&loc=${enc(loc)}`)}><Icon name="plus" size={18} /> New part</button>
+            <NfcButton url={shelfUrl(cage, parts?.[0]?.location.trim() || loc)} what="this shelf" />
           </div>
         </>
       )}

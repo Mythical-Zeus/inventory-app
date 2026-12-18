@@ -7,7 +7,7 @@ No paid services. All data lives on the phone; the master CSV syncs with Google 
 
 | Feature | Status |
 |---|---|
-| Parts: add / edit / delete, one photo per part | ✅ Stage 1 |
+| Parts: add / edit / delete, up to 8 photos per part (one main) | ✅ Stage 1 |
 | Instant search across all fields, filter by cage (3 cages, renamable) | ✅ Stage 1 |
 | Dark / light theme, large tap targets | ✅ Stage 1 |
 | Cycle count by cage → location, expected qty shown, dated count log | ✅ Stage 2 |
@@ -24,6 +24,7 @@ No paid services. All data lives on the phone; the master CSV syncs with Google 
 | Equipment tab: machines/lines with their spare parts (qty per machine, notes), attach from either side, machine QR labels, share a machine's parts list | ✅ |
 | Supplier search buttons (editable list), move a part / move parts onto a shelf, in-app QR scanning of labels, label text kept for search, obsolete flag | ✅ |
 | Fill from photo: reads a nameplate / box label (text + barcodes, on the phone) and suggests part #, maker, description and specs for review | ✅ |
+| NFC tags for parts, shelves and machines (write in-app, tap to open); count by voice; fingerprint lock (screen gate, not encryption); Bluetooth/USB barcode scanner input | ✅ |
 
 Out of scope: check-in/out, low-stock alerts, reorder lists, POs, receiving, cost, reports, work orders, multiple users.
 

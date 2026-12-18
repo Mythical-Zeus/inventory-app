@@ -6,6 +6,7 @@ import { candidates, getOcrWorker, matchParts, readText } from '../lib/ocr'
 import { prep } from '../lib/image'
 import { handOff } from '../lib/fillPhoto'
 import { watchForQr } from '../lib/qr'
+import { watchNfc } from '../lib/nfc'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 
@@ -30,6 +31,8 @@ export function Scan() {
     getOcrWorker().then(() => setEngine('ready'), () => setEngine('error'))
     let stopped = false
     let stopQr = () => {}
+    let stopNfc = () => {}
+    watchNfc((path) => go(path, true)).then((f) => (stopped ? f() : (stopNfc = f)))
     ;(async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -51,6 +54,7 @@ export function Scan() {
     return () => {
       stopped = true
       stopQr()
+      stopNfc()
       streamRef.current?.getTracks().forEach((t) => t.stop())
     }
   }, [])

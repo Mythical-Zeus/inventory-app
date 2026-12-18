@@ -44,8 +44,9 @@ export function BulkEdit({ ids, onClose }: { ids: string[]; onClose: (changed: b
   const del = async () => {
     setBusy(true)
     const snap = await snapshot(ids)
-    await db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines], async () => {
+    await db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines, db.extraPhotos], async () => {
       await db.partMachines.where('partId').anyOf(ids).delete()
+      await db.extraPhotos.where('partId').anyOf(ids).delete()
       await db.parts.bulkDelete(ids)
       await db.photos.bulkDelete(ids)
       await db.counts.where('partId').anyOf(ids).delete()

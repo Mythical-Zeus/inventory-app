@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { PartPicker } from '../components/Pickers'
+import { NfcButton } from '../components/NfcButton'
+import { machineUrl } from '../lib/labels'
 import { Icon, Thumb } from '../components/Thumb'
 import { byLocation, db, locKey, natural, type Part, type PartMachine } from '../lib/db'
 import { linkParts, relink, unlink, updateLink } from '../lib/machines'
@@ -76,6 +78,7 @@ export function MachineDetail({ id }: { id: string }) {
       <div className="row-btns">
         <button className="btn" onClick={() => go(`/new?machine=${id}`)}><Icon name="box" size={18} /> New part</button>
         <button className="btn" onClick={() => go(`/labels?machines=${id}`)} aria-label="Machine label"><Icon name="qr" size={18} /> Label</button>
+        <NfcButton url={machineUrl(id)} what="this machine's parts list" />
       </div>
 
       {rows.length > 0 && (

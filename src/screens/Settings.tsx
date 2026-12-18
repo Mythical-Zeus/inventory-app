@@ -7,6 +7,8 @@ import { DEFAULT_SUPPLIERS } from '../lib/suppliers'
 import { buildAlignmentPdf } from '../lib/labels'
 import { back, go } from '../lib/router'
 import { updateSettings, useSettings } from '../lib/settings'
+import { disableLock, enableLock, lockSupported } from '../lib/lock'
+import { toast } from '../lib/toast'
 
 function mb(n: number) {
   return (n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0) + ' MB'
@@ -70,6 +72,8 @@ export function Settings() {
           {[7, 14, 30, 60, 90].map((d) => <option key={d} value={d}>{d} days</option>)}
         </select>
       </div>
+
+      <LockSettings />
 
       <h2 className="section-title">Supplier search buttons</h2>
       <div className="card stack">
@@ -145,5 +149,44 @@ function Nudge({ label, value, onChange, plus, minus }: { label: string; value: 
         <button className="qty-btn small" onClick={() => set(n + 1)} aria-label={`Move ${plus}`}><Icon name="plus" size={20} /></button>
       </div>
     </div>
+  )
+}
+
+function LockSettings() {
+  const s = useSettings()
+  const [ok, setOk] = useState<boolean>()
+  useEffect(() => { lockSupported().then(setOk) }, [])
+  if (ok === undefined) return null
+  const on = !!s.lockCred
+  const toggle = async () => {
+    if (on) { disableLock(); toast('Fingerprint lock off'); return }
+    if (await enableLock()) toast('Fingerprint lock on')
+    else toast('Fingerprint lock not turned on')
+  }
+  return (
+    <>
+      <h2 className="section-title">Lock</h2>
+      <div className="card toggle-row">
+        <div>
+          <strong>Fingerprint lock</strong>
+          <span className="muted small block">
+            {ok ? 'Asks for your fingerprint or phone PIN when the app opens. Keeps people out of the app; it does not encrypt the data.' : 'This phone has no screen lock set up, so the app can’t use it.'}
+          </span>
+        </div>
+        <button className={`switch ${on ? 'on' : ''}`} role="switch" aria-checked={on} aria-label="Fingerprint lock" disabled={!ok && !on} onClick={toggle}><span /></button>
+      </div>
+      {on && (
+        <div className="card">
+          <label className="muted small" htmlFor="lock-after">Lock again after the app is in the background for</label>
+          <select id="lock-after" className="days-select" value={s.lockAfterMin} onChange={(e) => updateSettings({ lockAfterMin: Number(e.target.value) })}>
+            <option value={0}>Right away</option>
+            <option value={1}>1 minute</option>
+            <option value={5}>5 minutes</option>
+            <option value={15}>15 minutes</option>
+            <option value={60}>1 hour</option>
+          </select>
+        </div>
+      )}
+    </>
   )
 }

@@ -1,5 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { heard, listen, voiceSupported } from '../lib/voice'
+import { toast } from '../lib/toast'
 import { Icon, Thumb } from '../components/Thumb'
 import { byLocation, db, locKey, natural, NO_LOCATION, recordCount, undoCount, type CountEntry, type Part, isActive } from '../lib/db'
 import { back, enc, go } from '../lib/router'
@@ -7,6 +9,11 @@ import { cageName, useSettings } from '../lib/settings'
 
 export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   const settings = useSettings()
+  const [voice, setVoice] = useState(() => sessionStorage.getItem('inv.voice') === '1' && voiceSupported())
+  const [vState, setVState] = useState<'listening' | 'stopped' | 'denied' | 'error'>('stopped')
+  const [lastHeard, setLastHeard] = useState('')
+  const [skipped, setSkipped] = useState<string[]>([])
+  const history = useRef<string[]>([])
   const data = useLiveQuery(async () => {
     const run = await db.runs.get(runId)
     if (!run) return { run: undefined }
@@ -23,6 +30,55 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
     return { run, parts, byPart, nextLoc }
   }, [runId, loc])
 
+  const parts0 = data?.run ? data.parts : undefined
+  const current = parts0?.find((p) => !data!.byPart!.has(p.id) && !skipped.includes(p.id))
+    ?? parts0?.find((p) => !data!.byPart!.has(p.id))
+  const live = useRef({ current, data })
+  live.current = { current, data }
+
+  useEffect(() => {
+    if (!voice) return
+    sessionStorage.setItem('inv.voice', '1')
+    const stop = listen((alts) => {
+      const h = heard(alts)
+      setLastHeard(alts[0] ?? '')
+      const { current, data } = live.current
+      if (!h || !data?.run) return
+      if (h.kind === 'stop') { setVoice(false); return }
+      if (h.kind === 'next') {
+        if (data.nextLoc) go(`/count/${runId}/loc/${enc(data.nextLoc)}`, true)
+        else { setVoice(false); go(`/count/${runId}`, true) }
+        return
+      }
+      if (h.kind === 'undo') {
+        const last = history.current.pop()
+        if (last) { undoCount(runId, last); setSkipped((s) => s.filter((x) => x !== last)) }
+        return
+      }
+      if (!current) return
+      if (h.kind === 'skip') { setSkipped((s) => [...s.filter((x) => x !== current.id), current.id]); return }
+      const n = h.kind === 'same' ? (data.byPart.get(current.id)?.expected ?? current.quantity) : h.n
+      history.current.push(current.id)
+      setSkipped((s) => s.filter((x) => x !== current.id))
+      recordCount(runId, current, n)
+      navigator.vibrate?.(n === current.quantity ? 30 : [30, 60, 30])
+    }, setVState)
+    return () => { stop(); setVState('stopped') }
+  }, [voice, runId])
+
+  useEffect(() => {
+    if (!voice) sessionStorage.removeItem('inv.voice')
+  }, [voice])
+
+  useEffect(() => {
+    if (voice && vState === 'denied') { toast('Microphone blocked. Allow it for this app in Chrome site settings.'); setVoice(false) }
+    if (voice && vState === 'error') { toast('Voice stopped. Chrome needs a connection for speech on some phones.'); setVoice(false) }
+  }, [vState, voice])
+
+  useEffect(() => {
+    if (voice && current) document.getElementById('cr-' + current.id)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [voice, current?.id])
+
   if (!data) return <div className="screen" />
   if (!data.run) return <div className="screen"><div className="empty"><p>Count not found.</p></div></div>
 
@@ -38,13 +94,28 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
           <h1 className="truncate">{loc}</h1>
           <span>{cageName(settings, run.cage)} · {done} of {parts.length} counted</span>
         </div>
+        {voiceSupported() && (
+          <button className={`icon-btn ${voice ? 'mic-on' : ''}`} onClick={() => setVoice(!voice)} aria-label={voice ? 'Stop voice counting' : 'Count by voice'} aria-pressed={voice}>
+            <Icon name="mic" />
+          </button>
+        )}
       </header>
+
+      {voice && (
+        <div className="voice-bar" role="status">
+          <span className={`voice-dot ${vState === 'listening' ? 'on' : ''}`} />
+          <div className="voice-text">
+            <strong>{current ? `Say the count for ${current.partNumber || 'this part'}` : nextLoc ? 'Shelf done. Say “next”.' : 'All counted. Say “next” to finish.'}</strong>
+            <span className="muted small block">{lastHeard ? `Heard: “${lastHeard}”` : '“same” = matches · “skip” · “undo” · “next” · “stop”'}</span>
+          </div>
+        </div>
+      )}
 
       {finished && <div className="warn static">This count is finished. Changes here still update quantities.</div>}
 
       <ul className="list">
         {parts.map((p) => (
-          <CountRow key={p.id} runId={runId} part={p} entry={byPart.get(p.id)} />
+          <CountRow key={p.id} runId={runId} part={p} entry={byPart.get(p.id)} active={voice && current?.id === p.id} />
         ))}
       </ul>
 
@@ -70,7 +141,7 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   )
 }
 
-function CountRow({ runId, part, entry }: { runId: string; part: Part; entry?: CountEntry }) {
+function CountRow({ runId, part, entry, active }: { runId: string; part: Part; entry?: CountEntry; active?: boolean }) {
   const [value, setValue] = useState('')
   const [editing, setEditing] = useState(false)
   const expected = entry ? entry.expected : part.quantity
@@ -87,7 +158,7 @@ function CountRow({ runId, part, entry }: { runId: string; part: Part; entry?: C
   const diff = entry ? entry.counted - entry.expected : 0
 
   return (
-    <li className={`count-row ${counted ? (diff === 0 ? 'match' : 'off') : ''}`}>
+    <li id={'cr-' + part.id} className={`count-row ${counted ? (diff === 0 ? 'match' : 'off') : ''} ${active ? 'voice-active' : ''}`}>
       <button className="count-info" onClick={() => go(`/part/${part.id}`)}>
         <Thumb partId={part.id} hasPhoto={part.hasPhoto} />
         <div className="row-main">

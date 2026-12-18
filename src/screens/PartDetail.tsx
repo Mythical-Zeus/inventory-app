@@ -2,9 +2,12 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { MachinePicker } from '../components/Pickers'
 import { MoveSheet } from '../components/MoveSheet'
+import { Gallery } from '../components/Gallery'
+import { NfcButton } from '../components/NfcButton'
+import { partUrl } from '../lib/labels'
 import { linkParts, unlink } from '../lib/machines'
 import { noteViewed } from '../lib/recent'
-import { Icon, Thumb } from '../components/Thumb'
+import { Icon } from '../components/Thumb'
 import { db, savePart, splitAlts } from '../lib/db'
 import { sharePart } from '../lib/sharePart'
 import { lookupQuery, supplierUrl } from '../lib/suppliers'
@@ -59,7 +62,7 @@ export function PartDetail({ id }: { id: string }) {
         <button className="icon-btn" onClick={() => go(`/edit/${part.id}`)} aria-label="Edit"><Icon name="edit" /></button>
       </header>
 
-      {part.hasPhoto && <Thumb partId={part.id} hasPhoto size="lg" />}
+      <Gallery part={part} />
 
       <section className="card hero">
         {part.critical && <span className="crit-badge">Critical</span>}
@@ -137,13 +140,14 @@ export function PartDetail({ id }: { id: string }) {
         </a>
       )}
 
-      <div className="row-btns stack-top">
+      <div className="row-btns stack-top wrap">
         <button className="btn" onClick={() => go(`/labels?ids=${part.id}`)}>
           <Icon name="qr" size={18} /> {part.labelAt ? 'Reprint label' : 'Make label'}
         </button>
         <button className="btn" onClick={() => go(`/todo?part=${part.id}`)}>
           <Icon name="list" size={18} /> Add to-do
         </button>
+        <NfcButton url={partUrl(part.id)} what="this part" />
       </div>
 
       {history.length > 0 && (

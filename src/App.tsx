@@ -1,5 +1,8 @@
 import { useEffect } from 'react'
 import { ToastHost } from './components/ToastHost'
+import { LockScreen } from './components/LockScreen'
+import { useLocked } from './lib/lock'
+import { useScannerInput } from './lib/scanner'
 import { requestPersistentStorage } from './lib/db'
 import { warmUpOcr } from './lib/ocr'
 import { useRoute } from './lib/router'
@@ -27,6 +30,9 @@ import { Settings } from './screens/Settings'
 import { Shelf } from './screens/Shelf'
 
 export default function App() {
+  const locked = useLocked()
+  useScannerInput(!locked)
+  if (locked) return <LockScreen />
   return (
     <>
       <Screen />

@@ -18,6 +18,9 @@ export interface Settings {
   criticalDays: number
   /** Search buttons on each part. */
   suppliers: SupplierLink[]
+  /** Fingerprint lock: the registered credential, and minutes away before it locks again. */
+  lockCred?: string
+  lockAfterMin: number
 }
 
 const KEY = 'inv.settings'
@@ -31,6 +34,7 @@ const defaults: Settings = {
   glove: false,
   criticalDays: 30,
   suppliers: DEFAULT_SUPPLIERS,
+  lockAfterMin: 5,
 }
 
 let current: Settings = load()
@@ -57,6 +61,10 @@ export function useSettings(): Settings {
     (l) => (listeners.add(l), () => listeners.delete(l)),
     () => current,
   )
+}
+
+export function getSettings(): Settings {
+  return current
 }
 
 export function cageName(s: Settings, c: Cage): string {

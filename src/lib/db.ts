@@ -40,6 +40,15 @@ export interface Photo {
   thumb: Blob
 }
 
+/** Photos beyond the main one (nameplate, box, the part in place). */
+export interface ExtraPhoto {
+  id?: number
+  partId: string
+  full: Blob
+  thumb: Blob
+  createdAt: number
+}
+
 /** One walk through a cage. Open until finished. */
 export interface CountRun {
   id: string
@@ -113,6 +122,7 @@ export const db = new Dexie('inventory') as Dexie & {
   todos: EntityTable<Todo, 'id'>
   machines: EntityTable<Machine, 'id'>
   partMachines: EntityTable<PartMachine, 'id'>
+  extraPhotos: EntityTable<ExtraPhoto, 'id'>
 }
 
 db.version(1).stores({
@@ -151,6 +161,8 @@ db.version(5)
     await tx.table('partMachines').bulkAdd(links)
     for (const [id, whereUsed] of texts) await tx.table('parts').update(id, { whereUsed })
   })
+
+db.version(6).stores({ extraPhotos: '++id, partId' })
 
 /** Splits "Where used" text into machine names. Only ; and new lines separate (names may contain commas or slashes). */
 export const machineNames = (s: string | undefined) => [...new Set((s ?? '').split(/[;\n]+/).map((x) => x.trim().replace(/\s+/g, ' ')).filter(Boolean))]
@@ -223,26 +235,29 @@ export async function savePart(part: Part): Promise<void> {
   await db.parts.put({ ...part, updatedAt: Date.now() })
 }
 
-export interface DeletedPart { part: Part; photo?: Photo; counts: CountEntry[]; links?: PartMachine[] }
+export interface DeletedPart { part: Part; photo?: Photo; counts: CountEntry[]; links?: PartMachine[]; extras?: ExtraPhoto[] }
 
 /** Deletes a part and returns everything removed, so it can be undone. */
 export async function deletePart(id: string): Promise<DeletedPart | undefined> {
-  return db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines], async () => {
+  return db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines, db.extraPhotos], async () => {
     const part = await db.parts.get(id)
     if (!part) return undefined
     const photo = await db.photos.get(id)
     const counts = await db.counts.where('partId').equals(id).toArray()
     const links = await db.partMachines.where('partId').equals(id).toArray()
+    const extras = await db.extraPhotos.where('partId').equals(id).toArray()
+    await db.extraPhotos.where('partId').equals(id).delete()
     await db.parts.delete(id)
     await db.photos.delete(id)
     await db.counts.where('partId').equals(id).delete()
     await db.partMachines.where('partId').equals(id).delete()
-    return { part, photo, counts, links }
+    return { part, photo, counts, links, extras }
   })
 }
 
 export async function restorePart(d: DeletedPart): Promise<void> {
-  await db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines], async () => {
+  await db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines, db.extraPhotos], async () => {
+    if (d.extras?.length) await db.extraPhotos.bulkPut(d.extras)
     await db.parts.put(d.part)
     if (d.photo) await db.photos.put(d.photo)
     if (d.counts.length) await db.counts.bulkPut(d.counts)
@@ -306,11 +321,9 @@ export async function setPhoto(partId: string, full: Blob, thumb: Blob): Promise
   })
 }
 
+/** Removes the main photo (an extra photo, if any, becomes the main one). */
 export async function removePhoto(partId: string): Promise<void> {
-  await db.transaction('rw', db.parts, db.photos, async () => {
-    await db.photos.delete(partId)
-    await db.parts.update(partId, { hasPhoto: false })
-  })
+  await removeMainPhoto(partId)
 }
 
 /** Ask Chrome not to evict our data under storage pressure. */
@@ -322,23 +335,26 @@ export async function requestPersistentStorage(): Promise<boolean> {
 
 export const splitAlts = (s: string | undefined) => (s ?? '').split(/[;,\n]+/).map((x) => x.trim()).filter(Boolean)
 
-export interface PartSnapshot { parts: Part[]; photos: Photo[]; counts: CountEntry[]; todos: Todo[]; links: PartMachine[] }
+export interface PartSnapshot { parts: Part[]; photos: Photo[]; counts: CountEntry[]; todos: Todo[]; links: PartMachine[]; extras: ExtraPhoto[] }
 
 /** Everything about these parts, so a merge or bulk change can be undone. */
 export async function snapshot(ids: string[]): Promise<PartSnapshot> {
-  const [parts, photos, counts, todos, links] = await Promise.all([
+  const [parts, photos, counts, todos, links, extras] = await Promise.all([
     db.parts.bulkGet(ids),
     db.photos.bulkGet(ids),
     db.counts.where('partId').anyOf(ids).toArray(),
     db.todos.filter((t) => !!t.partId && ids.includes(t.partId)).toArray(),
     db.partMachines.where('partId').anyOf(ids).toArray(),
+    db.extraPhotos.where('partId').anyOf(ids).toArray(),
   ])
-  return { parts: parts.filter((p): p is Part => !!p), photos: photos.filter((p): p is Photo => !!p), counts, todos, links }
+  return { parts: parts.filter((p): p is Part => !!p), photos: photos.filter((p): p is Photo => !!p), counts, todos, links, extras }
 }
 
 export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []): Promise<void> {
-  await db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines], async () => {
+  await db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.extraPhotos], async () => {
     for (const id of alsoRemove) await db.photos.delete(id)
+    await db.extraPhotos.where('partId').anyOf([...s.parts.map((p) => p.id), ...alsoRemove]).delete()
+    await db.extraPhotos.bulkPut(s.extras ?? [])
     await db.partMachines.where('partId').anyOf([...s.parts.map((p) => p.id), ...alsoRemove]).delete()
     await db.partMachines.bulkPut(s.links ?? [])
     await db.parts.bulkPut(s.parts)
@@ -354,7 +370,7 @@ export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []
  */
 export async function mergeParts(keepId: string, others: string[]): Promise<PartSnapshot> {
   const snap = await snapshot([keepId, ...others])
-  await db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.machines], async () => {
+  await db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.machines, db.extraPhotos], async () => {
     const keep = (await db.parts.get(keepId))!
     const rest = (await db.parts.bulkGet(others)).filter((p): p is Part => !!p)
     const merged: Part = { ...keep }
@@ -368,11 +384,14 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
       merged.altNumbers = [...alts].join('; ')
       merged.critical ||= !!o.critical
       merged.labelAt ??= o.labelAt
-      if (!merged.hasPhoto && o.hasPhoto) {
+      if (o.hasPhoto) {
         const ph = await db.photos.get(o.id)
-        if (ph) {
+        if (ph && !merged.hasPhoto) {
           await db.photos.put({ ...ph, partId: keepId })
           merged.hasPhoto = true
+        } else if (ph) {
+          // Keeper already has a main photo: this one becomes an extra, not lost.
+          await db.extraPhotos.add({ partId: keepId, full: ph.full, thumb: ph.thumb, createdAt: Date.now() })
         }
       }
     }
@@ -387,6 +406,7 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
       else { await db.partMachines.update(l.id!, { partId: keepId }); kept.add(l.machineId) }
     }
     await db.parts.update(keepId, { whereUsed: await whereUsedText(keepId) })
+    await db.extraPhotos.where('partId').anyOf(others).modify({ partId: keepId })
     await db.parts.bulkDelete(others)
     await db.photos.bulkDelete(others)
   })
@@ -402,3 +422,58 @@ export async function whereUsedText(partId: string): Promise<string> {
 
 /** Parts that still matter day to day (not marked obsolete). */
 export const isActive = (p: Pick<Part, 'obsolete'>) => !p.obsolete
+
+export const MAX_PHOTOS = 8
+
+/** Adds a photo: the main one if the part has none, otherwise an extra. */
+export async function addPhoto(partId: string, full: Blob, thumb: Blob): Promise<'main' | 'extra'> {
+  return db.transaction('rw', [db.parts, db.photos, db.extraPhotos], async () => {
+    const part = await db.parts.get(partId)
+    if (!part?.hasPhoto) {
+      await db.photos.put({ partId, full, thumb })
+      await db.parts.update(partId, { hasPhoto: true })
+      return 'main'
+    }
+    await db.extraPhotos.add({ partId, full, thumb, createdAt: Date.now() })
+    return 'extra'
+  })
+}
+
+/** Swaps an extra photo with the main one. */
+export async function makeMainPhoto(extraId: number): Promise<void> {
+  await db.transaction('rw', [db.parts, db.photos, db.extraPhotos], async () => {
+    const extra = await db.extraPhotos.get(extraId)
+    if (!extra) return
+    const main = await db.photos.get(extra.partId)
+    await db.photos.put({ partId: extra.partId, full: extra.full, thumb: extra.thumb })
+    if (main) await db.extraPhotos.put({ ...extra, full: main.full, thumb: main.thumb })
+    else await db.extraPhotos.delete(extraId)
+    await db.parts.update(extra.partId, { hasPhoto: true })
+  })
+}
+
+/** Removes the main photo; the oldest extra (if any) takes its place. Returns what was removed, for undo. */
+export async function removeMainPhoto(partId: string): Promise<{ main?: Photo; promoted?: ExtraPhoto }> {
+  return db.transaction('rw', [db.parts, db.photos, db.extraPhotos], async () => {
+    const main = await db.photos.get(partId)
+    const promoted = await db.extraPhotos.where('partId').equals(partId).first()
+    if (promoted) {
+      await db.photos.put({ partId, full: promoted.full, thumb: promoted.thumb })
+      await db.extraPhotos.delete(promoted.id!)
+    } else {
+      await db.photos.delete(partId)
+      await db.parts.update(partId, { hasPhoto: false })
+    }
+    return { main, promoted }
+  })
+}
+
+export async function undoRemoveMainPhoto(partId: string, r: { main?: Photo; promoted?: ExtraPhoto }): Promise<void> {
+  await db.transaction('rw', [db.parts, db.photos, db.extraPhotos], async () => {
+    if (r.promoted) await db.extraPhotos.put(r.promoted)
+    if (r.main) {
+      await db.photos.put(r.main)
+      await db.parts.update(partId, { hasPhoto: true })
+    }
+  })
+}

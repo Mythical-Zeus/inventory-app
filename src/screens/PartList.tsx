@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Fragment, useDeferredValue, useMemo, useState } from 'react'
+import { Fragment, useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { BulkEdit } from '../components/BulkEdit'
 import { TabBar } from '../components/TabBar'
 import { Icon, Thumb } from '../components/Thumb'
@@ -7,6 +7,7 @@ import { byLocation, CAGES, db, locKey, natural, type Cage, type Part } from '..
 import { recentIds } from '../lib/recent'
 import { go } from '../lib/router'
 import { searchParts } from '../lib/search'
+import { SCAN_EVENT } from '../lib/scanner'
 import { cageName, updateSettings, useSettings, type Settings } from '../lib/settings'
 
 const PAGE = 60
@@ -62,6 +63,21 @@ export function PartList() {
     setLimit(PAGE)
     sessionStorage.setItem('inv.q', q)
   }
+  // A barcode scanner burst (lib/scanner) searches here; one exact hit opens straight away.
+  useEffect(() => {
+    const onScan = (e: Event) => setQ((e as CustomEvent<string>).detail)
+    window.addEventListener(SCAN_EVENT, onScan)
+    return () => window.removeEventListener(SCAN_EVENT, onScan)
+  }, [])
+  useEffect(() => {
+    if (!sessionStorage.getItem('inv.q.open') || !parts || deferred !== query) return
+    sessionStorage.removeItem('inv.q.open')
+    if (results.length === 1) go(`/part/${results[0].id}`)
+  }, [parts, deferred, query, results])
+  const openIfOne = () => {
+    if (results.length === 1 && searching) go(`/part/${results[0].id}`)
+  }
+
   const setCage = (c: Cage | 'all') => {
     updateSettings({ lastCage: c })
     setLimit(PAGE)
@@ -100,6 +116,8 @@ export function PartList() {
           placeholder="Part #, description, manufacturer…"
           value={query}
           onChange={(e) => setQ(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.currentTarget.blur(); openIfOne() } }}
+          enterKeyHint="search"
           autoComplete="off"
           autoCorrect="off"
           spellCheck={false}

@@ -845,7 +845,7 @@ body { overflow-wrap: break-word; }
 /* Put away */
 .pad.stack { display: flex; flex-direction: column; gap: 10px; margin-bottom: 8px; }
 .putaway-shelf { display: flex; flex-direction: column; gap: 6px; }
-.putaway-shelf input { height: 54px; font-size: 22px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+.putaway-shelf input { height: 54px; font-size: 22px; font-weight: 700; letter-spacing: 0.02em; padding: 0 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 .putaway-shelf input:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .putaway-row { display: flex; align-items: center; gap: 4px; }
 .putaway-row .row { flex: 1; min-width: 0; }

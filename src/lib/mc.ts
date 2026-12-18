@@ -154,8 +154,8 @@ function itemGroups(all: Part[], since?: number): Part[][] {
 }
 
 /** Photo file name per item (ItemID made safe for a file name; clashes get -2, -3…). Only items with a photo. */
-function photoNames(items: Part[][]): Map<Part[], { file: string; partId: string }> {
-  const out = new Map<Part[], { file: string; partId: string }>()
+function photoNames(items: Part[][]): Map<string, { file: string; partId: string }> {
+  const out = new Map<string, { file: string; partId: string }>()
   const used = new Set<string>()
   for (const ps of items) {
     const withPhoto = ps.find((p) => p.hasPhoto)
@@ -164,7 +164,7 @@ function photoNames(items: Part[][]): Map<Part[], { file: string; partId: string
     let file = `${base}.jpg`
     for (let n = 2; used.has(file.toLowerCase()); n++) file = `${base}-${n}.jpg`
     used.add(file.toLowerCase())
-    out.set(ps, { file, partId: withPhoto.id })
+    out.set(key(ps[0].partNumber), { file, partId: withPhoto.id })
   }
   return out
 }
@@ -177,7 +177,7 @@ export async function exportMc(s: Settings, since?: number): Promise<McExport> {
   const live = all.filter((p) => !p.obsolete)
   const withPn = live.filter((p) => p.partNumber.trim())
   const items = itemGroups(all, since)
-  const photos = photoNames(items)
+  const photos = photoNames(itemGroups(all)) // named over every item, so names match the photos zip
 
   const inv: Cell[][] = []
   const stk: Cell[][] = []
@@ -195,7 +195,7 @@ export async function exportMc(s: Settings, since?: number): Promise<McExport> {
       Model: p.mfrPartNumber.trim() || p.partNumber.trim(),
       CategoryID: cat,
       ManufacturerID: (p.vendor?.trim() || p.manufacturer.trim()).toUpperCase(),
-      Photo: mc.Photo || photos.get(ps)?.file,
+      Photo: mc.Photo || photos.get(key(p.partNumber))?.file,
     }
     for (const c of NUMERIC) if (typeof row[c] === 'string' && /^-?\d+(\.\d+)?$/.test(row[c] as string)) row[c] = Number(row[c])
     // MC date columns come in as Excel day numbers: write them back as dates, not text.
@@ -226,7 +226,9 @@ export async function exportMc(s: Settings, since?: number): Promise<McExport> {
 
 /** Each item's main photo, named as in the MC file's Photo column. */
 export async function exportMcPhotos(since?: number, onProgress?: (done: number, total: number) => void): Promise<{ blob: Blob; photos: number }> {
-  const names = [...photoNames(itemGroups(await db.parts.toArray(), since)).values()]
+  const all = await db.parts.toArray()
+  const keep = new Set(itemGroups(all, since).map((ps) => key(ps[0].partNumber)))
+  const names = [...photoNames(itemGroups(all))].filter(([k]) => keep.has(k)).map(([, v]) => v)
   const zip = new ZipWriter()
   let n = 0
   for (const [i, { file, partId }] of names.entries()) {
@@ -315,7 +317,7 @@ export async function compareOnHand(rows: string[][], s: Settings): Promise<OnHa
   const app = new Map<string, OnHandRow>()
   for (const ps of itemGroups(await db.parts.toArray())) {
     for (const p of ps) {
-      const room = stockroomId(s, p.cage)
+      const room = cr < 0 ? '' : stockroomId(s, p.cage) // no StockRoomID column: compare item totals
       const k = `${key(p.partNumber)}|${room.toUpperCase()}`
       const cur = app.get(k)
       app.set(k, { itemId: p.partNumber.trim(), room, app: (cur?.app ?? 0) + p.quantity, partId: cur?.partId ?? p.id })

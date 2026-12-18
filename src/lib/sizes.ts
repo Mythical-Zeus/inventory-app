@@ -475,20 +475,42 @@ function strong(d: Decoded): boolean {
   return d.key.startsWith('OM:') ? false : /^-/.test(d.code) && false
 }
 
+type PartText = { partNumber: string; mfrPartNumber: string; altNumbers?: string; description: string; manufacturer?: string; category?: string }
+
+// decodePart runs over every part on several screens: remember answers by the text they came from.
+const memo = new Map<string, Decoded | null>()
+const MEMO_MAX = 30000
+
 /** Looks through a part's numbers and description for a size code. Needs a hint (word, brand) unless the code is unmistakable. */
-export function decodePart(p: { partNumber: string; mfrPartNumber: string; altNumbers?: string; description: string; manufacturer?: string; category?: string }): Decoded | undefined {
+export function decodePart(p: PartText): Decoded | undefined {
+  const k = `${p.partNumber}\u241f${p.mfrPartNumber}\u241f${p.altNumbers ?? ''}\u241f${p.description}\u241f${p.manufacturer ?? ''}\u241f${p.category ?? ''}`
+  const hit = memo.get(k)
+  if (hit !== undefined) return hit ?? undefined
+  const d = decodePartNow(p)
+  if (memo.size >= MEMO_MAX) memo.clear()
+  memo.set(k, d ?? null)
+  return d
+}
+
+/** Words that can join numbers into one size: "1/2 NPT", "25 X 47 X 7", "-8 JIC", "G 1/4". */
+const JOINER = /(^|\s)(X|×|NPTF?|NPS|BSPP|BSPT|BSP|JIC|ORB|ORFS|SAE ?45°?|SAE|G|R|RC|RP)(\s|$)/i
+const STARTER = /^([-#]?\d|M\d|G$|R$|RC$|RP$|BSPP?$|BSPT$|JIC$|ORB$|ORFS$|SAE|TC$|SC$|TB$|SB$|TA$|VC$|OIL$|SEAL$)/i
+
+function decodePartNow(p: PartText): Decoded | undefined {
   const ctx = `${p.description} ${p.manufacturer ?? ''} ${p.category ?? ''}`
   const ok = (d: Decoded | undefined) => !!d && (strong(d) || CONTEXT[d.kind].test(ctx))
   const fields = [p.mfrPartNumber, p.partNumber, ...(p.altNumbers ?? '').split(/[;,\n]+/)]
   for (const f of fields) {
-    if (!f?.trim()) continue
+    if (!f?.trim() || !/\d/.test(f)) continue
     const d = decode(f)
     if (ok(d)) return d
   }
   const chainCtx = CONTEXT.chain.test(ctx)
-  for (const f of [p.description, p.mfrPartNumber, p.partNumber]) {
+  const texts = [p.description, p.mfrPartNumber, p.partNumber]
+  for (const f of texts) {
     for (const w of (f ?? '').split(/[\s,;()]+/)) {
-      if (w.length < 2) continue
+      // Every size code has a digit in it.
+      if (w.length < 2 || !/\d/.test(w)) continue
       // Bare short numbers are only chain sizes ("40 ROLLER CHAIN"), never anything else.
       if (/^\d{1,3}$/.test(w)) { const c = chainCtx ? decodeChain(w) : undefined; if (c) return c; continue }
       const d = decode(w)
@@ -496,13 +518,17 @@ export function decodePart(p: { partNumber: string; mfrPartNumber: string; altNu
     }
   }
   // Names written with spaces: "1/2 NPT", "M8 X 1.25", "-8 JIC", "G 1/4", "1.375 X 2.000 X .250 CRW1", "20 X 2".
-  for (const f of [p.description, p.mfrPartNumber, p.partNumber]) {
-    const ws = (f ?? '').split(/[\s,;()]+/).filter(Boolean)
+  for (const f of texts) {
+    if (!f || !JOINER.test(f)) continue
+    const ws = f.split(/[\s,;()]+/).filter(Boolean)
     for (let i = 0; i < ws.length; i++) {
+      if (!STARTER.test(ws[i])) continue
       for (const n of [6, 5, 4, 3, 2]) {
         if (i + n > ws.length) continue
-        const d = decode(ws.slice(i, i + n).join(' '))
-        if (d && ['seal', 'thread', 'fitting', 'oring'].includes(d.kind) && ok(d)) return d
+        const phrase = ws.slice(i, i + n).join(' ')
+        if (!JOINER.test(phrase) || phrase.length > 40) continue
+        const d = decodeSeal(phrase) ?? decodeThreadPart(phrase) ?? decodeOring(phrase)
+        if (ok(d)) return d
       }
     }
   }

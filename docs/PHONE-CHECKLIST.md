@@ -167,3 +167,10 @@ Things that can only be tested on the real phone. Note anything that fails and s
 112. [ ] **Emptied CSV:** (test copy only) upload a version with just the header row. The app asks before removing anything; **All: this phone** puts everything back in Drive.
 113. [ ] **No ID column:** rename the **ID** header on the PC and upload. Sync stops with a message and nothing changes; put the header back and it syncs.
 114. [ ] **Description first:** the Parts list shows each part's description in bold on one line (long ones end in "…") and the Part # under it.
+115. [ ] **Calmer list:** Parts shows shelf headings (Cage · shelf), one line per part, the Part # in grey under it, and photos only for parts that have one. A part at 0 shows a red **Out**.
+116. [ ] **One menu:** tap **All parts ▾**, pick a cage: the headings drop the cage name and the part count appears. **Show all parts** clears it.
+117. [ ] **Swipe:** swipe a part left with a gloved thumb. **Count** saves a number (with Undo), **Move** opens the move sheet, **Label** opens Labels with that part. A normal tap still opens the part.
+118. [ ] **Recent first:** open a part, go back, search a word it shares with others: it's at the top.
+119. [ ] **Shelf view:** tap a shelf heading. Parts used on machines show the machine names; **Photo walk (n)** walks only that shelf.
+120. [ ] **Rest looks right:** count one part on a shelf, then tap **Rest looks right**: the others count as on record, with Undo.
+121. [ ] **Auto theme:** Settings → Appearance → **Auto**. Light between 7 am and 7 pm, dark otherwise; it switches by itself.

@@ -27,7 +27,7 @@ export type Route =
   | { name: 'more' }
   | { name: 'cleanup' }
   | { name: 'dupes' }
-  | { name: 'photowalk'; retake?: boolean }
+  | { name: 'photowalk'; retake?: boolean; cage?: string; loc?: string }
   | { name: 'photocheck' }
   | { name: 'due'; days?: number; crit?: boolean }
   | { name: 'todo'; partId?: string }
@@ -70,7 +70,7 @@ function parse(hash: string): Route {
   if (a === 'more') return { name: 'more' }
   if (a === 'cleanup') return { name: 'cleanup' }
   if (a === 'dupes') return { name: 'dupes' }
-  if (a === 'photowalk') return { name: 'photowalk', retake: q.get('retake') === '1' }
+  if (a === 'photowalk') return { name: 'photowalk', retake: q.get('retake') === '1', cage: q.get('cage') ?? undefined, loc: q.get('loc') ?? undefined }
   if (a === 'photocheck') return { name: 'photocheck' }
   if (a === 'due') return { name: 'due', days: Number(q.get('days')) || undefined, crit: q.get('crit') === '1' }
   if (a === 'todo') return { name: 'todo', partId: q.get('part') ?? undefined }

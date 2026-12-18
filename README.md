@@ -38,6 +38,7 @@ No paid services. All data lives on the phone; the master CSV syncs with Google 
 | Maintenance Connection: export the import template's Inventory and InventoryStockrooms tabs as .xlsx (ItemID = Part #, one stockroom row per cage, StockRoomIDs set per cage), and import an MC Inventory tab into the app | ✅ |
 | Put-away mode (pick a shelf, tap parts); shelf-name tidy (A-1 / A-01 / a1); MC readiness check, MC names on each part, changes-only MC export, photos named for MC, and an MC on-hand comparison | ✅ |
 | Retire in MC (items MC has that the phone no longer does), MC import that can take MC's values over the phone's, two-shelves-in-one-stockroom check, Put away shortcut on the app icon, and a storage breakdown in Settings | ✅ |
+| Calmer Parts list grouped by shelf with one filter menu, swipe to Count / Move / Label, recent parts first in search, machines and a photo walk on the shelf view, "Rest looks right" when counting a shelf, auto light/dark theme | ✅ |
 | Parts list shows the description first and the Part # under it; Drive sync reads back parts with no name instead of stalling | ✅ |
 | Drive sync keeps your own extra CSV columns (shown on the part page), always asks when the CSV is emptied, refuses a CSV with no ID column, and keeps Undo and new PC rows safe across a failed upload | ✅ |
 | Drive status dot on the More tab, "What came from the PC" list, MC exports copied to Drive, weekly backup with photos to Drive (newest 4 kept), big count differences shown before an MC file | ✅ |

@@ -56,11 +56,11 @@ const cats = async (p) => Object.fromEntries((await idb(p, 'parts')).map((x) => 
   await p.click('.label-dock .btn'); await wait(500)
   console.log('   after:', (await idb(p, 'parts')).map((x) => x.description))
   // 6 list filter
-  await p.goto(U); await wait(300); console.log('6 filter options:', await p.$$eval('[aria-label="Category filter"] option', (o) => o.map((x) => x.textContent)))
-  await p.selectOption('[aria-label="Category filter"]', 'Bearings'); await wait(300); console.log('   bearings:', await p.$$eval('.list .row-title', (r) => r.map((x) => x.textContent)))
+  await p.goto(U); await wait(300); await p.click('.filter-btn'); await p.waitForSelector('.filter-sheet'); console.log('6 filter options:', await p.$$eval('[aria-label="Category filter"] option', (o) => o.map((x) => x.textContent)))
+  await p.selectOption('[aria-label="Category filter"]', 'Bearings'); await p.click('.filter-sheet .btn.primary'); await wait(300); console.log('   bearings:', await p.$$eval('.list .row-title', (r) => r.map((x) => x.textContent)))
   await p.screenshot({ path: S + 'g6-list.png' })
   await p.fill('.search input', 'bearing'); await wait(300); console.log('   search in filter:', await p.$$eval('.list .row-title', (r) => r.map((x) => x.textContent)))
-  await p.fill('.search input', ''); await p.selectOption('[aria-label="Category filter"]', '')
+  await p.fill('.search input', ''); await p.click('.filter-btn'); await p.waitForSelector('.filter-sheet'); await p.selectOption('[aria-label="Category filter"]', ''); await p.click('.filter-sheet .btn.primary')
   // 7 CSV
   await p.goto(U + '#/data'); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("Export CSV")')]); await dl.saveAs(S + 'g.csv')
   const csv = fs.readFileSync(S + 'g.csv', 'utf8').replace(/^\ufeff/, '').trim().split('\r\n'); const h = csv[0].split(','); const ci = h.indexOf('Category')

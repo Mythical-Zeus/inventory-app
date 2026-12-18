@@ -54,7 +54,9 @@ export function Settings() {
         <div className="seg">
           <button className={s.theme === 'dark' ? 'on' : ''} onClick={() => updateSettings({ theme: 'dark' })}>Dark</button>
           <button className={s.theme === 'light' ? 'on' : ''} onClick={() => updateSettings({ theme: 'light' })}>Light</button>
+          <button className={s.theme === 'auto' ? 'on' : ''} onClick={() => updateSettings({ theme: 'auto' })}>Auto</button>
         </div>
+        {s.theme === 'auto' && <p className="muted small theme-hint">Light from 7 am to 7 pm, dark the rest of the day.</p>}
       </div>
 
       <div className="card toggle-row">

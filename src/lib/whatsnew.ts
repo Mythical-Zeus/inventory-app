@@ -1,6 +1,19 @@
 /** Shown once on the Parts tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.31.0',
+    items: [
+      'A calmer Parts list: one line per description, Part # under it, grouped by shelf. Tap a shelf heading to open that shelf',
+      'One “All parts ▾” menu holds cage, type, order and obsolete',
+      'Swipe a part left to Count, Move or print a Label',
+      'Photos show only for parts that have one; a red “Out” marks parts at 0',
+      'Parts you opened lately come first when you search',
+      'Shelf view: the machines each part is used on, and a photo walk for just that shelf',
+      'Counting a shelf: “Rest looks right” counts the rest as on record in one tap',
+      'Settings → Appearance → Auto: light by day, dark at night',
+    ],
+  },
+  {
     v: '0.30.1',
     items: [
       'The parts list shows the description on top and the Part # under it',

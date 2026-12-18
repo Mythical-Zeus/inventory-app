@@ -3,7 +3,10 @@ import { CAGES, type Cage } from './db'
 import { DEFAULT_SUPPLIERS, type SupplierLink } from './suppliers'
 
 export interface Settings {
-  theme: 'dark' | 'light'
+  /** 'auto': light from 7 am to 7 pm, dark the rest of the day. */
+  theme: 'dark' | 'light' | 'auto'
+  /** Which parts-list layout this phone has switched to (2 = the calmer list, grouped by shelf). */
+  listV?: number
   cageNames: Record<Cage, string>
   /** Cage names once written to a CSV (lower case → cage), so files made before a rename still read. */
   cageAliases?: Record<string, Cage>
@@ -59,7 +62,7 @@ const defaults: Settings = {
   theme: 'dark',
   cageNames: { '1': 'Cage 1', '2': 'Cage 2', '3': 'Cage 3' },
   lastCage: 'all',
-  listSort: 'pn',
+  listSort: 'shelf',
   labelDx: 0,
   labelDy: 0,
   glove: false,
@@ -110,14 +113,28 @@ export function cageName(s: Settings, c: Cage): string {
   return s.cageNames[c]?.trim() || `Cage ${c}`
 }
 
+/** The theme showing now: 'auto' follows the time of day. */
+export function shownTheme(s: Settings = current, at = new Date()): 'dark' | 'light' {
+  if (s.theme !== 'auto') return s.theme
+  const h = at.getHours()
+  return h >= 7 && h < 19 ? 'light' : 'dark'
+}
+
+let themeTimer: ReturnType<typeof setInterval> | undefined
 export function applyTheme(): void {
-  document.documentElement.dataset.theme = current.theme
+  const theme = shownTheme()
+  // Auto: look again every few minutes and when the app comes back to the front.
+  if (current.theme === 'auto' && !themeTimer) {
+    themeTimer = setInterval(applyTheme, 5 * 60_000)
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') applyTheme() })
+  }
+  document.documentElement.dataset.theme = theme
   document.documentElement.dataset.glove = current.glove ? '1' : ''
   // Text size and glove mode multiply: the whole page scales, so tap targets grow with the text.
   document.documentElement.style.setProperty('--zoom', String(Math.min(1.3, (current.textScale || 1) * (current.glove ? 1.18 : 1))))
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', current.theme === 'dark' ? '#0f1115' : '#f5f6f8')
+    ?.setAttribute('content', theme === 'dark' ? '#0f1115' : '#f5f6f8')
 }
 
 export { CAGES }

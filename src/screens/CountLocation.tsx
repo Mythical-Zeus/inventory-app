@@ -110,6 +110,8 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   const { run, parts, byPart, nextLoc } = data
   const done = parts.filter((p) => byPart.has(p.id)).length
   const finished = !!run.finishedAt
+  // Parts on this shelf not counted yet: "Rest looks right" counts them as on record in one tap.
+  const left = parts.filter((p) => !byPart.has(p.id))
 
   return (
     <div className="screen">
@@ -153,6 +155,15 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
 
       {parts.length === 0 && <div className="empty"><p>No parts here.</p></div>}
 
+      {!blind && !finished && left.length > 0 && (
+        <button className="btn wide looks-right" onClick={async () => {
+          const these = left
+          for (const p of these) await recordCount(runId, p, p.quantity)
+          toast(`${these.length} counted as on record`, { label: 'Undo', run: async () => { for (const p of these) await undoCount(runId, p.id) } }, 8000)
+        }}>
+          <Icon name="check" size={18} /> {left.length === parts.length ? 'Whole shelf looks right' : `Rest looks right (${left.length})`}
+        </button>
+      )}
       <button className="btn ghost wide" onClick={() => setFound(true)}>
         <Icon name="plus" size={18} /> Found a part not listed here
       </button>

@@ -70,9 +70,9 @@ const parts = (p) => p.evaluate(() => new Promise((r) => { const q = indexedDB.o
   // 6 obsolete via edit
   await p.goto(U + '#/edit/P2'); await p.click('button[aria-label="Obsolete"]'); await p.click('header button:has-text("Save")'); await wait(500)
   await p.goto(U + '#/'); await p.fill('.search input', ''); await wait(300)
-  console.log('6 browse:', await p.$$eval('.list .row-title', (e) => e.map((x) => x.textContent)), '| chip:', await p.textContent('.chip:has-text("Obsolete")'))
-  await p.click('.chip:has-text("Obsolete")'); await wait(200); console.log('   obsolete chip list:', await p.$$eval('.list .row-title', (e) => e.map((x) => x.textContent)))
-  await p.click('.chip:has-text("Obsolete")'); await p.fill('.search input', 'belt'); await wait(300); console.log('   search belt:', await p.$$eval('.list .row-title', (e) => e.map((x) => x.textContent)))
+  await p.click('.filter-btn'); await p.waitForSelector('.filter-sheet'); console.log('6 browse:', await p.$$eval('.list .row-title', (e) => e.map((x) => x.textContent)), '| chip:', await p.textContent('.chip:has-text("Obsolete")'))
+  await p.click('.chip:has-text("Obsolete")'); await p.click('.filter-sheet .btn.primary'); await wait(200); console.log('   obsolete chip list:', await p.$$eval('.list .row-title', (e) => e.map((x) => x.textContent)))
+  await p.click('.filter-btn'); await p.waitForSelector('.filter-sheet'); await p.click('.chip:has-text("Obsolete")'); await p.click('.filter-sheet .btn.primary'); await p.fill('.search input', 'belt'); await wait(300); console.log('   search belt:', await p.$$eval('.list .row-title', (e) => e.map((x) => x.textContent)))
   await p.fill('.search input', '')
   await p.goto(U + '#/count'); await p.waitForSelector('.cage-card'); console.log('   count cage1:', await p.$eval('.cage-card', (x) => x.innerText.split('\n').slice(0, 2).join(' ')))
   await p.goto(U + '#/due?days=0'); await wait(500); console.log('   due never:', await p.$$eval('.count-row .row-title', (e) => e.map((x) => x.textContent)))

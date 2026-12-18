@@ -116,7 +116,7 @@ function Screen() {
     case 'due':
       return <Due key={`${route.days}-${route.crit}`} days={route.days} crit={route.crit} />
     case 'photowalk':
-      return <PhotoWalk key={route.retake ? 'r' : 'w'} retake={route.retake} />
+      return <PhotoWalk key={(route.retake ? 'r' : 'w') + (route.loc ?? '')} retake={route.retake} shelf={route.cage && route.loc !== undefined ? { cage: route.cage, loc: route.loc } : undefined} />
     case 'photocheck':
       return <PhotoCheck />
     case 'dupes':

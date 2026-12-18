@@ -19,6 +19,17 @@ export function Shelf({ cage, loc }: { cage: string; loc: string }) {
     [cage, loc],
   )
 
+  // Where each part here is used: machine names, for the rows.
+  const usedOn = useLiveQuery(async () => {
+    if (!parts?.length) return new Map<string, string[]>()
+    const links = await db.partMachines.where('partId').anyOf(parts.map((p) => p.id)).toArray()
+    const machines = new Map((await db.machines.bulkGet([...new Set(links.map((l) => l.machineId))])).filter((m) => !!m).map((m) => [m!.id, m!.name]))
+    const m = new Map<string, string[]>()
+    for (const l of links) { const n = machines.get(l.machineId); if (n) m.set(l.partId, [...(m.get(l.partId) ?? []), n].sort(natural)) }
+    return m
+  }, [parts])
+  const noPhoto = parts?.filter((p) => !p.hasPhoto).length ?? 0
+
   const [picking, setPicking] = useState(false)
   const moveHere = async (ids: string[]) => {
     setPicking(false)
@@ -50,10 +61,11 @@ export function Shelf({ cage, loc }: { cage: string; loc: string }) {
         {parts?.map((p) => (
           <li key={p.id}>
             <button className="row" onClick={() => go(`/part/${p.id}`)}>
-              <Thumb partId={p.id} hasPhoto={p.hasPhoto} />
+              {p.hasPhoto && <Thumb partId={p.id} hasPhoto />}
               <div className="row-main">
-                <div className="row-title">{p.partNumber || p.description}</div>
-                <div className="row-sub">{p.description || p.manufacturer || '—'}</div>
+                <div className="row-title">{p.description || p.partNumber}</div>
+                <div className="row-sub">{(p.description ? p.partNumber : p.manufacturer) || '—'}</div>
+                {!!usedOn?.get(p.id)?.length && <div className="row-meta used-on"><Icon name="wrench" size={14} /><span>{usedOn.get(p.id)!.join(', ')}</span></div>}
               </div>
               <div className="row-qty"><strong>{p.quantity}</strong><span>{p.uom}</span></div>
             </button>
@@ -68,6 +80,7 @@ export function Shelf({ cage, loc }: { cage: string; loc: string }) {
           <div className="row-btns wrap">
             <button className="btn" onClick={() => setPicking(true)}><Icon name="box" size={18} /> Move parts here</button>
             <button className="btn" onClick={() => go(`/new?cage=${cage}&loc=${enc(loc)}`)}><Icon name="plus" size={18} /> New part</button>
+            {noPhoto > 0 && <button className="btn shelf-walk" onClick={() => go(`/photowalk?cage=${cage}&loc=${enc(parts?.[0]?.location.trim() || loc)}`)}><Icon name="camera" size={18} /> Photo walk ({noPhoto})</button>}
             <NfcButton url={shelfUrl(cage, parts?.[0]?.location.trim() || loc)} what="this shelf" />
           </div>
         </>

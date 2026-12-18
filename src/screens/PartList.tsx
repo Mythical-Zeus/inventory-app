@@ -3,12 +3,15 @@ import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from
 import { BulkEdit } from '../components/BulkEdit'
 import { TabBar } from '../components/TabBar'
 import { Icon, Thumb } from '../components/Thumb'
-import { byLocation, CAGES, db, locKey, natural, type Cage, type Part } from '../lib/db'
+import { byLocation, CAGES, db, locKey, natural, NO_LOCATION, type Cage, type Part } from '../lib/db'
+import { SwipeRow } from '../components/SwipeRow'
+import { QuickCount } from '../components/QuickCount'
+import { MoveSheet } from '../components/MoveSheet'
 import { recentIds } from '../lib/recent'
-import { go } from '../lib/router'
+import { enc, go } from '../lib/router'
 import { searchParts, suggest } from '../lib/search'
 import { markSeen, unseenNotes } from '../lib/whatsnew'
-import { hasLocalChanges, reconnect, useSync } from '../lib/sync'
+import { driveDot, hasLocalChanges, reconnect, useSync } from '../lib/sync'
 import { SCAN_EVENT } from '../lib/scanner'
 import { listenOnce, spokenQuery, voiceSupported } from '../lib/voice'
 import { toast } from '../lib/toast'
@@ -60,7 +63,15 @@ export function PartList() {
     const inCage = (cage === 'all' ? parts : parts.filter((p) => p.cage === cage)).filter((p) => !catFilter || (catFilter === '-' ? !p.category?.trim() : p.category?.trim() === catFilter))
     // Obsolete parts: found by search, otherwise only with the Obsolete chip on.
     if (showObsolete) return sortParts(inCage.filter((p) => p.obsolete), settings.listSort)
-    return searching ? searchParts(inCage, deferred) : sortParts(inCage.filter((p) => !p.obsolete), settings.listSort)
+    if (!searching) return sortParts(inCage.filter((p) => !p.obsolete), settings.listSort)
+    // Parts you opened lately come first among the hits, after an exact Part # match.
+    const hits = searchParts(inCage, deferred)
+    const rank = new Map(recentIds().map((id, i) => [id, i]))
+    const q = deferred.trim().toUpperCase()
+    const exact = hits[0] && hits[0].partNumber.trim().toUpperCase() === q ? [hits[0]] : []
+    const rest = hits.slice(exact.length)
+    const seen = rest.filter((p) => rank.has(p.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!)
+    return [...exact, ...seen, ...rest.filter((p) => !rank.has(p.id))]
   }, [parts, cage, deferred, searching, settings.listSort, showObsolete, catFilter])
 
   // Nothing found: say so, offer other cages, a corrected spelling and look-alike Part #s.
@@ -143,6 +154,15 @@ export function PartList() {
   const [reconnecting, setReconnecting] = useState(false)
   const driveNeedsTap = !!settings.driveOn && sync.status === 'signin' && (hasLocalChanges() || Date.now() - (settings.lastSyncAt ?? 0) > DAY)
 
+  // The calmer list (0.31) groups by shelf: switch to it once; the Sort menu can change it back.
+  useEffect(() => { if ((settings.listV ?? 0) < 2) updateSettings({ listSort: 'shelf', listV: 2 }) }, [settings.listV])
+  const [filtering, setFiltering] = useState(false)
+  const [counting, setCounting] = useState<Part>()
+  const [moving, setMoving] = useState<Part>()
+  const dot = driveDot(sync)
+  const filterLabel = [cage !== 'all' && cageName(settings, cage), catFilter && (catFilter === '-' ? 'No category' : catFilter), showObsolete && 'Obsolete'].filter(Boolean).join(' · ') || 'All parts'
+  const filtered = cage !== 'all' || !!catFilter || showObsolete || searching
+
   const grouped = !searching && settings.listSort === 'shelf'
   const shown = results.slice(0, limit)
 
@@ -150,6 +170,7 @@ export function PartList() {
     <div className="screen with-tabs">
       <header className="topbar">
         <h1>Parts</h1>
+        {dot && <button className={`head-dot ${dot.tone}`} aria-label={dot.label} onClick={() => go('/data')}><i /></button>}
       </header>
 
       {driveNeedsTap && (
@@ -189,7 +210,7 @@ export function PartList() {
         <input
           type="search"
           inputMode="search"
-          placeholder={hearing !== null ? 'Listening… say a part # or size' : 'Part #, description, manufacturer…'}
+          placeholder={hearing !== null ? 'Listening… say a part # or size' : 'Search parts'}
           value={hearing ? hearing : query}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.currentTarget.blur(); openIfOne() } }}
@@ -213,21 +234,13 @@ export function PartList() {
         </button>
       </div>
 
-      <div className="chips" role="tablist">
-        {(['all', ...CAGES] as const).map((c) => (
-          <button key={c} role="tab" aria-selected={cage === c} className={cage === c ? 'chip on' : 'chip'} onClick={() => setCage(c)}>
-            {c === 'all' ? 'All' : cageName(settings, c)}
-          </button>
-        ))}
-        {obsoleteCount > 0 && <button className={showObsolete ? 'chip on' : 'chip'} onClick={() => setShowObsolete(!showObsolete)}>Obsolete ({obsoleteCount})</button>}
-      </div>
 
       {pinned.length > 0 && (
         <div className="recent">
           <span className="recent-label"><Icon name="pushpin" size={14} /></span>
           <div className="recent-strip">
             {pinned.map((p) => (
-              <button key={p.id} className="recent-chip pin-chip" onClick={() => go(`/part/${p.id}`)}>{p.partNumber || p.description}</button>
+              <button key={p.id} className="recent-chip pin-chip" onClick={() => go(`/part/${p.id}`)}>{p.description || p.partNumber}</button>
             ))}
           </div>
         </div>
@@ -245,35 +258,53 @@ export function PartList() {
           <span className="recent-label">Recent</span>
           <div className="recent-strip">
             {recent.map((p) => (
-              <button key={p.id} className="recent-chip" onClick={() => go(`/part/${p.id}`)}>{p.partNumber || p.description}</button>
+              <button key={p.id} className="recent-chip" onClick={() => go(`/part/${p.id}`)}>{p.description || p.partNumber}</button>
             ))}
           </div>
         </div>
       )}
 
-      <div className="count-line">
-        <span>{parts === undefined ? 'Loading…' : `${results.length.toLocaleString()} ${results.length === 1 ? 'part' : 'parts'}`}</span>
+      <div className="count-line calm-line">
+        <button className={`filter-btn ${filterLabel !== 'All parts' ? 'on' : ''}`} onClick={() => setFiltering(true)} aria-haspopup="dialog">{filterLabel} <span aria-hidden="true">▾</span></button>
         <span className="count-actions-right">
-        {parts && parts.length > 0 && (
-          <button className="link" onClick={() => (selecting ? endSelect() : setSelecting(true))}>{selecting ? 'Done' : 'Select'}</button>
-        )}
-        {catCounts.length > 0 && !selecting && (
-<label className={`sort ${catFilter ? 'on' : ''}`}>
-          <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label="Category filter">
-            <option value="">All types</option>
-            {catCounts.map(([c, n]) => <option key={c || '-'} value={c || '-'}>{c || 'No category'} ({n})</option>)}
-          </select>
-          </label>
-        )}
-        {!searching && !selecting && (
-          <label className="sort">
-            <select aria-label="Sort" value={settings.listSort} onChange={(e) => { updateSettings({ listSort: e.target.value as Settings['listSort'] }); setLimit(PAGE) }}>
-              {SORTS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
-            </select>
-          </label>
-        )}
+          {parts === undefined ? 'Loading…' : filtered && <span className="part-count">{results.length.toLocaleString()} {results.length === 1 ? 'part' : 'parts'}</span>}
+          {parts && parts.length > 0 && (
+            <button className="link" onClick={() => (selecting ? endSelect() : setSelecting(true))}>{selecting ? 'Done' : 'Select'}</button>
+          )}
         </span>
       </div>
+
+      {filtering && (
+        <div className="sheet-modal" role="dialog" aria-label="Show parts" onClick={(e) => e.target === e.currentTarget && setFiltering(false)}>
+          <div className="sheet-card filter-sheet">
+            <h2>Show</h2>
+            <div className="filter-label">Cage</div>
+            <div className="chips wrap" role="tablist">
+              {(['all', ...CAGES] as const).map((c) => (
+                <button key={c} role="tab" aria-selected={cage === c} className={cage === c ? 'chip on' : 'chip'} onClick={() => setCage(c)}>
+                  {c === 'all' ? 'All cages' : cageName(settings, c)}
+                </button>
+              ))}
+            </div>
+            {catCounts.length > 0 && (
+              <label className="filter-field"><span className="filter-label">Type</span>
+                <select value={catFilter} onChange={(e) => setCatFilter(e.target.value)} aria-label="Category filter">
+                  <option value="">All types</option>
+                  {catCounts.map(([c, n]) => <option key={c || '-'} value={c || '-'}>{c || 'No category'} ({n})</option>)}
+                </select>
+              </label>
+            )}
+            <label className="filter-field"><span className="filter-label">Order</span>
+              <select aria-label="Sort" value={settings.listSort} onChange={(e) => { updateSettings({ listSort: e.target.value as Settings['listSort'] }); setLimit(PAGE) }}>
+                {SORTS.map((s) => <option key={s.key} value={s.key}>{s.key === 'shelf' ? 'By shelf (grouped)' : s.label}</option>)}
+              </select>
+            </label>
+            {obsoleteCount > 0 && <button className={showObsolete ? 'chip on' : 'chip'} onClick={() => setShowObsolete(!showObsolete)}>Obsolete only ({obsoleteCount})</button>}
+            <button className="btn primary wide" onClick={() => setFiltering(false)}>Show {results.length.toLocaleString()} part{results.length === 1 ? '' : 's'}</button>
+            {filterLabel !== 'All parts' && <button className="btn ghost wide" onClick={() => { setCage('all'); setCatFilter(''); setShowObsolete(false) }}>Show all parts</button>}
+          </div>
+        </div>
+      )}
 
       {parts && parts.length === 0 && (
         <div className="empty">
@@ -299,43 +330,46 @@ export function PartList() {
         </div>
       )}
 
-      <ul className="list">
+      <ul className="list calm">
         {shown.map((p, i) => {
           const head = grouped && (i === 0 || shown[i - 1].cage !== p.cage || locKey(shown[i - 1]) !== locKey(p))
+          // The grey line: Part #, then the cage only when the list spans cages, then the shelf unless a heading shows it.
+          const sub = [p.description ? p.partNumber : p.manufacturer, cage === 'all' && !grouped && cageName(settings, p.cage), !grouped && p.location].filter(Boolean).join(' · ')
+          const where = locKey(p)
           return (
             <Fragment key={p.id}>
               {head && (
-                <li className="shelf-head">
-                  <Icon name="pin" size={16} />
-                  {cage === 'all' && <span className="tag">{cageName(settings, p.cage)}</span>}
-                  <strong>{locKey(p)}</strong>
+                <li className="shelf-head calm-head">
+                  {where === NO_LOCATION
+                    ? <span>{cage === 'all' ? `${cageName(settings, p.cage)} · ` : ''}No shelf</span>
+                    : <button className="link" onClick={() => go(`/shelf/${p.cage}/${enc(where)}`)}>{cage === 'all' ? `${cageName(settings, p.cage)} · ` : ''}{where}</button>}
                 </li>
               )}
-              <li>
+              <SwipeRow disabled={selecting} actions={[
+                { label: 'Count', icon: <Icon name="check" size={20} />, run: () => setCounting(p) },
+                { label: 'Move', icon: <Icon name="pin" size={20} />, run: () => setMoving(p) },
+                { label: 'Label', icon: <Icon name="qr" size={20} />, run: () => go(`/labels?ids=${p.id}`) },
+              ]}>
                 <button className={`row ${selecting && sel.has(p.id) ? 'picked' : ''}`} onClick={() => (selecting ? toggleSel(p.id) : go(`/part/${p.id}`))}>
                   {selecting && <span className="checkbox">{sel.has(p.id) && <Icon name="check" size={18} />}</span>}
-                  <Thumb partId={p.id} hasPhoto={p.hasPhoto} />
+                  {p.hasPhoto && <Thumb partId={p.id} hasPhoto />}
                   <div className="row-main">
                     {/* Description on top (what you recognize on the shelf), Part # under it. */}
                     <div className="row-title row-desc">{p.description || p.partNumber || <span className="muted">No description</span>}{p.obsolete && <span className="obs-tag">Obsolete</span>}</div>
-                    <div className="row-sub row-pn">{p.description ? p.partNumber || <span className="muted">No part #</span> : p.manufacturer || '—'}</div>
-                    {!grouped && (
-                      <div className="row-meta">
-                        <span className="tag">{cageName(settings, p.cage)}</span>
-                        {p.location && <span>{p.location}</span>}
-                      </div>
-                    )}
+                    <div className="row-sub row-pn">{sub || (p.description ? <span className="muted">No part #</span> : '—')}</div>
                   </div>
-                  <div className="row-qty">
+                  <div className={`row-qty ${p.quantity === 0 ? 'out' : ''}`}>
                     <strong>{p.quantity}</strong>
-                    <span>{p.uom}</span>
+                    <span>{p.quantity === 0 ? 'Out' : p.uom}</span>
                   </div>
                 </button>
-              </li>
+              </SwipeRow>
             </Fragment>
           )
         })}
       </ul>
+      {counting && <QuickCount part={counting} onClose={() => setCounting(undefined)} />}
+      {moving && <MoveSheet part={moving} onClose={() => setMoving(undefined)} />}
       {results.length > limit && (
         <button className="btn ghost wide" onClick={() => setLimit((l) => l + PAGE * 2)}>
           Show more ({(results.length - limit).toLocaleString()} left)

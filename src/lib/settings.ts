@@ -27,6 +27,13 @@ export interface Settings {
   shorthand?: string
   /** Bigger text everywhere: 1 normal, 1.15 large, 1.3 larger. */
   textScale?: number
+  /** Google Drive sync of the master CSV. */
+  driveOn?: boolean
+  driveFileId?: string
+  driveEmail?: string
+  /** Drive's version stamp of the file as of the last sync (to spot edits made on the PC). */
+  driveModified?: string
+  lastSyncAt?: number
   /** Ask for a second count when off by more than this % (0 = any difference, -1 = never). */
   recountOver: number
   /** Count every shelf in these cages by a date (see lib/plan). */

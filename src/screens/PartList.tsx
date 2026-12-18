@@ -8,6 +8,7 @@ import { recentIds } from '../lib/recent'
 import { go } from '../lib/router'
 import { searchParts, suggest } from '../lib/search'
 import { markSeen, unseenNotes } from '../lib/whatsnew'
+import { hasLocalChanges, reconnect, useSync } from '../lib/sync'
 import { SCAN_EVENT } from '../lib/scanner'
 import { listenOnce, spokenQuery, voiceSupported } from '../lib/voice'
 import { toast } from '../lib/toast'
@@ -137,6 +138,11 @@ export function PartList() {
   const days = lastSafe ? Math.floor((Date.now() - lastSafe) / DAY) : Infinity
   const nag = !!parts && parts.length >= 10 && days >= 7 && (settings.backupNagUntil ?? 0) < Date.now()
 
+  // Drive sync: a one-tap reconnect when the hour-long sign-in ran out with something to sync, or conflicts to settle.
+  const sync = useSync()
+  const [reconnecting, setReconnecting] = useState(false)
+  const driveNeedsTap = !!settings.driveOn && sync.status === 'signin' && (hasLocalChanges() || Date.now() - (settings.lastSyncAt ?? 0) > DAY)
+
   const grouped = !searching && settings.listSort === 'shelf'
   const shown = results.slice(0, limit)
 
@@ -146,6 +152,27 @@ export function PartList() {
         <h1>Parts</h1>
       </header>
 
+      {driveNeedsTap && (
+        <div className="banner drive-banner">
+          <div>
+            <strong>Drive sync paused</strong>
+            <span>{hasLocalChanges() ? 'Changes waiting to go to Drive' : 'Google’s sign-in ran out'}</span>
+          </div>
+          <button className="btn small primary" disabled={reconnecting} onClick={async () => {
+            setReconnecting(true)
+            try { await reconnect() } catch (e) { toast((e as Error).message) } finally { setReconnecting(false) }
+          }}>{reconnecting ? 'Connecting…' : 'Reconnect'}</button>
+        </div>
+      )}
+      {settings.driveOn && sync.status === 'conflicts' && (
+        <div className="banner drive-banner">
+          <div>
+            <strong>Drive sync needs you</strong>
+            <span>{sync.conflicts?.length} part{sync.conflicts?.length === 1 ? '' : 's'} to check before syncing</span>
+          </div>
+          <button className="btn small primary" onClick={() => go('/sync')}>Review</button>
+        </div>
+      )}
       {nag && (
         <div className="banner">
           <div>

@@ -207,6 +207,8 @@ export const db = new Dexie('inventory') as Dexie & {
   machineMedia: EntityTable<MachineMedia, 'id'>
   shelfPhotos: EntityTable<ShelfPhoto, 'key'>
   lube: EntityTable<LubePoint, 'id'>
+  /** Small app state too big for localStorage (the last CSV synced with Drive). */
+  kv: EntityTable<{ key: string; value: unknown }, 'key'>
 }
 
 db.version(1).stores({
@@ -253,6 +255,7 @@ db.version(9).stores({ machineMedia: '++id, machineId, kind' })
 // Labels to reprint: work out what each label said when printed, by undoing later changes in its history.
 db.version(11).stores({ shelfPhotos: 'key, cage' })
 db.version(12).stores({ lube: '++id, machineId, partId' })
+db.version(13).stores({ kv: 'key' })
 db.version(10).stores({}).upgrade(async (tx) => {
   const hist: HistoryEntry[] = await tx.table('history').toArray()
   const byPart = new Map<string, HistoryEntry[]>()
@@ -311,11 +314,21 @@ function queue(trans: { on: (e: 'complete', f: () => void) => void } & object, e
   list.push(e)
 }
 
+/** Last time anything about a part changed on this phone (Drive sync uses it to know there's something to send). */
+export const LOCAL_CHANGE = 'inv.localChangeAt'
+export const PART_CHANGED_EVENT = 'inv-part-changed'
+function touched() {
+  localStorage.setItem(LOCAL_CHANGE, String(Date.now()))
+  setTimeout(() => window.dispatchEvent(new Event(PART_CHANGED_EVENT)), 0)
+}
+db.parts.hook('deleting', function () { touched() })
 db.parts.hook('creating', function (_key, obj, trans) {
+  touched()
   if (reason === null) return
   queue(trans as never, { partId: obj.id, at: Date.now(), reason: reason === 'Edited' ? 'Added' : reason, changes: [] })
 })
 db.parts.hook('updating', function (mods, key, obj, trans) {
+  touched()
   if (reason === null) return
   const changes: HistoryEntry['changes'] = []
   for (const [k, v] of Object.entries(mods)) {

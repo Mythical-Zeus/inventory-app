@@ -878,3 +878,19 @@ body { overflow-wrap: break-word; }
 .shelf-step { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
 .shelf-step .flip svg { transform: scaleX(-1); }
 .shelf-step .icon-btn:disabled { opacity: 0.3; }
+
+/* Drive sync conflicts */
+.pad { padding: 0 16px; margin-bottom: 10px; }
+.conflict { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; }
+.conflict-head { display: flex; flex-direction: column; gap: 2px; }
+.conflict-grid { display: grid; grid-template-columns: minmax(70px, 0.8fr) 1fr 1fr; gap: 6px 10px; align-items: start; }
+.conflict-row { display: contents; }
+.conflict-row > span { overflow-wrap: anywhere; }
+.conflict-row .kept { color: var(--accent); font-weight: 700; }
+.drive-status { display: flex; align-items: center; gap: 10px; }
+.drive-status .dot-st { width: 10px; height: 10px; border-radius: 50%; background: var(--muted, #888); flex: none; }
+.drive-status .dot-st.ok { background: #22c55e; }
+.drive-status .dot-st.warn { background: #f59e0b; }
+.drive-status .dot-st.err { background: #ef4444; }
+.drive-help { margin: 8px 0 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.drive-error { margin: 0; }

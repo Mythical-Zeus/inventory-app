@@ -151,3 +151,9 @@ Things that can only be tested on the real phone. Note anything that fails and s
 96. [ ] **Shelf stepping:** open a part on a shelf with others. **‹ ›** under the location (or swipe the info card left/right) goes to the next part on that shelf.
 97. [ ] **Text size:** Settings → **Text size** Large / Larger. Works with glove mode.
 98. [ ] **Copy Part #:** on a part's page, tap the Part # at the top. Paste it somewhere to check.
+99. [ ] **Connect Drive:** Import & export → **Connect Google Drive**, pick your Google account, allow. It says **In sync**, and Drive has a folder **Inventory App** with **parts_master.csv**.
+100. [ ] **Phone → Drive:** change a part's quantity on the phone. Within about 20 seconds (or tap **Sync now**), the CSV in Drive has the new number.
+101. [ ] **PC → phone:** on the PC, download the CSV, change a description, then in Drive use **Manage versions → Upload new version**. Open the app (or **Sync now**): the phone has the change.
+102. [ ] **Both changed:** change the same part on the phone and in the PC's CSV before syncing. The app asks you to pick, side by side. Pick one and **Apply and sync**.
+103. [ ] **Deleted on PC:** delete a row in the PC's CSV and upload it. The phone removes that part and shows **Undo**.
+104. [ ] **Reconnect:** after an hour or more, make a change. The Parts tab shows **Drive sync paused** with **Reconnect**; tapping it signs you back in and syncs.

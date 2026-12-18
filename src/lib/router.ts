@@ -36,6 +36,7 @@ export type Route =
   | { name: 'shelf'; cage: string; loc: string }
   | { name: 'putaway'; cage?: string }
   | { name: 'mccheck' }
+  | { name: 'sync' }
   | { name: 'loctidy' }
 
 function parse(hash: string): Route {
@@ -49,6 +50,7 @@ function parse(hash: string): Route {
   if (a === 'new') return { name: 'new', cage: q.get('cage') ?? undefined, loc: q.get('loc') ?? undefined, fill: q.get('fill') === '1', machine: q.get('machine') ?? undefined }
   if (a === 'tidy' && b === 'loc') return { name: 'loctidy' }
   if (a === 'mccheck') return { name: 'mccheck' }
+  if (a === 'sync') return { name: 'sync' }
   if (a === 'putaway') return { name: 'putaway', cage: q.get('cage') ?? undefined }
   if (a === 'equipment') return { name: 'equipment' }
   if (a === 'converter') return { name: 'converter' }

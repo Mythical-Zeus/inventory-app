@@ -35,6 +35,8 @@ import { PartDetail } from './screens/PartDetail'
 import { PartEdit } from './screens/PartEdit'
 import { PutAway } from './screens/PutAway'
 import { McCheck } from './screens/McCheck'
+import { Sync } from './screens/Sync'
+import { startAutoSync } from './lib/sync'
 import { LocTidy } from './screens/LocTidy'
 import { PartList } from './screens/PartList'
 import { Scan } from './screens/Scan'
@@ -59,6 +61,7 @@ function Screen() {
   useEffect(() => {
     requestPersistentStorage()
     warmUpOcr()
+    startAutoSync()
   }, [])
 
   useEffect(() => {
@@ -82,6 +85,8 @@ function Screen() {
       return <LocTidy />
     case 'mccheck':
       return <McCheck />
+    case 'sync':
+      return <Sync />
     case 'putaway':
       return <PutAway cage={route.cage} />
     case 'cleanup':

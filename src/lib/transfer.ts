@@ -5,7 +5,7 @@ import { cageName, type Settings } from './settings'
 
 /** Column order agreed for V1 (Maintenance Connection mapping comes later). ID must stay first. */
 export const COLUMNS = ['ID', 'Part Number', 'Description', 'Manufacturer', 'Mfr Part Number', 'Cage', 'Location', 'Quantity', 'Unit', 'Notes', 'Where Used', 'Vendor', 'Vendor Part Number', 'Lead Time', 'Alt Part Numbers', 'Critical', 'Spec Link', 'Obsolete', 'Category'] as const
-type Field = 'id' | 'partNumber' | 'description' | 'manufacturer' | 'mfrPartNumber' | 'cage' | 'location' | 'quantity' | 'uom' | 'notes' | 'whereUsed' | 'vendor' | 'vendorPn' | 'leadTime' | 'altNumbers' | 'critical' | 'obsolete' | 'specUrl' | 'category'
+export type Field = 'id' | 'partNumber' | 'description' | 'manufacturer' | 'mfrPartNumber' | 'cage' | 'location' | 'quantity' | 'uom' | 'notes' | 'whereUsed' | 'vendor' | 'vendorPn' | 'leadTime' | 'altNumbers' | 'critical' | 'obsolete' | 'specUrl' | 'category'
 const FIELD_OF: Record<(typeof COLUMNS)[number], Field> = {
   ID: 'id', 'Part Number': 'partNumber', Description: 'description', Manufacturer: 'manufacturer',
   'Mfr Part Number': 'mfrPartNumber', Cage: 'cage', Location: 'location', Quantity: 'quantity', Unit: 'uom', Notes: 'notes',
@@ -118,13 +118,13 @@ export function parsePartsCsv(text: string, s: Settings): ParsedCsv {
   return { present: [...has] as Field[], rows, errors, missingColumns }
 }
 
-const FIELDS: Exclude<Field, 'id'>[] = ['partNumber', 'description', 'manufacturer', 'mfrPartNumber', 'cage', 'location', 'quantity', 'uom', 'notes', 'whereUsed', 'vendor', 'vendorPn', 'leadTime', 'altNumbers', 'critical', 'specUrl', 'obsolete', 'category']
+export const FIELDS: Exclude<Field, 'id'>[] = ['partNumber', 'description', 'manufacturer', 'mfrPartNumber', 'cage', 'location', 'quantity', 'uom', 'notes', 'whereUsed', 'vendor', 'vendorPn', 'leadTime', 'altNumbers', 'critical', 'specUrl', 'obsolete', 'category']
 export const sameCsvFields = (a: CsvPart, b: CsvPart) => FIELDS.every((f) => a[f] === b[f])
 export const csvFieldsOf = (p: Part): CsvPart => ({ id: p.id, partNumber: p.partNumber, description: p.description, manufacturer: p.manufacturer, mfrPartNumber: p.mfrPartNumber, cage: p.cage, location: p.location, quantity: p.quantity, uom: p.uom, notes: p.notes, whereUsed: p.whereUsed ?? '', vendor: p.vendor ?? '', vendorPn: p.vendorPn ?? '', leadTime: p.leadTime ?? '', altNumbers: p.altNumbers ?? '', critical: !!p.critical, specUrl: p.specUrl ?? '', obsolete: !!p.obsolete, category: p.category ?? '' })
 
 /** Values Excel tends to change when it opens and re-saves a CSV. */
-const EXCEL_DATE = /^\d{1,2}-(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(-\d{2,4})?$|^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)-\d{2,4}$/i
-const EXCEL_SCI = /^\d+(\.\d+)?e\+\d+$/i
+export const EXCEL_DATE = /^\d{1,2}-(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(-\d{2,4})?$|^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)-\d{2,4}$/i
+export const EXCEL_SCI = /^\d+(\.\d+)?e\+\d+$/i
 export interface ExcelWarning { line: number; field: string; value: string; was?: string }
 
 export interface ImportPlan {

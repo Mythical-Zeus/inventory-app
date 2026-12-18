@@ -1,0 +1,266 @@
+/**
+ * Two-way sync of the parts CSV with Google Drive, matched by the ID column.
+ * Each sync compares three versions of every part: the last one synced (the base), the phone now and Drive now.
+ *   changed only on the phone → goes to Drive · changed only on Drive → comes to the phone
+ *   changed in both (or deleted in one, edited in the other) → a conflict: the user picks.
+ * Safety: a Drive file with unreadable rows stops the sync; values Excel likely mangled and mass deletions
+ * from the PC become conflicts too, so nothing like that lands without being seen.
+ */
+import { useSyncExternalStore } from 'react'
+import { db, deletePart, LOCAL_CHANGE, PART_CHANGED_EVENT, restorePart, withReason, type DeletedPart, type Part } from './db'
+import { createMaster, fileMeta, findMaster, NeedSignIn, readFile, signedIn, signIn, whoAmI, writeFile } from './drive'
+import { setPartMachinesByNames } from './machines'
+import { getSettings, updateSettings, type Settings } from './settings'
+import { csvFieldsOf, EXCEL_DATE, EXCEL_SCI, FIELDS, parsePartsCsv, partsToCsv, sameCsvFields, type CsvPart } from './transfer'
+import { machineNames } from './db'
+import { toast } from './toast'
+
+export interface Conflict { id: string; why: 'both' | 'excel' | 'gone'; base?: CsvPart; phone?: CsvPart; drive?: CsvPart }
+export interface SyncPlan {
+  add: CsvPart[]
+  update: { before: Part; after: CsvPart }[]
+  remove: string[]
+  conflicts: Conflict[]
+}
+
+const eq = (a?: CsvPart, b?: CsvPart) => (!a && !b) || (!!a && !!b && sameCsvFields(a, b))
+const MANGLED: (keyof CsvPart)[] = ['partNumber', 'mfrPartNumber', 'vendorPn', 'location']
+
+/** The decision for every part. Pure: no reading or writing. Throws if the Drive file can't be read safely. */
+export function planSync(baseText: string | undefined, driveText: string, parts: Part[], s: Settings): SyncPlan {
+  const parsed = parsePartsCsv(driveText, s)
+  if (parsed.missingColumns.length) throw new Error(`The CSV on Drive is missing the column${parsed.missingColumns.length > 1 ? 's' : ''} ${parsed.missingColumns.join(', ')}. Fix it on the PC (or put the column back), then sync again.`)
+  if (parsed.errors.length) throw new Error(`The CSV on Drive has rows the app can't read (${parsed.errors.slice(0, 3).map((e) => `row ${e.line}: ${e.message}`).join('; ')}${parsed.errors.length > 3 ? '…' : ''}). Fix them on the PC, then sync again. Nothing was changed.`)
+  const base = new Map<string, CsvPart>()
+  if (baseText) for (const r of parsePartsCsv(baseText, s).rows) base.set(r.part.id, r.part)
+  const up = (id: string) => id.toUpperCase()
+  const phone = new Map(parts.map((p) => [up(p.id), csvFieldsOf(p)]))
+  const drive = new Map<string, CsvPart>()
+  for (const { part, keep } of parsed.rows) {
+    const ref = phone.get(part.id) ?? base.get(part.id)
+    if (!ref) { drive.set(part.id, part); continue }
+    // Columns not in the file, and a blank quantity or unit, mean "not changed here".
+    const d: CsvPart = { ...ref }
+    for (const f of parsed.present) if (f !== 'id' && !keep?.includes(f)) (d as unknown as Record<string, unknown>)[f] = part[f]
+    drive.set(part.id, d)
+  }
+  const plan: SyncPlan = { add: [], update: [], remove: [], conflicts: [] }
+  const byId = new Map(parts.map((p) => [up(p.id), p]))
+  for (const id of new Set([...base.keys(), ...phone.keys(), ...drive.keys()])) {
+    const b = base.get(id), p = phone.get(id), d = drive.get(id)
+    if (eq(p, d)) continue
+    if (eq(d, b)) continue // only the phone changed: goes up with the upload
+    if (eq(p, b)) {
+      // Only Drive changed.
+      if (!d) { plan.remove.push(byId.get(id)?.id ?? id); continue }
+      const was = p ?? b
+      const mangled = MANGLED.some((f) => {
+        const v = String(d[f] ?? '')
+        if (was && String(was[f] ?? '') === v) return false
+        const w = String(was?.[f] ?? '')
+        return EXCEL_DATE.test(v) || EXCEL_SCI.test(v) || (/^0+\d/.test(w) && w.replace(/^0+/, '') === v)
+      })
+      if (mangled) plan.conflicts.push({ id, why: 'excel', base: b, phone: p, drive: d })
+      else if (!p) plan.add.push(d)
+      else plan.update.push({ before: byId.get(id)!, after: d })
+      continue
+    }
+    plan.conflicts.push({ id, why: 'both', base: b, phone: p, drive: d })
+  }
+  // A PC edit that would delete a big share of the parts is asked about, not done.
+  if (plan.remove.length > 20 && plan.remove.length > parts.length / 4) {
+    for (const id of plan.remove) plan.conflicts.push({ id, why: 'gone', base: base.get(up(id)), phone: phone.get(up(id)) })
+    plan.remove = []
+  }
+  return plan
+}
+
+/** Changed fields between two versions, for the conflict screen. */
+export function differing(a?: CsvPart, b?: CsvPart): (keyof CsvPart)[] {
+  if (!a || !b) return []
+  return FIELDS.filter((f) => a[f] !== b[f])
+}
+
+// ---------- State the screens show ----------
+
+export type Status = 'off' | 'idle' | 'syncing' | 'signin' | 'conflicts' | 'error'
+export interface SyncState { status: Status; message?: string; conflicts?: Conflict[] }
+let state: SyncState = { status: getSettings().driveOn ? 'idle' : 'off' }
+const listeners = new Set<() => void>()
+const set = (s: SyncState) => { state = s; listeners.forEach((l) => l()) }
+export const useSync = () => useSyncExternalStore((l) => (listeners.add(l), () => listeners.delete(l)), () => state)
+export const syncState = () => state
+
+/** Unsynced phone changes since the last sync. */
+export const hasLocalChanges = () => Number(localStorage.getItem(LOCAL_CHANGE) ?? 0) > (getSettings().lastSyncAt ?? 0)
+
+const BASE = 'syncBase'
+const readBase = async () => (await db.kv.get(BASE))?.value as string | undefined
+const saveBase = (text: string) => db.kv.put({ key: BASE, value: text })
+export const clearSyncBase = () => db.kv.delete(BASE)
+
+// Held between finding conflicts and the user's choices.
+let pending: { driveText: string; modified: string; fileId: string } | undefined
+
+// ---------- Doing it ----------
+
+let running: Promise<void> | undefined
+
+/** Connect (a tap): sign in, find or make the CSV on Drive, then sync. */
+export async function connect(): Promise<void> {
+  await signIn(getSettings().driveEmail)
+  updateSettings({ driveOn: true, driveEmail: (await whoAmI().catch(() => undefined)) ?? getSettings().driveEmail })
+  await syncNow()
+}
+
+/** Reconnect after the hour-long sign-in ran out (a tap), then sync. */
+export async function reconnect(): Promise<void> {
+  await signIn(getSettings().driveEmail)
+  await syncNow()
+}
+
+export function disconnect(): void {
+  updateSettings({ driveOn: false })
+  pending = undefined
+  set({ status: 'off' })
+}
+
+export function syncNow(): Promise<void> {
+  running ??= run().finally(() => { running = undefined })
+  return running
+}
+
+async function run(choices?: Record<string, 'phone' | 'drive'>): Promise<void> {
+  const s = getSettings()
+  if (!s.driveOn) return
+  if (!signedIn()) { set({ status: 'signin' }); return }
+  set({ ...state, status: 'syncing', message: undefined })
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const file = await findMaster(s.driveFileId)
+      // Phone edits after this moment aren't in what gets uploaded, so they still count as waiting.
+      let snapAt = Date.now() - 1
+      const parts = await db.parts.toArray()
+      if (!file) {
+        // First sync, or the file was deleted on Drive: the phone's list becomes the master.
+        const text = partsToCsv(parts, getSettings())
+        const made = await createMaster(text)
+        await saveBase(text)
+        done(made.id, made.modifiedTime, snapAt)
+        return
+      }
+      // Choices were made against the version shown; if the PC saved a newer one since, ask again.
+      if (choices && pending && file.modifiedTime !== pending.modified) choices = undefined
+      const driveText = await readFile(file.id)
+      const plan = planSync(await readBase(), driveText, parts, getSettings())
+      // A conflict that turned up after the picks were made hasn't been picked: ask again rather than guess.
+      if (choices && plan.conflicts.some((c) => !(c.id in choices!))) choices = undefined
+      if (plan.conflicts.length && !choices) {
+        pending = { driveText, modified: file.modifiedTime, fileId: file.id }
+        set({ status: 'conflicts', conflicts: plan.conflicts })
+        return
+      }
+      const removed = await applyToPhone(plan, choices)
+      snapAt = Date.now() - 1
+      const text = partsToCsv(await db.parts.toArray(), getSettings())
+      // (Browsers drop the BOM when reading a file, so compare without it.)
+      if (text.replace(/^\ufeff/, '') !== driveText.replace(/^\ufeff/, '')) {
+        // Someone saved a new version on the PC while this ran: start over with it.
+        const now = await fileMeta(file.id)
+        if (!now) continue
+        if (now.modifiedTime !== file.modifiedTime) { choices = undefined; continue }
+        const wrote = await writeFile(file.id, text)
+        await saveBase(text)
+        done(file.id, wrote.modifiedTime, snapAt, removed)
+      } else {
+        await saveBase(text)
+        done(file.id, file.modifiedTime, snapAt, removed)
+      }
+      return
+    }
+    throw new Error('The CSV on Drive kept changing while syncing. Try again in a minute.')
+  } catch (e) {
+    if (e instanceof NeedSignIn) set({ status: 'signin' })
+    else set({ status: 'error', message: (e as Error).message })
+  }
+}
+
+function done(fileId: string, modified: string, snapAt: number, removed: DeletedPart[] = []) {
+  pending = undefined
+  updateSettings({ driveFileId: fileId, driveModified: modified, lastSyncAt: snapAt, lastExportAt: Date.now() })
+  set({ status: 'idle' })
+  if (hasLocalChanges()) { clearTimeout(timer); timer = setTimeout(() => void syncNow(), 3000) }
+  if (removed.length) {
+    toast(`Drive sync removed ${removed.length} part${removed.length === 1 ? '' : 's'} deleted on the PC`, {
+      label: 'Undo',
+      run: async () => { for (const d of removed) await restorePart(d); syncNow() },
+    }, 12000)
+  }
+}
+
+/** Drive's changes onto the phone (plus conflicts the user gave to Drive). Returns deleted parts, for undo. */
+async function applyToPhone(plan: SyncPlan, choices?: Record<string, 'phone' | 'drive'>): Promise<DeletedPart[]> {
+  const add = [...plan.add]
+  const update = [...plan.update]
+  const remove = [...plan.remove]
+  if (choices) {
+    const byId = new Map((await db.parts.toArray()).map((p) => [p.id.toUpperCase(), p]))
+    for (const c of plan.conflicts) {
+      if (choices[c.id] !== 'drive') continue
+      if (!c.drive) remove.push(byId.get(c.id.toUpperCase())?.id ?? c.id)
+      else if (!c.phone || !byId.has(c.id.toUpperCase())) add.push(c.drive)
+      else update.push({ before: byId.get(c.id.toUpperCase())!, after: c.drive })
+    }
+  }
+  if (!add.length && !update.length && !remove.length) return []
+  const now = Date.now()
+  const removed: DeletedPart[] = []
+  await withReason('Drive sync', async () => {
+    await db.transaction('rw', db.parts, db.history, async () => {
+      if (add.length) await db.parts.bulkAdd(add.map((p) => ({ ...p, hasPhoto: false, createdAt: now, updatedAt: now })))
+      if (update.length) await db.parts.bulkPut(update.map(({ before, after }) => ({ ...before, ...after, id: before.id, updatedAt: now })))
+    })
+    for (const id of remove) { const d = await deletePart(id); if (d) removed.push(d) }
+  })
+  // "Where used" is the machine list: keep the machine links in step where Drive changed it.
+  const sameMachines = (a: string, b: string) => machineNames(a).map((x) => x.toLowerCase()).sort().join('\n') === machineNames(b).map((x) => x.toLowerCase()).sort().join('\n')
+  for (const p of add) if (machineNames(p.whereUsed).length) await setPartMachinesByNames(p.id, p.whereUsed)
+  for (const { before, after } of update) if (!sameMachines(before.whereUsed ?? '', after.whereUsed)) await setPartMachinesByNames(before.id, after.whereUsed)
+  return removed
+}
+
+/** The user's picks for every conflict ('phone' or 'drive'), then the rest of the sync. */
+export async function resolve(choices: Record<string, 'phone' | 'drive'>): Promise<void> {
+  if (!pending) return syncNow()
+  running ??= run(choices).finally(() => { running = undefined })
+  return running
+}
+
+// ---------- Automatic ----------
+
+let started = false
+let timer: ReturnType<typeof setTimeout> | undefined
+
+/** Syncs by itself: soon after a change on the phone, when the app comes back to the front, and every few minutes. */
+export function startAutoSync(): void {
+  if (started) return
+  started = true
+  const tick = async () => {
+    const s = getSettings()
+    if (!s.driveOn || state.status === 'conflicts' || state.status === 'syncing' || !navigator.onLine) return
+    if (!signedIn()) { if (hasLocalChanges() || state.status !== 'signin') set({ status: 'signin' }); return }
+    if (hasLocalChanges() || state.status === 'error') return void syncNow()
+    // Nothing to send: only look at Drive's version stamp (cheap) and sync if the PC saved a new one.
+    try {
+      const f = s.driveFileId ? await fileMeta(s.driveFileId) : undefined
+      if (!f || f.modifiedTime !== s.driveModified) syncNow()
+    } catch (e) {
+      if (e instanceof NeedSignIn) set({ status: 'signin' })
+    }
+  }
+  window.addEventListener(PART_CHANGED_EVENT, () => { clearTimeout(timer); timer = setTimeout(tick, 20_000) })
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') tick() })
+  window.addEventListener('online', tick)
+  setInterval(tick, 5 * 60_000)
+  setTimeout(tick, 3000)
+}

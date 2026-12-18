@@ -1,6 +1,14 @@
 /** Shown once on the Parts tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.28.0',
+    items: [
+      'Google Drive sync: Import & export → Connect Google Drive. The CSV in Drive and this phone now keep each other up to date',
+      'A part changed on both the phone and the PC? You pick which to keep, side by side',
+      'Sign-in to Google lasts an hour: tap Reconnect when the banner asks',
+    ],
+  },
+  {
     v: '0.27.0',
     items: [
       'Import & export → Import MC shelves & on-hand: fills shelves and quantities from MC’s InventoryStockrooms tab',

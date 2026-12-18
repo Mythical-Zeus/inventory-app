@@ -5,6 +5,7 @@ import { inspectBackup, makeBackup, restoreBackup } from '../lib/backup'
 import { CAGES, db, type Cage } from '../lib/db'
 import { applyMcImport, changedItems, compareOnHand, type OnHandCheck, exportMc, exportMcPhotos, markRetired, mcIssues, noteSent, planMcImport, readSheet, retireText, toRetire, undoMcImport, planStockroomImport, applyStockroomImport, undoStockroomImport, type StkPlan, type McPlan, type McPrefer, type RetireRow } from '../lib/mc'
 import { toast } from '../lib/toast'
+import { connect, disconnect, hasLocalChanges, reconnect, syncNow, useSync } from '../lib/sync'
 import { shareOrDownload, stamp } from '../lib/files'
 import { back, go } from '../lib/router'
 import { cageName, updateSettings, useSettings } from '../lib/settings'
@@ -38,6 +39,8 @@ export function Data() {
   }, [])
   const retire = useLiveQuery(async () => toRetire(await db.parts.toArray(), s), [s, sentVer])
   const [showRetire, setShowRetire] = useState<RetireRow[]>()
+  const sync = useSync()
+  const driveDo = (label: string, fn: () => Promise<void>) => run(label, async () => { await fn() })
   const stkInput = useRef<HTMLInputElement>(null)
   const [stk, setStk] = useState<{ rows: string[][]; file: string; prefer: McPrefer; plan: StkPlan }>()
 
@@ -161,6 +164,45 @@ export function Data() {
 
       {msg && <div className="note ok-note">{msg}</div>}
       {busy && <div className="note">{busy}</div>}
+
+      <h2 className="section-title">Google Drive sync</h2>
+      <div className="card stack drive-card">
+        {!s.driveOn ? (
+          <>
+            <p className="muted small">Keeps the master CSV in your Google Drive (folder “Inventory App”) and in step with this phone, both ways, on its own whenever there's signal. The app can only see the files it makes, nothing else in your Drive. Photos stay on the phone (use the full backup for those).</p>
+            <button className="btn primary wide" onClick={() => driveDo('Connecting to Google Drive…', connect)} disabled={!!busy}>Connect Google Drive</button>
+          </>
+        ) : (
+          <>
+            <div className="drive-status">
+              <span className={`dot-st ${sync.status === 'idle' ? 'ok' : sync.status === 'error' ? 'err' : 'warn'}`} />
+              <div className="row-main">
+                <div className="row-title">{{ off: 'Off', idle: hasLocalChanges() ? 'Changes waiting to sync' : 'In sync', syncing: 'Syncing…', signin: 'Sign-in ran out: tap Reconnect', conflicts: `${sync.conflicts?.length ?? 0} part${sync.conflicts?.length === 1 ? ' needs' : 's need'} you to pick`, error: 'Last sync didn’t finish' }[sync.status]}</div>
+                <div className="row-sub">{s.driveEmail ? `${s.driveEmail} · ` : ''}Last sync: {when(s.lastSyncAt)}</div>
+              </div>
+            </div>
+            {sync.status === 'error' && sync.message && <p className="err-text small drive-error">{sync.message}</p>}
+            {sync.status === 'conflicts' ? (
+              <button className="btn primary wide" onClick={() => go('/sync')}>Review {sync.conflicts?.length} part{sync.conflicts?.length === 1 ? '' : 's'}</button>
+            ) : sync.status === 'signin' ? (
+              <button className="btn primary wide" onClick={() => driveDo('Reconnecting…', reconnect)} disabled={!!busy}>Reconnect Google Drive</button>
+            ) : (
+              <button className="btn wide" onClick={() => driveDo('Syncing with Drive…', syncNow)} disabled={!!busy || sync.status === 'syncing'}>Sync now</button>
+            )}
+            {s.driveFileId && <a className="btn ghost wide" href={`https://drive.google.com/file/d/${s.driveFileId}/view`} target="_blank" rel="noreferrer">Open the CSV in Drive</a>}
+            <details className="detail-list">
+              <summary>Editing the CSV on a PC</summary>
+              <ol className="small drive-help">
+                <li>In Drive, open <strong>Inventory App</strong>, right-click <strong>parts_master.csv</strong> → Download. Edit it in Excel and save it as CSV.</li>
+                <li>Back in Drive, right-click the same file → <strong>File information → Manage versions → Upload new version</strong>, and pick your edited file. (Uploading it as a new file, or opening it in Google Sheets, makes a copy the app can't see.)</li>
+                <li>Leave the <strong>ID</strong> column alone. New rows can have a blank ID. Deleting a row deletes that part on the phone.</li>
+                <li>The phone picks it up within a few minutes. If a part was changed on both sides, it asks which to keep.</li>
+              </ol>
+            </details>
+            <button className="link center" onClick={() => { if (confirm('Stop syncing with Google Drive? The CSV stays in your Drive, and the phone keeps all its parts.')) disconnect() }}>Stop syncing</button>
+          </>
+        )}
+      </div>
 
       <h2 className="section-title">Spreadsheet (CSV)</h2>
       <div className="card stack">

@@ -3,6 +3,7 @@ import { Icon } from '../components/Thumb'
 import { TabBar } from '../components/TabBar'
 import { CAGES, db, startRun, type Cage } from '../lib/db'
 import { go } from '../lib/router'
+import { isDue, lastCountedMap } from '../lib/due'
 import { cageName, useSettings } from '../lib/settings'
 
 const fmtDate = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
@@ -18,8 +19,13 @@ export function Count() {
     const finished = runs.filter((r) => r.finishedAt).slice(0, 15)
     const finishedCounts: Record<string, number> = {}
     for (const r of finished) finishedCounts[r.id] = await db.counts.where('runId').equals(r.id).count()
-    return { perCage, open, openProgress, finished, finishedCounts }
-  }, [])
+    const last = await lastCountedMap()
+    const now = Date.now()
+    const critical = parts.filter((p) => p.critical)
+    const critDue = critical.filter((p) => isDue(p, last, settings.criticalDays, now)).length
+    const stale = parts.filter((p) => isDue(p, last, 90, now)).length
+    return { perCage, open, openProgress, finished, finishedCounts, critical: critical.length, critDue, stale }
+  }, [settings.criticalDays])
 
   const begin = async (c: Cage) => {
     const run = await startRun(c)
@@ -31,6 +37,27 @@ export function Count() {
       <header className="topbar">
         <h1>Cycle count</h1>
       </header>
+
+      {data && data.critical > 0 && (
+        <button className={`card due-card ${data.critDue ? 'crit' : 'ok'}`} onClick={() => go(`/due?crit=1&days=${settings.criticalDays}`)}>
+          <span className="num">{data.critDue ? data.critDue.toLocaleString() : <Icon name="check" size={22} />}</span>
+          <div className="row-main">
+            <div className="row-title">{data.critDue ? `Critical part${data.critDue === 1 ? '' : 's'} due` : 'Critical parts up to date'}</div>
+            <div className="row-sub">{data.critical.toLocaleString()} critical · count every {settings.criticalDays} days</div>
+          </div>
+          <Icon name="chevron" />
+        </button>
+      )}
+      {data && (
+        <button className="card due-card" onClick={() => go('/due?days=90')}>
+          <span className="num">{data.stale.toLocaleString()}</span>
+          <div className="row-main">
+            <div className="row-title">Not counted in 90+ days</div>
+            <div className="row-sub">Includes parts never counted</div>
+          </div>
+          <Icon name="chevron" />
+        </button>
+      )}
 
       {data && CAGES.map((c) => {
         const run = data.open.find((r) => r.cage === c)

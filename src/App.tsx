@@ -11,6 +11,8 @@ import { Data } from './screens/Data'
 import { Labels } from './screens/Labels'
 import { Cleanup } from './screens/Cleanup'
 import { Dupes } from './screens/Dupes'
+import { Due } from './screens/Due'
+import { PhotoWalk } from './screens/PhotoWalk'
 import { More } from './screens/More'
 import { Todo } from './screens/Todo'
 import { VendorDetail, Vendors } from './screens/Vendors'
@@ -57,6 +59,10 @@ function Screen() {
       return <CountLocation key={route.id + route.loc} runId={route.id} loc={route.loc} />
     case 'cleanup':
       return <Cleanup />
+    case 'due':
+      return <Due key={`${route.days}-${route.crit}`} days={route.days} crit={route.crit} />
+    case 'photowalk':
+      return <PhotoWalk />
     case 'dupes':
       return <Dupes />
     case 'more':

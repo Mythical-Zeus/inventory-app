@@ -1,0 +1,115 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
+import { Icon, Thumb } from '../components/Thumb'
+import { byLocation, CAGES, db, locKey, natural, recordCount, startRun, undoCount, type Cage, type Part } from '../lib/db'
+import { agoText, isDue, lastCountedMap } from '../lib/due'
+import { back, go } from '../lib/router'
+import { cageName, useSettings } from '../lib/settings'
+import { toast } from '../lib/toast'
+
+const SPANS = [30, 60, 90, 180]
+const PAGE = 150
+
+/** Parts not counted lately (or ever). Count them right here; each count joins the cage's open count. */
+export function Due({ days: initialDays, crit: initialCrit }: { days?: number; crit?: boolean }) {
+  const settings = useSettings()
+  const [crit, setCrit] = useState(!!initialCrit)
+  const [days, setDays] = useState<number>(initialDays ?? (initialCrit ? settings.criticalDays : 90))
+  const [cage, setCage] = useState<Cage | 'all'>('all')
+  const [limit, setLimit] = useState(PAGE)
+
+  const data = useLiveQuery(async () => {
+    const [parts, last] = await Promise.all([db.parts.toArray(), lastCountedMap()])
+    const now = Date.now()
+    const due = parts
+      .filter((p) => (cage === 'all' || p.cage === cage) && (!crit || p.critical))
+      .filter((p) => (days === 0 ? !last.has(p.id) : isDue(p, last, days, now)))
+      .sort((a, b) => a.cage.localeCompare(b.cage) || byLocation(locKey(a), locKey(b)) || natural(a.partNumber, b.partNumber))
+    return { due, last }
+  }, [days, crit, cage])
+
+  const shown = data?.due.slice(0, limit) ?? []
+  const spans = [...new Set([...SPANS, settings.criticalDays, ...(initialDays ? [initialDays] : [])])].sort((a, b) => a - b)
+
+  return (
+    <div className="screen">
+      <header className="topbar">
+        <button className="icon-btn" onClick={() => back('/count')} aria-label="Back"><Icon name="back" /></button>
+        <div className="title-stack">
+          <h1>Due for count</h1>
+          <span>{data ? `${data.due.length.toLocaleString()} part${data.due.length === 1 ? '' : 's'}` : '…'}</span>
+        </div>
+      </header>
+
+      <div className="chips" role="group" aria-label="Not counted in">
+        {spans.map((d) => (
+          <button key={d} className={`chip ${days === d ? 'on' : ''}`} onClick={() => { setDays(d); setLimit(PAGE) }}>{d}+ days</button>
+        ))}
+        <button className={`chip ${days === 0 ? 'on' : ''}`} onClick={() => { setDays(0); setLimit(PAGE) }}>Never</button>
+      </div>
+      <div className="chips">
+        <button className={`chip ${cage === 'all' ? 'on' : ''}`} onClick={() => setCage('all')}>All cages</button>
+        {CAGES.map((c) => <button key={c} className={`chip ${cage === c ? 'on' : ''}`} onClick={() => setCage(c)}>{cageName(settings, c)}</button>)}
+        <button className={`chip crit ${crit ? 'on' : ''}`} onClick={() => setCrit(!crit)} aria-pressed={crit}>Critical only</button>
+      </div>
+
+      <p className="muted small due-note">Counts here go into the cage's open count (started for you if needed) and update the quantity.</p>
+
+      {data && data.due.length === 0 && (
+        <div className="empty"><Icon name="check" size={40} /><p>Nothing due. Everything here was counted in the last {days || '—'} days.</p></div>
+      )}
+
+      <ul className="list">
+        {shown.map((p, i) => {
+          const prev = shown[i - 1]
+          const head = !prev || prev.cage !== p.cage || locKey(prev) !== locKey(p)
+          return (
+            <DueGroupRow key={p.id} part={p} head={head ? `${cageName(settings, p.cage)} · ${locKey(p)}` : undefined} last={data!.last.get(p.id)} />
+          )
+        })}
+      </ul>
+      {data && data.due.length > limit && (
+        <button className="btn ghost wide" onClick={() => setLimit(limit + PAGE)}>Show more ({(data.due.length - limit).toLocaleString()} left)</button>
+      )}
+    </div>
+  )
+}
+
+function DueGroupRow({ part, head, last }: { part: Part; head?: string; last?: number }) {
+  const [value, setValue] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const commit = async () => {
+    const v = value.trim() === '' ? part.quantity : Number(value)
+    if (!Number.isFinite(v) || v < 0 || busy) return
+    setBusy(true)
+    const run = await startRun(part.cage)
+    await recordCount(run.id, part, v)
+    const diff = v - part.quantity
+    toast(`${part.partNumber || 'Part'}: ${v} ${part.uom}${diff ? ` (${diff > 0 ? '+' : ''}${diff})` : ' ✓'}`, { label: 'Undo', run: () => undoCount(run.id, part.id) }, 6000)
+  }
+
+  return (
+    <>
+      {head && <li className="shelf-head">{head}</li>}
+      <li className="count-row">
+        <button className="count-info" onClick={() => go(`/part/${part.id}`)}>
+          <Thumb partId={part.id} hasPhoto={part.hasPhoto} />
+          <div className="row-main">
+            <div className="row-title">{part.partNumber || <span className="muted">No part #</span>}{part.critical && <span className="crit-dot" aria-label="Critical" />}</div>
+            <div className="row-sub">{part.description || part.manufacturer || '—'}</div>
+            <div className="row-meta"><span>Expected <strong className="exp">{part.quantity}</strong> {part.uom}</span></div>
+            <div className={`due-ago ${last === undefined ? 'never' : ''}`}>{agoText(last)}</div>
+          </div>
+        </button>
+        <form className="count-entry" onSubmit={(e) => { e.preventDefault(); commit() }}>
+          <input type="number" inputMode="decimal" min={0} step="any" placeholder={String(part.quantity)} value={value}
+            onChange={(e) => setValue(e.target.value)} aria-label={`Counted quantity for ${part.partNumber}`} enterKeyHint="done" />
+          <button type="submit" className="confirm" disabled={busy} aria-label={value ? 'Save count' : `Confirm ${part.quantity}`}>
+            <Icon name="check" size={26} />
+          </button>
+        </form>
+      </li>
+    </>
+  )
+}

@@ -26,6 +26,10 @@ export async function sharePart(p: Part, cage: string): Promise<void> {
   } catch (e) {
     if ((e as Error).name === 'AbortError') return
   }
-  await navigator.clipboard?.writeText(text)
-  toast('Part details copied')
+  try {
+    await navigator.clipboard.writeText(text)
+    toast('Part details copied')
+  } catch {
+    toast("Couldn't share or copy on this device")
+  }
 }

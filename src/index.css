@@ -476,3 +476,27 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .select-dock .row-btns .btn { height: 52px; }
 .select-bar.tight { margin: 0 2px 8px; }
 .with-tabs:has(.select-dock) { padding-bottom: calc(240px + env(safe-area-inset-bottom)); }
+
+/* ---- Due for count ---- */
+.chips + .chips { margin-top: 8px; }
+.chip.crit.on { background: var(--danger); border-color: var(--danger); }
+.due-note { margin: 12px 2px 4px; }
+.crit-dot { display: inline-block; width: 9px; height: 9px; margin-left: 8px; border-radius: 50%; background: var(--danger); vertical-align: middle; }
+.due-card { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; }
+.due-card .num { min-width: 46px; height: 46px; padding: 0 8px; display: grid; place-items: center; border-radius: 12px; font-weight: 800; font-size: 19px; background: var(--surface-2); }
+.due-card.crit .num { background: var(--danger); color: #fff; }
+.due-card.ok .num { color: var(--ok, #22c55e); }
+
+/* ---- Photo walk ---- */
+.walk-progress { margin: 14px 2px 0; }
+.walk-card { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
+.walk-loc { display: flex; align-items: center; gap: 6px; color: var(--accent); font-weight: 700; font-size: 17px; }
+.walk-pn { font-size: 28px; font-weight: 800; font-family: ui-monospace, monospace; letter-spacing: 0.01em; word-break: break-all; }
+.walk-desc { font-size: 17px; }
+.link-btn { align-self: flex-start; margin-top: 6px; padding: 6px 0; color: var(--accent); font-weight: 600; }
+.walk-shoot { height: 68px; margin: 16px 0 10px; font-size: 19px; }
+.walk .row-btns .btn { flex: 1; height: 52px; }
+.walk-next { text-align: center; margin-top: 14px; }
+.days-select { height: 44px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font: inherit; font-weight: 600; }
+.due-ago { font-size: 13px; color: var(--warn, #f59e0b); margin-top: 2px; }
+.due-ago.never { color: var(--danger); }

@@ -13,6 +13,8 @@ export interface Settings {
   labelDy: number
   glove: boolean
   lastBackupAt?: number
+  /** Count critical parts at least this often (days). */
+  criticalDays: number
 }
 
 const KEY = 'inv.settings'
@@ -24,6 +26,7 @@ const defaults: Settings = {
   labelDx: 0,
   labelDy: 0,
   glove: false,
+  criticalDays: 30,
 }
 
 let current: Settings = load()

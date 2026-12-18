@@ -59,6 +59,17 @@ export function Settings() {
         <button className={`switch ${s.glove ? 'on' : ''}`} role="switch" aria-checked={s.glove} aria-label="Glove mode" onClick={() => updateSettings({ glove: !s.glove })}><span /></button>
       </div>
 
+      <h2 className="section-title">Counting</h2>
+      <div className="card toggle-row">
+        <div>
+          <strong>Count critical parts every</strong>
+          <span className="muted small block">Shows a reminder on the Count tab when one is overdue</span>
+        </div>
+        <select className="days-select" value={s.criticalDays} onChange={(e) => updateSettings({ criticalDays: Number(e.target.value) })} aria-label="Critical count interval">
+          {[7, 14, 30, 60, 90].map((d) => <option key={d} value={d}>{d} days</option>)}
+        </select>
+      </div>
+
       <h2 className="section-title">Label printing</h2>
       <div className="card stack">
         <p className="muted small">If labels print slightly off the Avery sheet, nudge them here (1/32" steps). Print the test sheet on plain paper and hold it against a label sheet up to the light.</p>

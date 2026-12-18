@@ -10,6 +10,7 @@ export type Route =
   | { name: 'run'; id: string }
   | { name: 'loc'; id: string; loc: string }
   | { name: 'runSummary'; id: string }
+  | { name: 'labels'; ids?: string[] }
 
 function parse(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#/, '').split('?')
@@ -23,6 +24,7 @@ function parse(hash: string): Route {
   if (a === 'count' && b && c === 'loc' && d !== undefined) return { name: 'loc', id: b, loc: d }
   if (a === 'count' && b) return { name: 'run', id: b }
   if (a === 'count') return { name: 'count' }
+  if (a === 'labels') return { name: 'labels', ids: q.get('ids')?.split(',').filter(Boolean) }
   return { name: 'list' }
 }
 

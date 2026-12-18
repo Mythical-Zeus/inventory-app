@@ -1,7 +1,7 @@
 import { go } from '../lib/router'
 import { Icon } from './Thumb'
 
-export function TabBar({ active }: { active: 'parts' | 'count' }) {
+export function TabBar({ active }: { active: 'parts' | 'count' | 'labels' }) {
   return (
     <nav className="tabbar">
       <button className={active === 'parts' ? 'on' : ''} onClick={() => go('/', true)}>
@@ -9,6 +9,9 @@ export function TabBar({ active }: { active: 'parts' | 'count' }) {
       </button>
       <button className={active === 'count' ? 'on' : ''} onClick={() => go('/count', true)}>
         <Icon name="check" /> <span>Count</span>
+      </button>
+      <button className={active === 'labels' ? 'on' : ''} onClick={() => go('/labels', true)}>
+        <Icon name="qr" /> <span>Labels</span>
       </button>
     </nav>
   )

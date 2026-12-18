@@ -72,6 +72,10 @@ export function PartDetail({ id }: { id: string }) {
         </div>
       </section>
 
+      <button className="btn wide" onClick={() => go(`/labels?ids=${part.id}`)}>
+        <Icon name="qr" size={18} /> {part.labelAt ? 'Reprint label' : 'Make label'}
+      </button>
+
       {history.length > 0 && (
         <>
           <h2 className="section-title">Count history</h2>

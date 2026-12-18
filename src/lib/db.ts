@@ -15,6 +15,8 @@ export interface Part {
   uom: string
   notes: string
   hasPhoto: boolean
+  /** When a label was last made for this part. */
+  labelAt?: number
   createdAt: number
   updatedAt: number
 }
@@ -135,6 +137,11 @@ export async function undoCount(runId: string, partId: string): Promise<void> {
     await db.counts.delete(prior.id!)
     await db.parts.update(partId, { quantity: prior.expected, updatedAt: Date.now() })
   })
+}
+
+export async function markLabelled(ids: string[]): Promise<void> {
+  const at = Date.now()
+  await db.parts.bulkUpdate(ids.map((id) => ({ key: id, changes: { labelAt: at } })))
 }
 
 export async function finishRun(runId: string): Promise<void> {

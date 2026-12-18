@@ -9,6 +9,7 @@
 import { db, type Cage, type Part, newId, withReason, emptyPart } from './db'
 import { cageName, type Settings } from './settings'
 import { readZip, ZipWriter } from './zip'
+import { guessCategory } from './categories'
 
 export const INV_COLS = ['ItemID', 'ItemName', 'Description', 'ClassificationID', 'Model', 'CategoryID', 'ManufacturerID', 'ShelfLife', 'ShippingWeight', 'InternalPartNum', 'Active', 'Hazardous', 'AveragePrice', 'LastOrderPrice', 'Photo', 'UDF1', 'UDF2', 'UDF3', 'UDF4', 'UDF5', 'UDFDate1', 'UDFDate2', 'UDFCheckbox1', 'UDFCheckbox2', 'Cost', 'Charge Price', 'Apply to all Stock Rooms'] as const
 export const STK_COLS = ['ItemID', 'StockRoomID', 'Stocked', 'Bin', 'Lot', 'OrderUnits', 'ConversionToIssueUnits', 'IssueUnits', 'MinimumPointIssueUnits', 'MaximumPointIssueUnits', 'ReorderQty OrderUnits', 'OnHand', 'Reserved', 'Available', 'OnOrder', 'AccountID', 'ABCCode', 'CountCycle', 'LastCounted', 'CostRule', 'AverageCostOrderUnit', 'LastCostOrderUnit', 'CostperIssueUnit', 'ChargePriceperIssueUnit', 'ChargePercentageIssueUnit', 'LastOrdered', 'LastIssued', 'Comments'] as const
@@ -40,17 +41,22 @@ export async function readSheet(file: Blob, name: string): Promise<string[][] | 
   const target = [...(rels?.getElementsByTagName('Relationship') ?? [])].find((r) => r.getAttribute('Id') === rid)?.getAttribute('Target')
   if (!target) return undefined
   const path = target.startsWith('/') ? target.slice(1) : 'xl/' + target.replace(/^\.\//, '')
-  const shared = [...((await xml(zip.get('xl/sharedStrings.xml')))?.getElementsByTagName('si') ?? [])].map((si) => [...si.getElementsByTagName('t')].map((t) => t.textContent ?? '').join(''))
+  // Text of a string item, without phonetic (furigana) runs.
+  const text = (el: Element) => [...el.getElementsByTagName('t')].filter((t) => t.parentElement?.localName !== 'rPh').map((t) => t.textContent ?? '').join('')
+  const shared = [...((await xml(zip.get('xl/sharedStrings.xml')))?.getElementsByTagName('si') ?? [])].map(text)
   const doc = await xml(zip.get(path))
   if (!doc) return undefined
   const rows: string[][] = []
   for (const r of doc.getElementsByTagName('row')) {
     const out: string[] = []
+    let col = 0
     for (const c of r.getElementsByTagName('c')) {
       const t = c.getAttribute('t')
       const v = c.getElementsByTagName('v')[0]?.textContent ?? ''
-      const text = t === 's' ? shared[Number(v)] ?? '' : t === 'inlineStr' ? [...c.getElementsByTagName('t')].map((x) => x.textContent ?? '').join('') : v
-      out[colIndex(c.getAttribute('r') ?? 'A1')] = text
+      // Some writers leave out the cell reference: then cells simply follow one another.
+      const ref = c.getAttribute('r')
+      if (ref) col = colIndex(ref)
+      out[col++] = t === 's' ? shared[Number(v)] ?? '' : t === 'inlineStr' ? text(c) : v
     }
     rows[Number(r.getAttribute('r') ?? rows.length + 1) - 1] = Array.from(out, (x) => (x ?? '').trim())
   }
@@ -85,7 +91,8 @@ export async function planMcImport(rows: string[][], cage: Cage): Promise<McPlan
       description: get('Description') || get('ItemName'),
       mfrPartNumber: model && key(model) !== key(id) ? model : '',
       vendor: get('ManufacturerID'),
-      category: get('CategoryID') || undefined,
+      // MC's own CategoryID (WHEEL, SEAL…) stays in part.mc and goes back out unchanged; the app files the part under its own categories.
+      category: guessCategory({ description: `${get('ItemName')} ${get('Description')} ${get('CategoryID')}`, partNumber: id, mfrPartNumber: model, manufacturer: '', altNumbers: '' }),
     }
     const cur = existing.get(key(id))
     if (!cur) {
@@ -121,7 +128,7 @@ export function itemName(p: Pick<Part, 'description' | 'category' | 'partNumber'
   return (head.trim() || p.partNumber).toUpperCase().slice(0, 50)
 }
 
-type Cell = string | number | { date: Date } | undefined
+type Cell = string | number | { date: Date } | { serial: number } | undefined
 export interface McExport { blob: Blob; items: number; rows: number; noPartNumber: number; obsolete: number }
 
 export async function exportMc(s: Settings): Promise<McExport> {
@@ -140,7 +147,7 @@ export async function exportMc(s: Settings): Promise<McExport> {
     const p = ps.find((x) => x.mc) ?? ps[0]
     const mc = p.mc ?? {}
     const name = mc.ItemName || itemName(p)
-    const cat = p.category?.trim().toUpperCase() || mc.CategoryID || name
+    const cat = mc.CategoryID || p.category?.trim().toUpperCase() || name
     const row: Record<string, Cell> = {
       ...mc,
       ItemID: p.partNumber.trim(),
@@ -152,10 +159,14 @@ export async function exportMc(s: Settings): Promise<McExport> {
       ManufacturerID: (p.vendor?.trim() || p.manufacturer.trim()).toUpperCase(),
     }
     for (const c of NUMERIC) if (typeof row[c] === 'string' && /^-?\d+(\.\d+)?$/.test(row[c] as string)) row[c] = Number(row[c])
+    // MC date columns come in as Excel day numbers: write them back as dates, not text.
+    for (const c of ['UDFDate1', 'UDFDate2']) if (typeof row[c] === 'string' && /^\d+(\.\d+)?$/.test(row[c] as string)) row[c] = { serial: Number(row[c]) }
     inv.push(INV_COLS.map((c) => row[c]))
-    const byCage = new Map<Cage, Part[]>()
-    for (const x of ps) byCage.set(x.cage, [...(byCage.get(x.cage) ?? []), x])
-    for (const [cage, xs] of [...byCage].sort(([a], [b]) => a.localeCompare(b))) {
+    // One row per MC stockroom (two cages given the same StockRoomID share a row).
+    const byRoom = new Map<string, Part[]>()
+    for (const x of [...ps].sort((a, b) => a.cage.localeCompare(b.cage))) byRoom.set(stockroomId(s, x.cage).toUpperCase(), [...(byRoom.get(stockroomId(s, x.cage).toUpperCase()) ?? []), x])
+    for (const xs of byRoom.values()) {
+      const cage = xs[0].cage
       const qty = xs.reduce((n, x) => n + x.quantity, 0)
       const uom = xs[0].uom || 'EA'
       const counted = Math.max(0, ...xs.map((x) => last.get(x.id) ?? 0))
@@ -184,7 +195,7 @@ function sheetXml(headers: string[], rows: Cell[][]): string {
   const cell = (v: Cell, ref: string, style = 0): string => {
     if (v === undefined || v === '') return ''
     if (typeof v === 'number') return `<c r="${ref}"${style ? ` s="${style}"` : ''}><v>${v}</v></c>`
-    if (typeof v === 'object') return `<c r="${ref}" s="3"><v>${serial(v.date)}</v></c>`
+    if (typeof v === 'object') return `<c r="${ref}" s="3"><v>${'serial' in v ? v.serial : serial(v.date)}</v></c>`
     return `<c r="${ref}" t="inlineStr"${style ? ` s="${style}"` : ''}><is><t xml:space="preserve">${esc(v)}</t></is></c>`
   }
   const widths = headers.map((h, i) => Math.min(60, Math.max(h.length + 2, ...rows.slice(0, 500).map((r) => (typeof r[i] === 'string' ? (r[i] as string).length + 1 : 12)))))

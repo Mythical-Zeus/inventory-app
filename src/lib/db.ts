@@ -564,6 +564,7 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
       merged.critical ||= !!o.critical
       merged.labelAt ??= o.labelAt
       merged.shopStock ||= o.shopStock
+      if (o.mc) merged.mc = { ...o.mc, ...(merged.mc ?? {}) }
       // Mixed stock: the earliest use-by date is the one to watch.
       if (o.useBy && (!merged.useBy || o.useBy < merged.useBy)) merged.useBy = o.useBy
       if (o.hasPhoto) {

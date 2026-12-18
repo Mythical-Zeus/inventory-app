@@ -6,15 +6,27 @@ import { back, enc, go } from '../lib/router'
 import { toast } from '../lib/toast'
 
 const blank = (name: string): V => ({ name, contact: '', phone: '', email: '', website: '', notes: '' })
+/** "Grainger", "GRAINGER" and "grainger " are one vendor. */
+const vkey = (n: string) => n.trim().toLowerCase().replace(/\s+/g, ' ')
 
 export function Vendors() {
   const data = useLiveQuery(async () => {
     const [vendors, parts] = await Promise.all([db.vendors.toArray(), db.parts.toArray()])
     const count = new Map<string, number>()
-    for (const p of parts) if (p.vendor) count.set(p.vendor, (count.get(p.vendor) ?? 0) + 1)
-    const names = new Set([...vendors.map((v) => v.name), ...count.keys()])
-    const byName = new Map(vendors.map((v) => [v.name, v]))
-    return [...names].sort(natural).map((n) => ({ name: n, v: byName.get(n), parts: count.get(n) ?? 0 }))
+    // Shown name: the saved vendor's spelling, else the most used one on parts.
+    const spell = new Map<string, Map<string, number>>()
+    for (const p of parts) {
+      const k = vkey(p.vendor ?? '')
+      if (!k) continue
+      count.set(k, (count.get(k) ?? 0) + 1)
+      const m = spell.get(k) ?? new Map<string, number>()
+      m.set(p.vendor.trim(), (m.get(p.vendor.trim()) ?? 0) + 1)
+      spell.set(k, m)
+    }
+    const byKey = new Map(vendors.map((v) => [vkey(v.name), v]))
+    const keys = new Set([...byKey.keys(), ...count.keys()])
+    const nameOf = (k: string) => byKey.get(k)?.name ?? [...spell.get(k)!].sort((a, b) => b[1] - a[1])[0][0]
+    return [...keys].map((k) => ({ name: nameOf(k), v: byKey.get(k), parts: count.get(k) ?? 0 })).sort((a, b) => natural(a.name, b.name))
   }, [])
   const [adding, setAdding] = useState('')
 
@@ -22,9 +34,10 @@ export function Vendors() {
     e.preventDefault()
     const n = adding.trim()
     if (!n) return
-    if (!(await db.vendors.get(n))) await db.vendors.add(blank(n))
+    const same = await db.vendors.filter((v) => vkey(v.name) === vkey(n)).first()
+    if (!same) await db.vendors.add(blank(n))
     setAdding('')
-    go(`/vendor/${enc(n)}`)
+    go(`/vendor/${enc(same?.name ?? n)}`)
   }
 
   return (
@@ -57,8 +70,8 @@ export function Vendors() {
 }
 
 export function VendorDetail({ name }: { name: string }) {
-  const stored = useLiveQuery(() => db.vendors.get(name), [name], null)
-  const parts = useLiveQuery(async () => (await db.parts.toArray()).filter((p) => p.vendor === name).sort((a, b) => natural(a.partNumber, b.partNumber)), [name])
+  const stored = useLiveQuery(async () => (await db.vendors.get(name)) ?? (await db.vendors.filter((v) => vkey(v.name) === vkey(name)).first()), [name], null)
+  const parts = useLiveQuery(async () => (await db.parts.toArray()).filter((p) => vkey(p.vendor ?? '') === vkey(name)).sort((a, b) => natural(a.partNumber, b.partNumber)), [name])
   const [v, setV] = useState<V>()
 
   useEffect(() => {
@@ -70,8 +83,8 @@ export function VendorDetail({ name }: { name: string }) {
   const save = () => db.vendors.put(v)
 
   const del = async () => {
-    const old = await db.vendors.get(name)
-    await db.vendors.delete(name)
+    const old = stored ?? undefined
+    if (old) await db.vendors.delete(old.name)
     back('/vendors')
     if (old) toast(`Removed ${name}`, { label: 'Undo', run: () => db.vendors.put(old) }, 6000)
   }

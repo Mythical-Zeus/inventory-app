@@ -99,7 +99,7 @@ export function VendorDetail({ name }: { name: string }) {
       </header>
 
       {(v.phone || v.email || web) && (
-        <div className="row-btns contact-btns">
+        <div className="row-btns wrap contact-btns">
           {v.phone && <a className="btn primary" href={`tel:${v.phone.replace(/[^\d+]/g, '')}`}><Icon name="phone" size={18} /> Call</a>}
           {v.email && <a className="btn" href={`mailto:${v.email}`}><Icon name="mail" size={18} /> Email</a>}
           {web && <a className="btn" href={web} target="_blank" rel="noreferrer">Website</a>}

@@ -445,7 +445,7 @@ export const retireText = (rows: RetireRow[]) => rows.map((r) => (r.room ? `${r.
 // ---------- Importing the InventoryStockrooms tab: shelves (Bin) and on-hand per cage ----------
 
 export interface StkChange { before: Part; after: Part; bin: boolean; qty: boolean }
-export interface StkPlan { set: StkChange[]; add: Part[]; same: number; skipped: { line: number; why: string }[] }
+export interface StkPlan { set: StkChange[]; add: Part[]; same: number; skipped: { line: number; why: string }[]; rooms: string[]; sentAdded?: Sent }
 
 /**
  * 'phone': a shelf is set only where the part has none, on-hand only where the part was never counted and shows 0.
@@ -464,7 +464,7 @@ export async function planStockroomImport(rows: string[][], s: Settings, prefer:
   for (const p of all) if (p.partNumber.trim()) byPn.set(key(p.partNumber), [...(byPn.get(key(p.partNumber)) ?? []), p])
   const counted = new Set<string>()
   await db.counts.each((c) => { counted.add(c.partId) })
-  const plan: StkPlan = { set: [], add: [], same: 0, skipped: [] }
+  const plan: StkPlan = { set: [], add: [], same: 0, skipped: [], rooms: [] }
   const seen = new Set<string>()
   rows.slice(1).forEach((cells, i) => {
     const line = i + 2
@@ -484,6 +484,7 @@ export async function planStockroomImport(rows: string[][], s: Settings, prefer:
     if (!copies.length) return plan.skipped.push({ line, why: any.length ? `${id} is marked obsolete on this phone` : `${id} isn’t on this phone: import the Inventory tab first` })
     if (any.some((p) => p.obsolete && cages.includes(p.cage)) && !copies.some((p) => cages.includes(p.cage))) return plan.skipped.push({ line, why: `${id} is marked obsolete in ${room} on this phone` })
     const here = copies.filter((p) => cages.includes(p.cage))
+    if (here.length <= 1) plan.rooms.push(`${id}|${room}`) // MC has this stockroom row
     if (here.length > 1) return plan.skipped.push({ line, why: `${id} is on ${here.length} shelves in ${room}: set it by hand` })
     if (!here.length) {
       const src = copies[0]
@@ -514,6 +515,7 @@ export async function applyStockroomImport(plan: StkPlan): Promise<void> {
     if (plan.add.length) await db.parts.bulkAdd(plan.add.map((p) => ({ ...p, createdAt: now, updatedAt: now })))
     if (plan.set.length) await db.parts.bulkPut(plan.set.map((c) => ({ ...c.after, updatedAt: now })))
   }))
+  plan.sentAdded = noteSent({ items: [], rooms: plan.rooms })
 }
 
 export async function undoStockroomImport(plan: StkPlan): Promise<void> {
@@ -524,6 +526,7 @@ export async function undoStockroomImport(plan: StkPlan): Promise<void> {
     await db.history.where('partId').anyOf(ids).delete()
     if (plan.set.length) await db.parts.bulkPut(plan.set.map((c) => ({ ...c.before, updatedAt: now })))
   }))
+  if (plan.sentAdded) forgetSent(plan.sentAdded)
 }
 
 /** Part #s MC has that would be left with no live copy on the phone if these parts were deleted. */

@@ -72,7 +72,7 @@ export function Settings() {
             <button key={v} className={(s.textScale || 1) === v ? 'on' : ''} onClick={() => updateSettings({ textScale: v })}>{label}</button>
           ))}
         </div>
-        <span className="muted small">Works with glove mode: both on makes everything bigger still.</span>
+        <span className="muted small">Works with glove mode (together they top out a little above Larger, so screens still fit).</span>
       </div>
 
       <h2 className="section-title">Search shorthand</h2>

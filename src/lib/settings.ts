@@ -99,7 +99,7 @@ export function applyTheme(): void {
   document.documentElement.dataset.theme = current.theme
   document.documentElement.dataset.glove = current.glove ? '1' : ''
   // Text size and glove mode multiply: the whole page scales, so tap targets grow with the text.
-  document.documentElement.style.setProperty('--zoom', String((current.textScale || 1) * (current.glove ? 1.18 : 1)))
+  document.documentElement.style.setProperty('--zoom', String(Math.min(1.3, (current.textScale || 1) * (current.glove ? 1.18 : 1))))
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute('content', current.theme === 'dark' ? '#0f1115' : '#f5f6f8')

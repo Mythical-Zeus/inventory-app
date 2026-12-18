@@ -3,17 +3,23 @@ import { TabBar } from '../components/TabBar'
 import { Icon } from '../components/Thumb'
 import { db } from '../lib/db'
 import { go } from '../lib/router'
+import { daysLeft } from '../lib/shelflife'
 
 export function More() {
   const open = useLiveQuery(() => db.todos.filter((t) => !t.done).count(), [])
   const vendors = useLiveQuery(async () => new Set([...(await db.vendors.toCollection().primaryKeys()), ...(await db.parts.toArray()).map((p) => p.vendor).filter(Boolean)]).size, [])
+  const life = useLiveQuery(async () => {
+    const ds = (await db.parts.filter((p) => !p.obsolete && !!p.useBy).toArray()).map((p) => daysLeft(p.useBy!)).filter((d): d is number => d !== undefined)
+    return { all: ds.length, expired: ds.filter((d) => d < 0).length, soon: ds.filter((d) => d >= 0 && d <= 30).length }
+  }, [])
   const rows: { icon: string; title: string; sub: string; to: string }[] = [
     { icon: 'qr', title: 'Labels', sub: 'Parts, shelves and machines · Avery 5160', to: '/labels' },
     { icon: 'list', title: 'To-do', sub: open ? `${open} open` : 'Nothing open', to: '/todo' },
+    { icon: 'clock', title: 'Shelf life', sub: !life?.all ? 'Use-by dates for seals, O-rings, adhesives…' : life.expired || life.soon ? [life.expired && `${life.expired} expired`, life.soon && `${life.soon} within 30 days`].filter(Boolean).join(' · ') : `${life.all} dated, none due soon`, to: '/shelflife' },
     { icon: 'broom', title: 'Clean-up', sub: 'Missing photos, locations, labels · duplicates', to: '/cleanup' },
     { icon: 'truck', title: 'Vendors', sub: vendors ? `${vendors} vendor${vendors === 1 ? '' : 's'}` : 'None yet', to: '/vendors' },
     { icon: 'search', title: 'Size lookup', sub: 'Bearings, belts, seals, chain, motor frames, threads, fittings · search by size', to: '/sizes' },
-    { icon: 'wrench', title: 'Shop tables', sub: 'V-belt ID, belt length & centre distance, hydraulic hose', to: '/shop' },
+    { icon: 'wrench', title: 'Shop tables', sub: 'V-belt ID, belt length, hose, motor amps, fuses, bolt torque', to: '/shop' },
     { icon: 'ruler', title: 'Converter', sub: 'Inch/mm and fractions, pressure, torque, temp, flow…', to: '/converter' },
     { icon: 'file', title: 'Import & export', sub: 'CSV, full backup with photos', to: '/data' },
     { icon: 'gear', title: 'Settings', sub: 'Theme, glove mode, cages, label printing', to: '/settings' },

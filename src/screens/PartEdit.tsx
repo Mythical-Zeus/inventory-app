@@ -1,3 +1,4 @@
+import { addMonths, daysLeft, isoDate, lifeStatus, lifeText, parseCure } from '../lib/shelflife'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, useBlobUrl } from '../components/Thumb'
@@ -144,6 +145,7 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
       leadTime: (part.leadTime ?? '').trim(),
       altNumbers: splitAlts(part.altNumbers).join('; '),
       specUrl: (part.specUrl ?? '').trim(),
+      useBy: part.useBy || undefined,
       category: (part.category ?? '').trim() || undefined,
       quantity: Number.isFinite(part.quantity) ? Math.max(0, part.quantity) : 0,
     }
@@ -308,6 +310,8 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
           <textarea rows={3} value={part.notes} onChange={(e) => set('notes', e.target.value)} />
         </label>
 
+        <UseByField value={part.useBy ?? ''} onChange={(v) => set('useBy', v || undefined)} />
+
         <details className="more-fields" open={!!(part.vendor || part.vendorPn || part.leadTime || part.specUrl)}>
           <summary>Vendor &amp; spec sheet (optional)</summary>
           <div className="form">
@@ -378,6 +382,41 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
             { const n = Object.keys(patch).filter((k) => k !== 'labelText').length; toast(n ? `Filled ${n} field${n === 1 ? '' : 's'}. Check and save.` : 'Photo added. Label text kept for search.') }
           }}
         />
+      )}
+    </div>
+  )
+}
+
+/** Use-by date, typed directly or worked out from a cure / made date plus shelf life. */
+function UseByField({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const [cure, setCure] = useState('')
+  const [years, setYears] = useState('')
+  const c = parseCure(cure)
+  const y = Number(years.replace(',', '.'))
+  const result = c && y > 0 ? isoDate(addMonths(c, Math.round(y * 12))) : undefined
+  const days = value ? daysLeft(value) : undefined
+  return (
+    <div className="field-block">
+      <label>Use by <span className="muted small">(optional: seals, O-rings, adhesives, batteries…)</span>
+        <div className="useby-row">
+          <input type="date" value={value} onChange={(e) => onChange(e.target.value)} aria-label="Use by date" />
+          {value && <button type="button" className="link" onClick={() => onChange('')}>Clear</button>}
+        </div>
+      </label>
+      {days !== undefined && <span className={`hint life-${lifeStatus(days)}`}>{lifeText(days)}</span>}
+      {!open ? (
+        <button type="button" className="link small" onClick={() => setOpen(true)}>Work it out from a cure or made date</button>
+      ) : (
+        <div className="useby-calc">
+          <div className="two">
+            <label>Cure / made date<input value={cure} onChange={(e) => setCure(e.target.value)} placeholder="2Q24 or 05/2024" autoCapitalize="characters" aria-label="Cure date" /></label>
+            <label>Shelf life (years)<input inputMode="decimal" value={years} onChange={(e) => setYears(e.target.value)} placeholder="e.g. 5" aria-label="Shelf life in years" /></label>
+          </div>
+          <div className="chips">{[1, 2, 3, 5, 10].map((n) => <button type="button" key={n} className={`chip ${y === n ? 'on' : ''}`} onClick={() => setYears(String(n))}>{n} yr</button>)}</div>
+          <span className="hint">{cure && !c ? 'Couldn’t read that date. Try 2Q24, 05/2024 or 2024-05.' : 'O-ring bags often show the cure quarter (2Q24 = April–June 2024; counted from the start of the quarter). The shelf life comes from the maker or your site’s rule.'}</span>
+          <button type="button" className="btn wide" disabled={!result} onClick={() => { onChange(result!); setOpen(false) }}>{result ? `Use ${result}` : 'Use this date'}</button>
+        </div>
       )}
     </div>
   )

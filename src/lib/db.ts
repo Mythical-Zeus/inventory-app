@@ -42,6 +42,8 @@ export interface Part {
   labelSig?: string
   /** General shop stock (fasteners, fittings…) used across many machines: not flagged for having no machine. */
   shopStock?: boolean
+  /** Use by / expiry date (YYYY-MM-DD) for stock that ages on the shelf. */
+  useBy?: string
   createdAt: number
   updatedAt: number
 }
@@ -250,7 +252,7 @@ export const HISTORY_FIELDS: Partial<Record<keyof Part, string>> = {
   partNumber: 'Part #', description: 'Description', manufacturer: 'Manufacturer', mfrPartNumber: 'Mfr part #',
   cage: 'Cage', location: 'Location', quantity: 'Quantity', uom: 'Unit', notes: 'Notes', whereUsed: 'Machines',
   vendor: 'Vendor', vendorPn: 'Vendor part #', leadTime: 'Lead time', altNumbers: 'Alt numbers', critical: 'Critical',
-  specUrl: 'Spec link', obsolete: 'Obsolete', category: 'Category', shopStock: 'Shop stock',
+  specUrl: 'Spec link', obsolete: 'Obsolete', category: 'Category', shopStock: 'Shop stock', useBy: 'Use by',
 }
 const show = (v: unknown) => (v === true ? 'Yes' : v === false || v === undefined || v === null ? (v === false ? 'No' : '') : String(v))
 

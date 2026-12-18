@@ -18,6 +18,7 @@ import { Due } from './screens/Due'
 import { Equipment } from './screens/Equipment'
 import { Converter } from './screens/Converter'
 import { Shop } from './screens/Shop'
+import { ShelfLife } from './screens/ShelfLife'
 import { Plan } from './screens/Plan'
 import { Sizes } from './screens/Sizes'
 import { FindPhoto } from './screens/FindPhoto'
@@ -81,6 +82,8 @@ function Screen() {
       return <FindPhoto />
     case 'sizes':
       return <Sizes key={(route.q ?? '') + '|' + (route.tab ?? '')} q={route.q} tab={route.tab} />
+    case 'shelflife':
+      return <ShelfLife />
     case 'shop':
       return <Shop key={route.tab ?? ''} tab={route.tab} />
     case 'converter':

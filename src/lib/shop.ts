@@ -123,3 +123,82 @@ export function lengthIn(text: string, unit: 'in' | 'mm'): number | undefined {
 }
 export const fmtIn = (v: number) => `${v.toFixed(v < 10 ? 2 : 1)}″`
 export const fmtMm = (v: number) => `${Math.round(v * 25.4)} mm`
+
+// ---------- Motor full-load amps (NEC tables 430.248 single-phase, 430.250 three-phase induction) ----------
+export const HP_LIST = [0.17, 0.25, 0.33, 0.5, 0.75, 1, 1.5, 2, 3, 5, 7.5, 10, 15, 20, 25, 30, 40, 50, 60, 75, 100, 125, 150, 200] as const
+export const hpName = (hp: number) => ({ 0.17: '1/6', 0.25: '1/4', 0.33: '1/3', 0.5: '1/2', 0.75: '3/4', 1.5: '1-1/2', 7.5: '7-1/2' } as Record<number, string>)[hp] ?? String(hp)
+/** volts → amps by HP index (undefined where the table has no value). */
+export const FLA_1PH: Record<string, (number | undefined)[]> = {
+  '115': [4.4, 5.8, 7.2, 9.8, 13.8, 16, 20, 24, 34, 56, 80, 100],
+  '208': [2.4, 3.2, 4.0, 5.4, 7.6, 8.8, 11, 13.2, 18.7, 30.8, 44, 55],
+  '230': [2.2, 2.9, 3.6, 4.9, 6.9, 8, 10, 12, 17, 28, 40, 50],
+}
+export const FLA_3PH: Record<string, (number | undefined)[]> = {
+  '208': [undefined, undefined, undefined, 2.4, 3.5, 4.6, 6.6, 7.5, 10.6, 16.7, 24.2, 30.8, 46.2, 59.4, 74.8, 88, 114, 143, 169, 211, 273, 343, 396, 528],
+  '230': [undefined, undefined, undefined, 2.2, 3.2, 4.2, 6.0, 6.8, 9.6, 15.2, 22, 28, 42, 54, 68, 80, 104, 130, 154, 192, 248, 312, 360, 480],
+  '460': [undefined, undefined, undefined, 1.1, 1.6, 2.1, 3.0, 3.4, 4.8, 7.6, 11, 14, 21, 27, 34, 40, 52, 65, 77, 96, 124, 156, 180, 240],
+  '575': [undefined, undefined, undefined, 0.9, 1.3, 1.7, 2.4, 2.7, 3.9, 6.1, 9, 11, 17, 22, 27, 32, 41, 52, 62, 77, 99, 125, 144, 192],
+}
+/** 60 Hz synchronous speed by poles, and a typical nameplate speed. */
+export const SPEEDS: [number, number, number][] = [[2, 3600, 3450], [4, 1800, 1750], [6, 1200, 1150], [8, 900, 870]]
+
+// ---------- Fuses ----------
+export interface FuseType { name: string; dia: number; len: number; amps: string; volts: string; note: string }
+/** Common cartridge fuses by body size, inches. */
+export const FUSES: FuseType[] = [
+  { name: '5 × 20 mm glass / ceramic', dia: 5 / 25.4, len: 20 / 25.4, amps: '0.05–16 A', volts: '125–250 V', note: 'Electronics, controls. Fast (F) or time-delay (T) is printed on the cap.' },
+  { name: '3AG (AGC, ABC, MDL, MDA)', dia: 0.25, len: 1.25, amps: '1/16–30 A', volts: '32–250 V', note: '1/4 × 1-1/4. Glass = AGC/MDL, ceramic = ABC/MDA. MDL/MDA are time-delay.' },
+  { name: 'Midget (KTK, FNM, FNQ, ATM)', dia: 13 / 32, len: 1.5, amps: '0.1–30 A', volts: '250–600 V', note: '13/32 × 1-1/2, plain ends. Control circuits.' },
+  { name: 'Class CC (KTK-R, FNQ-R, LP-CC, ATDR)', dia: 13 / 32, len: 1.5, amps: '0.1–30 A', volts: '600 V', note: 'Same body as a midget but one end has a small button (rejection). Only fits CC holders.' },
+  { name: '10 × 38 mm IEC (gG / aM)', dia: 10.3 / 25.4, len: 38 / 25.4, amps: '0.5–32 A', volts: '400–690 V', note: 'Metric twin of the midget size; European equipment.' },
+  { name: 'Class G, 0–15 A (SFE, SC)', dia: 13 / 32, len: 1 + 5 / 16, amps: '0.5–15 A', volts: '480–600 V', note: 'Class G lengths change with amps so a bigger fuse won\'t fit.' },
+  { name: 'Class G, 20 A', dia: 13 / 32, len: 1 + 13 / 32, amps: '16–20 A', volts: '480–600 V', note: '' },
+  { name: 'Class G, 25–30 A', dia: 13 / 32, len: 1 + 5 / 8, amps: '21–30 A', volts: '480 V', note: '' },
+  { name: 'Class G, 35–60 A', dia: 13 / 32, len: 2.25, amps: '31–60 A', volts: '480 V', note: '' },
+  { name: 'Class J, 0–30 A (LPJ, JKS, AJT)', dia: 13 / 16, len: 2.25, amps: '1–30 A', volts: '600 V', note: 'Shorter than Class R for the same amps. Won\'t fit R holders.' },
+  { name: 'Class J, 35–60 A', dia: 1 + 1 / 16, len: 2 + 3 / 8, amps: '35–60 A', volts: '600 V', note: '' },
+  { name: '250 V Class R / H / K, 0–30 A (FRN-R, LPN-RK, TR-R)', dia: 9 / 16, len: 2, amps: '0.1–30 A', volts: '250 V', note: 'Class R (RK1/RK5) has a ring groove on one end cap and fits rejection holders; H and K have plain caps.' },
+  { name: '250 V Class R / H / K, 35–60 A', dia: 13 / 16, len: 3, amps: '35–60 A', volts: '250 V', note: 'Ring groove on one cap = Class R.' },
+  { name: '600 V Class R / H / K, 0–30 A (FRS-R, LPS-RK, TRS-R)', dia: 13 / 16, len: 5, amps: '0.1–30 A', volts: '600 V', note: 'Ring groove on one cap = Class R.' },
+  { name: '600 V Class R / H / K, 35–60 A', dia: 1 + 1 / 16, len: 5.5, amps: '35–60 A', volts: '600 V', note: 'Ring groove on one cap = Class R.' },
+  { name: '14 × 51 mm IEC (gG / aM)', dia: 14 / 25.4, len: 51 / 25.4, amps: '2–50 A', volts: '400–690 V', note: 'European equipment.' },
+  { name: '22 × 58 mm IEC (gG / aM)', dia: 22 / 25.4, len: 58 / 25.4, amps: '4–125 A', volts: '400–690 V', note: 'European equipment.' },
+]
+/** Fuses whose body matches a measured diameter and length (inches), closest first. */
+export function identifyFuse(diaIn: number, lenIn: number): FuseType[] {
+  return FUSES.map((f) => ({ f, e: Math.max(Math.abs(f.dia - diaIn) / f.dia, Math.abs(f.len - lenIn) / f.len) }))
+    .filter((x) => x.e <= 0.06)
+    .sort((a, b) => a.e - b.e)
+    .map((x) => x.f)
+}
+
+// ---------- Bolt torque ----------
+export interface BoltSize { name: string; d: number; pitch: number; metric: boolean }
+const UN: [string, number, number][] = [['1/4-20', 0.25, 20], ['5/16-18', 0.3125, 18], ['3/8-16', 0.375, 16], ['7/16-14', 0.4375, 14], ['1/2-13', 0.5, 13], ['9/16-12', 0.5625, 12], ['5/8-11', 0.625, 11], ['3/4-10', 0.75, 10], ['7/8-9', 0.875, 9], ['1-8', 1, 8], ['1-1/8-7', 1.125, 7], ['1-1/4-7', 1.25, 7],
+  ['1/4-28', 0.25, 28], ['5/16-24', 0.3125, 24], ['3/8-24', 0.375, 24], ['7/16-20', 0.4375, 20], ['1/2-20', 0.5, 20], ['9/16-18', 0.5625, 18], ['5/8-18', 0.625, 18], ['3/4-16', 0.75, 16], ['7/8-14', 0.875, 14], ['1-12', 1, 12]]
+const MET: [number, number][] = [[5, 0.8], [6, 1], [8, 1.25], [10, 1.5], [12, 1.75], [14, 2], [16, 2], [20, 2.5], [24, 3], [30, 3.5]]
+export const BOLTS: BoltSize[] = [...UN.map(([name, d, tpi]) => ({ name, d, pitch: tpi, metric: false })), ...MET.map(([d, p]) => ({ name: `M${d} × ${p}`, d, pitch: p, metric: true }))]
+export const INCH_GRADES = ['2', '5', '8'] as const
+export const METRIC_CLASSES = ['8.8', '10.9', '12.9'] as const
+export const LUBES: [string, number][] = [['Dry or zinc plated', 0.2], ['Oiled', 0.15], ['Anti-seize', 0.13]]
+
+/** Proof strength, psi (inch) or MPa (metric). */
+function proof(b: BoltSize, grade: string): number {
+  if (!b.metric) return grade === '8' ? 120000 : grade === '5' ? (b.d <= 1 ? 85000 : 74000) : b.d <= 0.75 ? 55000 : 33000
+  return grade === '12.9' ? 970 : grade === '10.9' ? 830 : b.d <= 16 ? 580 : 600
+}
+/** Tensile stress area: in² (inch) or mm² (metric). */
+const area = (b: BoltSize) => (b.metric ? (Math.PI / 4) * (b.d - 0.9382 * b.pitch) ** 2 : 0.7854 * (b.d - 0.9743 / b.pitch) ** 2)
+
+/** Suggested tightening torque at 75% of proof load, T = K·d·F. Returns ft·lb and N·m, plus clamp load (lb). */
+export function boltTorque(b: BoltSize, grade: string, k: number): { ftlb: number; nm: number; clampLb: number } {
+  const A = area(b)
+  if (b.metric) {
+    const F = 0.75 * proof(b, grade) * A // N
+    const nm = (k * F * b.d) / 1000
+    return { nm, ftlb: nm / 1.3558, clampLb: F / 4.448 }
+  }
+  const F = 0.75 * proof(b, grade) * A // lb
+  const ftlb = (k * F * b.d) / 12
+  return { ftlb, nm: ftlb * 1.3558, clampLb: F }
+}

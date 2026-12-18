@@ -809,3 +809,17 @@ body { overflow-wrap: break-word; }
 .belt-pick .stock-mini { margin: 0; }
 .belt-pick .stock-mini button { padding: 0; }
 .fit-table tr.hl td { background: var(--accent-soft); }
+
+/* Shelf life */
+.life-expired { color: var(--danger) !important; }
+.life-soon { color: var(--warn) !important; }
+.life-later { color: var(--accent) !important; }
+.life-line { display: flex; align-items: center; gap: 10px; padding: 12px 16px; font-size: 15px; }
+.life-line.life-ok { color: var(--text) !important; }
+.life-line.life-expired { border-color: color-mix(in srgb, var(--danger) 50%, transparent); }
+.life-line.life-soon { border-color: color-mix(in srgb, var(--warn) 50%, transparent); }
+.useby-row { display: flex; align-items: center; gap: 10px; }
+.useby-row input { flex: 1; min-width: 0; }
+.useby-calc { margin-top: 8px; padding: 12px; border-radius: 12px; background: var(--surface-2); display: grid; gap: 8px; }
+.motor-table tr { cursor: pointer; }
+.conv-out { flex: 1; font-weight: 600; }

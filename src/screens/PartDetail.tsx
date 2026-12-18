@@ -1,3 +1,4 @@
+import { daysLeft, lifeStatus, lifeText } from '../lib/shelflife'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState, useMemo } from 'react'
 import { MachinePicker } from '../components/Pickers'
@@ -101,6 +102,13 @@ export function PartDetail({ id }: { id: string }) {
           </div>
         )}
       </section>
+
+      {part.useBy && daysLeft(part.useBy) !== undefined && (
+        <div className={`card life-line life-${lifeStatus(daysLeft(part.useBy)!)}`}>
+          <Icon name="clock" size={18} />
+          <span><strong>Use by {new Date(part.useBy + 'T00:00').toLocaleDateString()}</strong> · {lifeText(daysLeft(part.useBy)!)}</span>
+        </div>
+      )}
 
       <section className="card qty-card">
         <button className="qty-btn" onClick={() => adjust(-1)} aria-label="Decrease"><Icon name="minus" size={26} /></button>

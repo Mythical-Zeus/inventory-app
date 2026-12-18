@@ -6,10 +6,10 @@ import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 import { decode, decodePart } from '../lib/sizes'
 import { FITTINGS } from '../lib/threads'
-import { beltLength, centreDistance, fmtIn, fmtMm, HOSE, hoseFromId, identifyBelt, lengthIn, SECTIONS, wrapAngle } from '../lib/shop'
+import { beltLength, BOLTS, boltTorque, centreDistance, FLA_1PH, FLA_3PH, fmtIn, fmtMm, FUSES, HOSE, hoseFromId, HP_LIST, hpName, identifyBelt, identifyFuse, INCH_GRADES, lengthIn, LUBES, METRIC_CLASSES, SECTIONS, SPEEDS, wrapAngle } from '../lib/shop'
 
-type Tab = 'belt' | 'drive' | 'hose'
-const TABS: [Tab, string][] = [['belt', 'V-belt ID'], ['drive', 'Belt length'], ['hose', 'Hose']]
+type Tab = 'belt' | 'drive' | 'hose' | 'motor' | 'fuse' | 'torque'
+const TABS: [Tab, string][] = [['belt', 'V-belt ID'], ['drive', 'Belt length'], ['hose', 'Hose'], ['motor', 'Motor amps'], ['fuse', 'Fuse ID'], ['torque', 'Bolt torque']]
 type Unit = 'in' | 'mm'
 
 /** Shop tables: measure something, get the size to order. */
@@ -30,6 +30,9 @@ export function Shop({ tab: tab0 }: { tab?: string }) {
       {tab === 'belt' && <BeltId unit={unit} setUnit={pickUnit} parts={parts} />}
       {tab === 'drive' && <Drive unit={unit} setUnit={pickUnit} parts={parts} />}
       {tab === 'hose' && <Hose unit={unit} setUnit={pickUnit} parts={parts} />}
+      {tab === 'motor' && <Motor />}
+      {tab === 'fuse' && <Fuse unit={unit} setUnit={pickUnit} />}
+      {tab === 'torque' && <Torque />}
     </div>
   )
 }
@@ -213,6 +216,116 @@ function Hose({ unit, setUnit, parts }: { unit: Unit; setUnit: (u: Unit) => void
         </table>
       </div>
       <p className="muted small pad">Typical SAE J517 maximum working pressures. The pressure printed on the hose (layline) and the fitting's rating win: use the lower of the two.</p>
+    </>
+  )
+}
+
+function Motor() {
+  const [phase, setPhase] = useState<'1' | '3'>(() => (localStorage.getItem('inv.motorPhase') === '1' ? '1' : '3'))
+  const table = phase === '3' ? FLA_3PH : FLA_1PH
+  const volts = Object.keys(table)
+  const [v, setV] = useState(() => localStorage.getItem('inv.motorVolts') ?? '460')
+  const volt = volts.includes(v) ? v : volts[volts.length - 1]
+  const [hp, setHp] = useState<number>()
+  const [kw, setKw] = useState('')
+  const kwn = Number(kw.replace(',', '.'))
+  const pick = (p: '1' | '3') => { setPhase(p); localStorage.setItem('inv.motorPhase', p) }
+  const pickV = (x: string) => { setV(x); localStorage.setItem('inv.motorVolts', x) }
+  const rows = HP_LIST.map((h, i) => ({ h, a: table[volt][i] })).filter((r) => r.a !== undefined)
+  return (
+    <>
+      <div className="seg mode-seg">
+        <button className={phase === '3' ? 'on' : ''} onClick={() => pick('3')}>3-phase</button>
+        <button className={phase === '1' ? 'on' : ''} onClick={() => pick('1')}>Single-phase</button>
+      </div>
+      <div className="chips">{volts.map((x) => <button key={x} className={`chip ${x === volt ? 'on' : ''}`} onClick={() => pickV(x)}>{x} V</button>)}</div>
+      <div className="table-wrap">
+        <table className="fit-table motor-table">
+          <thead><tr><th>HP</th><th>kW</th><th>Full-load amps</th></tr></thead>
+          <tbody>{rows.map((r) => <tr key={r.h} className={hp === r.h ? 'hl' : ''} onClick={() => setHp(r.h)}><td>{hpName(r.h)}</td><td>{(r.h * 0.746).toFixed(r.h < 2 ? 2 : 1)}</td><td><strong>{r.a}</strong> A</td></tr>)}</tbody>
+        </table>
+      </div>
+      <p className="muted small pad">Code table amps (NEC 430.248 / 430.250) for sizing wire, breakers and fuses. Set overloads from the <strong>nameplate</strong> FLA, not this table.</p>
+      <h2 className="section-title">kW ↔ HP</h2>
+      <div className="dim-entry"><input type="text" inputMode="decimal" placeholder="kW" value={kw} onChange={(e) => setKw(e.target.value)} aria-label="Kilowatts" /><span className="conv-out">{kwn > 0 ? `= ${(kwn / 0.746).toFixed(2)} HP` : '1 HP = 0.746 kW'}</span></div>
+      <h2 className="section-title">Speed (60 Hz)</h2>
+      <div className="table-wrap">
+        <table className="fit-table">
+          <thead><tr><th>Poles</th><th>Synchronous</th><th>Typical nameplate</th></tr></thead>
+          <tbody>{SPEEDS.map(([p, s, n]) => <tr key={p}><td>{p}</td><td>{s} rpm</td><td>≈ {n} rpm</td></tr>)}</tbody>
+        </table>
+      </div>
+    </>
+  )
+}
+
+function Fuse({ unit, setUnit }: { unit: Unit; setUnit: (u: Unit) => void }) {
+  const [dia, setDia] = useState('')
+  const [len, setLen] = useState('')
+  const [all, setAll] = useState(false)
+  const d = lengthIn(dia, unit), l = lengthIn(len, unit)
+  const res = d && l ? identifyFuse(d, l) : []
+  const size = (f: { dia: number; len: number }) => (unit === 'mm' ? `${(f.dia * 25.4).toFixed(1)} × ${(f.len * 25.4).toFixed(0)} mm` : `${fmtFrac(f.dia)} × ${fmtFrac(f.len)}″`)
+  const Item = ({ f }: { f: (typeof FUSES)[number] }) => (
+    <li className="card shop-result">
+      <div className="shop-head"><strong>{f.name}</strong></div>
+      <div className="small">{size(f)} · {f.amps} · {f.volts}</div>
+      {f.note && <div className="muted small">{f.note}</div>}
+    </li>
+  )
+  return (
+    <>
+      <div className="card"><p className="small">Measure the fuse body: <strong>diameter</strong> of the end cap and <strong>overall length</strong>. Always replace with the same class, amps and voltage printed on the old fuse or the equipment label.</p></div>
+      <Num label="Diameter" value={dia} set={setDia} unit={unit} setUnit={setUnit} />
+      <Num label="Length" value={len} set={setLen} unit={unit} setUnit={setUnit} />
+      {d && l && (
+        <>
+          <h2 className="section-title">Could be ({res.length})</h2>
+          {!res.length && <p className="muted small pad">No common cartridge fuse is that size. Blade fuses (over 60 A) and Class T / CF aren't listed.</p>}
+          <ul className="list">{res.map((f) => <Item key={f.name} f={f} />)}</ul>
+        </>
+      )}
+      <button className="btn ghost wide" onClick={() => setAll(!all)}>{all ? 'Hide all sizes' : 'Show all sizes'}</button>
+      {all && <ul className="list">{FUSES.map((f) => <Item key={f.name} f={f} />)}</ul>}
+    </>
+  )
+}
+const fmtFrac = (v: number) => {
+  const w = Math.floor(v + 1e-9), r = Math.round((v - w) * 32)
+  if (r === 0) return String(w)
+  if (r === 32) return String(w + 1)
+  let n = r, den = 32
+  while (n % 2 === 0) { n /= 2; den /= 2 }
+  return `${w ? w + '-' : ''}${n}/${den}`
+}
+
+function Torque() {
+  const [metric, setMetric] = useState(() => localStorage.getItem('inv.torqueMetric') === '1')
+  const [grade, setGrade] = useState<string>(metric ? '8.8' : '5')
+  const [lube, setLube] = useState(0)
+  const [fine, setFine] = useState(false)
+  const grades: readonly string[] = metric ? METRIC_CLASSES : INCH_GRADES
+  const g = grades.includes(grade) ? grade : grades[metric ? 0 : 1]
+  const sys = (m: boolean) => { setMetric(m); localStorage.setItem('inv.torqueMetric', m ? '1' : ''); setGrade(m ? '8.8' : '5') }
+  const coarse = ['1/4-20', '5/16-18', '3/8-16', '7/16-14', '1/2-13', '9/16-12', '5/8-11', '3/4-10', '7/8-9', '1-8', '1-1/8-7', '1-1/4-7']
+  const list = BOLTS.filter((b) => b.metric === metric && (metric || coarse.includes(b.name) !== fine))
+  const k = LUBES[lube][1]
+  return (
+    <>
+      <div className="seg mode-seg">
+        <button className={!metric ? 'on' : ''} onClick={() => sys(false)}>Inch (SAE)</button>
+        <button className={metric ? 'on' : ''} onClick={() => sys(true)}>Metric</button>
+      </div>
+      <div className="chips">{grades.map((x) => <button key={x} className={`chip ${x === g ? 'on' : ''}`} onClick={() => setGrade(x)}>{metric ? `Class ${x}` : `Grade ${x}`}</button>)}</div>
+      <div className="chips">{LUBES.map(([n], i) => <button key={n} className={`chip ${i === lube ? 'on' : ''}`} onClick={() => setLube(i)}>{n}</button>)}</div>
+      {!metric && <div className="chips"><button className={`chip ${!fine ? 'on' : ''}`} onClick={() => setFine(false)}>Coarse (UNC)</button><button className={`chip ${fine ? 'on' : ''}`} onClick={() => setFine(true)}>Fine (UNF)</button></div>}
+      <div className="table-wrap">
+        <table className="fit-table torque-table">
+          <thead><tr><th>Size</th><th>ft·lb</th><th>N·m</th><th>Clamp lb</th></tr></thead>
+          <tbody>{list.map((b) => { const t = boltTorque(b, g, k); return <tr key={b.name}><td className="mono">{b.name}</td><td><strong>{t.ftlb < 20 ? `${Math.round(t.ftlb * 12)} in·lb` : Math.round(t.ftlb).toLocaleString()}</strong></td><td>{Math.round(t.nm).toLocaleString()}</td><td>{Math.round(t.clampLb / 10) * 10 > 0 ? (Math.round(t.clampLb / 10) * 10).toLocaleString() : ''}</td></tr> })}</tbody>
+        </table>
+      </div>
+      <p className="muted small pad">Worked out for 75% of proof load with T = K × d × F (K {k}). A starting point for general bolting only: the equipment maker's torque spec always wins, and gaskets, flanges, soft metals and bolts into aluminium need less.</p>
     </>
   )
 }

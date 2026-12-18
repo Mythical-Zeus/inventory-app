@@ -104,3 +104,10 @@ Things that can only be tested on the real phone. Note anything that fails and s
 63. [ ] **Belt length:** Shop tables → Belt length. Enter two pulleys and the centre distance on a real drive and compare with the belt that's on it. If you measured the sheave OD, pick the belt section so it uses pitch diameter. **Centre distance** works the other way, for a belt you have.
 64. [ ] **Hose:** Shop tables → Hose. Enter a hose ID and check the dash size, JIC end and pressures against the layline. Hose in stock whose description mentions that size is listed.
 65. [ ] **Tables to check:** compare the belt sections, OD-to-pitch-diameter amounts and hose pressures with your supplier's charts and tell me anything that's off.
+
+## Added in 0.22.0
+66. [ ] **Use-by dates:** edit an O-ring, seal or adhesive part and set **Use by**, or tap **Work it out from a cure or made date** and enter the date on the bag (2Q24, 05/2024) and the shelf life in years. The part page shows how long is left.
+67. [ ] **Shelf life list:** More → **Shelf life** lists dated parts: expired, within 30 days, within 90 days, later. The More row shows how many are expired or close.
+68. [ ] **Motor amps:** Shop tables → Motor amps. Pick 3-phase and your voltage, check a motor you know. These are the code-table amps for wire and breaker sizing; overloads go by the nameplate.
+69. [ ] **Fuse ID:** Shop tables → Fuse ID. Measure a fuse (cap diameter and length) and check it names the right class. Midget and Class CC are the same size: CC has a button on one end.
+70. [ ] **Bolt torque:** Shop tables → Bolt torque. Pick inch or metric, the grade (head marks) and dry / oiled. Compare a few with the chart you use. The maker's torque spec always wins.

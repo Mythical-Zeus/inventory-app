@@ -316,8 +316,9 @@ export function PartList() {
                   {selecting && <span className="checkbox">{sel.has(p.id) && <Icon name="check" size={18} />}</span>}
                   <Thumb partId={p.id} hasPhoto={p.hasPhoto} />
                   <div className="row-main">
-                    <div className="row-title">{p.partNumber || <span className="muted">No part #</span>}{p.obsolete && <span className="obs-tag">Obsolete</span>}</div>
-                    <div className="row-sub">{p.description || p.manufacturer || '—'}</div>
+                    {/* Description on top (what you recognize on the shelf), Part # under it. */}
+                    <div className="row-title row-desc">{p.description || p.partNumber || <span className="muted">No description</span>}{p.obsolete && <span className="obs-tag">Obsolete</span>}</div>
+                    <div className="row-sub row-pn">{p.description ? p.partNumber || <span className="muted">No part #</span> : p.manufacturer || '—'}</div>
                     {!grouped && (
                       <div className="row-meta">
                         <span className="tag">{cageName(settings, p.cage)}</span>

@@ -121,7 +121,9 @@ export function parsePartsCsv(text: string, s: Settings): ParsedCsv {
       specUrl: get('specUrl'),
       category: get('category'),
     }
-    if (!part.partNumber && !part.description) return errors.push({ line, message: 'No part number or description' })
+    // A row with an ID is a part the app wrote out, so it reads back even with no name (an old import or a PC edit can
+    // leave one); refusing it would stop Drive sync for good. Only a new row needs a name.
+    if (!id && !part.partNumber && !part.description) return errors.push({ line, message: 'No part number or description' })
     if (!cage) return errors.push({ line, message: `Unknown cage "${get('cage')}"` })
     if (!Number.isFinite(quantity) || quantity < 0) return errors.push({ line, message: `Quantity "${get('quantity')}" is not a number` })
     if (id && seen.has(id)) return errors.push({ line, message: `ID ${id} appears twice in the file` })

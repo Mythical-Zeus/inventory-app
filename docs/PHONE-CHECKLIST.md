@@ -166,3 +166,4 @@ Things that can only be tested on the real phone. Note anything that fails and s
 111. [ ] **Your own column:** on the PC, add a column (like **Bin Notes**) to the Drive CSV, fill a few cells, upload as a new version. After a sync, a part's page shows it. Change a part on the phone, sync, and the column is still in the Drive file.
 112. [ ] **Emptied CSV:** (test copy only) upload a version with just the header row. The app asks before removing anything; **All: this phone** puts everything back in Drive.
 113. [ ] **No ID column:** rename the **ID** header on the PC and upload. Sync stops with a message and nothing changes; put the header back and it syncs.
+114. [ ] **Description first:** the Parts list shows each part's description in bold on one line (long ones end in "…") and the Part # under it.

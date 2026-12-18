@@ -126,7 +126,7 @@ function FromPc() {
         <button className="icon-btn" onClick={() => back('/data')} aria-label="Back"><Icon name="back" /></button>
         <div className="title-stack"><h1>From the PC</h1><span>What Drive sync changed on this phone</span></div>
       </header>
-      <p className="muted small pad">Nothing waiting for you to pick. Below: the last {log?.length || ''} sync{log?.length === 1 ? '' : 's'} that brought changes from the CSV on Drive.</p>
+      <p className="muted small pad">Nothing waiting for you to pick. Below: {log && log.length > 1 ? `the last ${log.length} syncs` : 'the last sync'} that brought changes from the CSV on Drive.</p>
       {log && !log.length && <div className="empty"><Icon name="check" size={40} /><p>No changes from the PC yet.</p><button className="btn" onClick={() => go('/data')}>Import &amp; export</button></div>}
       {log?.map((c) => (
         <section key={c.at} className="from-pc">

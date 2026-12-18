@@ -1,6 +1,13 @@
 /** Shown once on the Parts tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.30.1',
+    items: [
+      'The parts list shows the description on top and the Part # under it',
+      'Drive sync no longer stalls on a part with no Part # or description',
+    ],
+  },
+  {
     v: '0.30.0',
     items: [
       'Columns you add to the CSV on the PC are kept by Drive sync, and shown on each part’s page',

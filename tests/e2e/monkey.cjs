@@ -8,6 +8,10 @@ const ROUTES = ['', 'count', 'equipment', 'more', 'cleanup', 'dupes', 'labels', 
   const b = await chromium.launch()
   const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 360, height: 780 } })
   await ctx.route(/^(?!http:\/\/localhost:4173)/, (r) => r.abort())
+  // Drive mode (4th argument "drive"): a fake Google, connected, with the PC editing the CSV now and then.
+  const drive = process.argv[4] === 'drive'
+  const g = drive ? await require('./gdrive-mock.cjs')(ctx) : undefined
+  if (drive) ROUTES.push('data', 'sync', 'data', 'sync')
   const p = await ctx.newPage(); const errs = []
   p.on('pageerror', (e) => errs.push(e.message + ' @ ' + p.url()))
   p.on('console', (m) => m.type() === 'error' && !/net::ERR|Failed to load resource/.test(m.text()) && errs.push('console ' + m.text() + ' @ ' + p.url()))
@@ -24,8 +28,20 @@ const ROUTES = ['', 'count', 'equipment', 'more', 'cleanup', 'dupes', 'labels', 
     t.objectStore('lube').put({ machineId: 'M1', point: 'Gearbox', lubricant: 'EP2', amount: '', interval: '', notes: '', createdAt: 1 })
     t.oncomplete = () => { q.result.close(); res() } } }))
   await p.reload(); await wait(500)
+  if (drive) { await p.goto(U + '#/data'); await wait(400); await p.click('button:has-text("Connect Google Drive")'); await wait(1500) }
   const steps = Number(process.argv[3] ?? 300)
   for (let i = 0; i < steps; i++) {
+    if (drive && i % 40 === 20 && g.csv()) {
+      // The PC: edit one description, delete one row, maybe add a blank-ID row, as a new version.
+      const lines = g.csv().content.replace(/^\ufeff/, '').split('\r\n').filter(Boolean)
+      if (lines.length > 3) {
+        const k = 1 + Math.floor(rnd() * (lines.length - 1)); const c = lines[k].split(','); if (c.length > 2 && !lines[k].includes('"')) { c[2] = 'PC edit ' + i; lines[k] = c.join(',') }
+        if (rnd() < 0.5) lines.splice(1 + Math.floor(rnd() * (lines.length - 1)), 1)
+        if (rnd() < 0.5 && !lines[1].includes('"')) { const c2 = lines[1].split(','); c2[0] = ''; c2[1] = 'PC-NEW-' + i; lines.push(c2.join(',')) }
+        g.pcSave('\ufeff' + lines.join('\r\n') + '\r\n')
+        await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))).catch(() => {}); await wait(800)
+      }
+    }
     if (i % 25 === 0 || !p.url().startsWith(U)) { await p.goto(U + '#/' + ROUTES[Math.floor(rnd() * ROUTES.length)]).catch(() => {}); await wait(250) }
     const els = await p.$$('button:not([disabled]):visible, [role=tab]:visible, .chip:visible, input[type=text]:visible, input[type=search]:visible, input:not([type]):visible, select:visible')
     if (!els.length) continue
@@ -39,6 +55,12 @@ const ROUTES = ['', 'count', 'equipment', 'more', 'cleanup', 'dupes', 'labels', 
       else await el.click({ timeout: 1000 })
     } catch {}
     await wait(60)
+  }
+  if (drive) {
+    const info = await p.evaluate(() => new Promise((ok) => { const r = indexedDB.open('inventory'); r.onsuccess = () => { const db = r.result; const t = db.transaction(['kv', 'parts']); const out = {}; t.objectStore('kv').get('syncLog').onsuccess = (e) => { out.pcLog = (e.target.result?.value ?? []).length }; t.objectStore('parts').count().onsuccess = (e) => { out.parts = e.target.result }; t.oncomplete = () => ok(out) } }))
+    const st = await p.evaluate(() => JSON.parse(localStorage.getItem('inv.settings') || '{}').driveOn).catch(() => '?')
+    if (!info.pcLog) errs.push('No change from the PC ever reached the phone')
+    console.log('drive:', JSON.stringify({ ...info, driveOn: st, uploads: g.uploads?.length ?? g.uploads, csvRows: g.csv() ? g.csv().content.split('\r\n').filter(Boolean).length - 1 : 0 }))
   }
   console.log(`seed ${seed}: ${steps} steps, errors:`, JSON.stringify([...new Set(errs)].slice(0, 10)))
   await b.close()

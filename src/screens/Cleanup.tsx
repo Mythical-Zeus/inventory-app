@@ -5,6 +5,7 @@ import { byLocation, db, labelOutOfDate, locKey, natural, type Part, isActive } 
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 import { duplicateGroups } from '../lib/dupes'
+import { locationGroups } from '../lib/locations'
 import { MachinePicker } from '../components/Pickers'
 import { linkParts } from '../lib/machines'
 import { toast } from '../lib/toast'
@@ -12,7 +13,7 @@ import { restoreSnapshot, snapshot, withReason } from '../lib/db'
 
 const CHECKS: { key: string; label: string; test: (p: Part) => boolean; action?: { label: string; to: string } }[] = [
   { key: 'photo', label: 'No photo', test: (p) => !p.hasPhoto, action: { label: 'Start photo walk', to: '/photowalk' } },
-  { key: 'loc', label: 'No location', test: (p) => !p.location.trim() },
+  { key: 'loc', label: 'No location', test: (p) => !p.location.trim(), action: { label: 'Put away', to: '/putaway' } },
   { key: 'pn', label: 'No part number', test: (p) => !p.partNumber.trim() },
   { key: 'desc', label: 'No description', test: (p) => !p.description.trim() },
   { key: 'label', label: 'No label printed', test: (p) => !p.labelAt, action: { label: 'Make labels', to: '/labels' } },
@@ -25,6 +26,7 @@ export function Cleanup() {
   const parts = useLiveQuery(() => db.parts.filter(isActive).toArray(), [])
   const [open, setOpen] = useState<string>()
   const dupes = parts ? duplicateGroups(parts).length : 0
+  const locSplits = parts ? locationGroups(parts).length : 0
   const uncategorized = parts ? parts.filter((p) => !p.category?.trim()).length : 0
 
   const sorted = (list: Part[]) => [...list].sort((a, b) => a.cage.localeCompare(b.cage) || byLocation(locKey(a), locKey(b)) || natural(a.partNumber, b.partNumber))
@@ -66,6 +68,23 @@ export function Cleanup() {
         <div className="row-main">
           <div className="row-title">Standard descriptions</div>
           <div className="row-sub">NOUN, MODIFIER, size — ready for Maintenance Connection</div>
+        </div>
+        <Icon name="chevron" />
+      </button>
+
+      <button className="row simple dupe-link" onClick={() => go('/tidy/loc')}>
+        <Icon name="box" />
+        <div className="row-main">
+          <div className="row-title">Shelf names</div>
+          <div className="row-sub">{!parts ? 'Checking…' : locSplits ? `${locSplits} shel${locSplits === 1 ? 'f' : 'ves'} written more than one way (A-1, A-01…)` : 'Every shelf written one way'}</div>
+        </div>
+        <Icon name="chevron" />
+      </button>
+      <button className="row simple dupe-link" onClick={() => go('/mccheck')}>
+        <Icon name="upload" />
+        <div className="row-main">
+          <div className="row-title">Ready for Maintenance Connection?</div>
+          <div className="row-sub">Missing Part #, clashing descriptions or units</div>
         </div>
         <Icon name="chevron" />
       </button>

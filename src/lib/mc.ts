@@ -141,15 +141,43 @@ export function itemName(p: Pick<Part, 'description' | 'category' | 'partNumber'
 type Cell = string | number | { date: Date } | { serial: number } | undefined
 export interface McExport { blob: Blob; items: number; rows: number; noPartNumber: number; obsolete: number }
 
-export async function exportMc(s: Settings): Promise<McExport> {
+/** Part # groups with anything added, edited or counted after `since`. */
+export function changedItems(parts: Part[], since: number): number {
+  return new Set(parts.filter((p) => !p.obsolete && p.partNumber.trim() && Math.max(p.updatedAt, p.createdAt) > since).map((p) => key(p.partNumber))).size
+}
+
+/** Parts grouped into MC items (one per Part #), sorted; `since` keeps only items changed after it. */
+function itemGroups(all: Part[], since?: number): Part[][] {
+  const groups = new Map<string, Part[]>()
+  for (const p of all) if (!p.obsolete && p.partNumber.trim()) groups.set(key(p.partNumber), [...(groups.get(key(p.partNumber)) ?? []), p])
+  return [...groups.values()].filter((ps) => since === undefined || ps.some((p) => Math.max(p.updatedAt, p.createdAt) > since)).sort((a, b) => a[0].partNumber.localeCompare(b[0].partNumber, undefined, { numeric: true }))
+}
+
+/** Photo file name per item (ItemID made safe for a file name; clashes get -2, -3…). Only items with a photo. */
+function photoNames(items: Part[][]): Map<Part[], { file: string; partId: string }> {
+  const out = new Map<Part[], { file: string; partId: string }>()
+  const used = new Set<string>()
+  for (const ps of items) {
+    const withPhoto = ps.find((p) => p.hasPhoto)
+    if (!withPhoto) continue
+    const base = ps[0].partNumber.trim().replace(/[\\/:*?"<>|\s]+/g, '_').replace(/^\.+/, '').slice(0, 80) || 'item'
+    let file = `${base}.jpg`
+    for (let n = 2; used.has(file.toLowerCase()); n++) file = `${base}-${n}.jpg`
+    used.add(file.toLowerCase())
+    out.set(ps, { file, partId: withPhoto.id })
+  }
+  return out
+}
+
+/** `since`: only items with a change after this time (the whole item, every stockroom). */
+export async function exportMc(s: Settings, since?: number): Promise<McExport> {
   const all = await db.parts.toArray()
   const last = new Map<string, number>()
   await db.counts.each((c) => { if ((last.get(c.partId) ?? 0) < c.at) last.set(c.partId, c.at) })
   const live = all.filter((p) => !p.obsolete)
   const withPn = live.filter((p) => p.partNumber.trim())
-  const groups = new Map<string, Part[]>()
-  for (const p of withPn) groups.set(key(p.partNumber), [...(groups.get(key(p.partNumber)) ?? []), p])
-  const items = [...groups.values()].sort((a, b) => a[0].partNumber.localeCompare(b[0].partNumber, undefined, { numeric: true }))
+  const items = itemGroups(all, since)
+  const photos = photoNames(items)
 
   const inv: Cell[][] = []
   const stk: Cell[][] = []
@@ -167,6 +195,7 @@ export async function exportMc(s: Settings): Promise<McExport> {
       Model: p.mfrPartNumber.trim() || p.partNumber.trim(),
       CategoryID: cat,
       ManufacturerID: (p.vendor?.trim() || p.manufacturer.trim()).toUpperCase(),
+      Photo: mc.Photo || photos.get(ps)?.file,
     }
     for (const c of NUMERIC) if (typeof row[c] === 'string' && /^-?\d+(\.\d+)?$/.test(row[c] as string)) row[c] = Number(row[c])
     // MC date columns come in as Excel day numbers: write them back as dates, not text.
@@ -193,6 +222,19 @@ export async function exportMc(s: Settings): Promise<McExport> {
   }
   const blob = await writeXlsx([['Inventory', [...INV_COLS], inv], ['InventoryStockrooms', [...STK_COLS], stk]])
   return { blob, items: inv.length, rows: stk.length, noPartNumber: live.length - withPn.length, obsolete: all.length - live.length }
+}
+
+/** Each item's main photo, named as in the MC file's Photo column. */
+export async function exportMcPhotos(since?: number, onProgress?: (done: number, total: number) => void): Promise<{ blob: Blob; photos: number }> {
+  const names = [...photoNames(itemGroups(await db.parts.toArray(), since)).values()]
+  const zip = new ZipWriter()
+  let n = 0
+  for (const [i, { file, partId }] of names.entries()) {
+    const ph = await db.photos.get(partId) // one at a time keeps memory flat
+    if (ph) { await zip.add(file, ph.full); n++ }
+    onProgress?.(i + 1, names.length)
+  }
+  return { blob: new Blob([zip.finish()], { type: 'application/zip' }), photos: n }
 }
 
 // ---------- Minimal .xlsx writer (text kept as text, so 0042 and 1-8 survive Excel) ----------
@@ -228,4 +270,68 @@ export async function writeXlsx(sheets: [string, string[], Cell[][]][]): Promise
   await z.add('xl/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy\\-mm\\-dd"/></numFmts><fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF0000FF"/><name val="Arial"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`)
   for (const [i, [, headers, rows]] of sheets.entries()) await z.add(`xl/worksheets/sheet${i + 1}.xml`, sheetXml(headers, rows))
   return new Blob([z.finish()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+}
+
+// ---------- Readiness: what MC would reject or get wrong ----------
+
+export interface McIssue { key: string; title: string; why: string; groups: Part[][] }
+
+export function mcIssues(parts: Part[]): McIssue[] {
+  const live = parts.filter((p) => !p.obsolete)
+  const byPn = new Map<string, Part[]>()
+  for (const p of live) if (p.partNumber.trim()) byPn.set(key(p.partNumber), [...(byPn.get(key(p.partNumber)) ?? []), p])
+  const norm = (t: string) => t.trim().toLowerCase().replace(/\s+/g, ' ')
+  const multi = [...byPn.values()].filter((g) => g.length > 1)
+  const out: McIssue[] = [
+    { key: 'nopn', title: 'No Part #', why: 'Left out of the MC file: ItemID can’t be blank.', groups: live.filter((p) => !p.partNumber.trim()).map((p) => [p]) },
+    { key: 'desc', title: 'Same Part #, different descriptions', why: 'MC keeps one description per item: the first one wins. Make them match or give one a different Part #.', groups: multi.filter((g) => new Set(g.map((p) => norm(p.description))).size > 1) },
+    { key: 'unit', title: 'Same Part #, different units', why: 'One item, one unit in MC (e.g. FT in one cage, EA in another).', groups: multi.filter((g) => new Set(g.map((p) => p.uom.trim().toUpperCase())).size > 1) },
+    { key: 'noname', title: 'No description', why: 'ItemName would just repeat the Part #.', groups: live.filter((p) => p.partNumber.trim() && !p.description.trim() && !p.mc?.ItemName).map((p) => [p]) },
+    { key: 'nomfr', title: 'No vendor or manufacturer', why: 'ManufacturerID will be blank.', groups: live.filter((p) => p.partNumber.trim() && !p.vendor?.trim() && !p.manufacturer.trim()).map((p) => [p]) },
+  ]
+  return out
+}
+
+// ---------- On-hand check: MC's InventoryStockrooms against the app ----------
+
+export interface OnHandRow { itemId: string; room: string; mc?: number; app?: number; partId?: string }
+export interface OnHandCheck { differ: OnHandRow[]; onlyMc: OnHandRow[]; onlyApp: OnHandRow[]; same: number }
+
+export async function compareOnHand(rows: string[][], s: Settings): Promise<OnHandCheck> {
+  const header = (rows[0] ?? []).map((h) => h.trim().toLowerCase())
+  const col = (n: string) => header.indexOf(n.toLowerCase())
+  const [ci, cr, co] = [col('ItemID'), col('StockRoomID'), col('OnHand')]
+  if (ci < 0 || co < 0) throw new Error('This InventoryStockrooms tab needs ItemID and OnHand columns.')
+  const mc = new Map<string, OnHandRow>()
+  for (const cells of rows.slice(1)) {
+    const itemId = (cells[ci] ?? '').trim()
+    if (!itemId) continue
+    const room = cr < 0 ? '' : (cells[cr] ?? '').trim()
+    const k = `${key(itemId)}|${room.toUpperCase()}`
+    const n = Number((cells[co] ?? '').replace(/,/g, '')) || 0
+    const cur = mc.get(k)
+    mc.set(k, { itemId, room, mc: (cur?.mc ?? 0) + n })
+  }
+  const app = new Map<string, OnHandRow>()
+  for (const ps of itemGroups(await db.parts.toArray())) {
+    for (const p of ps) {
+      const room = stockroomId(s, p.cage)
+      const k = `${key(p.partNumber)}|${room.toUpperCase()}`
+      const cur = app.get(k)
+      app.set(k, { itemId: p.partNumber.trim(), room, app: (cur?.app ?? 0) + p.quantity, partId: cur?.partId ?? p.id })
+    }
+  }
+  const out: OnHandCheck = { differ: [], onlyMc: [], onlyApp: [], same: 0 }
+  for (const [k, m] of mc) {
+    const a = app.get(k)
+    if (!a) out.onlyMc.push(m)
+    else if (Math.abs((a.app ?? 0) - (m.mc ?? 0)) > 1e-9) out.differ.push({ ...a, mc: m.mc })
+    else out.same++
+  }
+  for (const [k, a] of app) if (!mc.has(k)) out.onlyApp.push(a)
+  const by = (x: OnHandRow, y: OnHandRow) => x.itemId.localeCompare(y.itemId, undefined, { numeric: true }) || x.room.localeCompare(y.room)
+  out.differ.sort((x, y) => Math.abs((y.app ?? 0) - (y.mc ?? 0)) - Math.abs((x.app ?? 0) - (x.mc ?? 0)) || by(x, y))
+  out.onlyMc.sort(by)
+  out.onlyApp.sort(by)
+  return out
 }

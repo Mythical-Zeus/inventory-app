@@ -33,6 +33,9 @@ import { Todo } from './screens/Todo'
 import { VendorDetail, Vendors } from './screens/Vendors'
 import { PartDetail } from './screens/PartDetail'
 import { PartEdit } from './screens/PartEdit'
+import { PutAway } from './screens/PutAway'
+import { McCheck } from './screens/McCheck'
+import { LocTidy } from './screens/LocTidy'
 import { PartList } from './screens/PartList'
 import { Scan } from './screens/Scan'
 import { Settings } from './screens/Settings'
@@ -75,6 +78,12 @@ function Screen() {
       return <CountRun id={route.id} />
     case 'loc':
       return <CountLocation key={route.id + route.loc} runId={route.id} loc={route.loc} />
+    case 'loctidy':
+      return <LocTidy />
+    case 'mccheck':
+      return <McCheck />
+    case 'putaway':
+      return <PutAway cage={route.cage} />
     case 'cleanup':
       return <Cleanup />
     case 'tidy':

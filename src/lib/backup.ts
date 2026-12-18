@@ -156,6 +156,6 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
   }
   // Keep this phone's own export/backup dates and lock; take everything else from the backup.
   // The fingerprint lock is tied to the old phone, so it is not carried over.
-  const { lastExportAt: _e, lastBackupAt: _b, backupNagUntil: _n, lockCred: _l, ...rest } = manifest.settings
+  const { lastExportAt: _e, lastBackupAt: _b, backupNagUntil: _n, lockCred: _l, lastMcExportAt: _m, ...rest } = manifest.settings
   updateSettings(rest)
 }

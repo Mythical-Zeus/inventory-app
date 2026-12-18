@@ -3,10 +3,10 @@ import { useRef, useState } from 'react'
 import { Icon } from '../components/Thumb'
 import { inspectBackup, makeBackup, restoreBackup } from '../lib/backup'
 import { CAGES, db, type Cage } from '../lib/db'
-import { applyMcImport, exportMc, planMcImport, readSheet, undoMcImport, type McPlan } from '../lib/mc'
+import { applyMcImport, changedItems, compareOnHand, type OnHandCheck, exportMc, exportMcPhotos, mcIssues, planMcImport, readSheet, undoMcImport, type McPlan } from '../lib/mc'
 import { toast } from '../lib/toast'
 import { shareOrDownload, stamp } from '../lib/files'
-import { back } from '../lib/router'
+import { back, go } from '../lib/router'
 import { cageName, updateSettings, useSettings } from '../lib/settings'
 import { applyImport, COLUMNS, exportCsvBlob, parsePartsCsv, planImport, type ImportPlan, type ParsedCsv } from '../lib/transfer'
 
@@ -25,6 +25,10 @@ export function Data() {
   const [deleteMissing, setDeleteMissing] = useState(false)
   const [restore, setRestore] = useState<Restore & { file: string }>()
   const mcInput = useRef<HTMLInputElement>(null)
+  const ohInput = useRef<HTMLInputElement>(null)
+  const [oh, setOh] = useState<OnHandCheck & { file: string }>()
+  const mcChanged = useLiveQuery(async () => (s.lastMcExportAt ? changedItems(await db.parts.toArray(), s.lastMcExportAt) : undefined), [s.lastMcExportAt])
+  const mcIssueCount = useLiveQuery(async () => mcIssues(await db.parts.toArray()).reduce((n, i) => n + i.groups.length, 0), [])
   const [mc, setMc] = useState<{ rows: string[][]; file: string; cage: Cage; plan: McPlan }>()
 
   const run = async (label: string, fn: () => Promise<void>) => {
@@ -48,13 +52,27 @@ export function Data() {
     }
   })
 
-  const exportForMc = () => run('Building Maintenance Connection file…', async () => {
-    const r = await exportMc(s)
-    if (!r.items) throw new Error('No parts with a Part # to export. Maintenance Connection needs a Part # (ItemID) for each item.')
-    const res = await shareOrDownload(r.blob, `MC_Inventory_${stamp()}.xlsx`, 'Maintenance Connection inventory')
+  const exportForMc = (onlyChanges: boolean) => run('Building Maintenance Connection file…', async () => {
+    const r = await exportMc(s, onlyChanges ? s.lastMcExportAt : undefined)
+    if (!r.items) throw new Error(onlyChanges ? 'Nothing has changed since the last MC file.' : 'No parts with a Part # to export. Maintenance Connection needs a Part # (ItemID) for each item.')
+    const res = await shareOrDownload(r.blob, `MC_Inventory_${onlyChanges ? 'changes_' : ''}${stamp()}.xlsx`, 'Maintenance Connection inventory')
     if (res === 'cancelled') return
+    updateSettings({ lastMcExportAt: Date.now() })
     const left = [r.noPartNumber && `${r.noPartNumber} without a Part #`, r.obsolete && `${r.obsolete} obsolete`].filter(Boolean).join(' and ')
     setMsg(`${r.items.toLocaleString()} items, ${r.rows.toLocaleString()} stockroom rows ${res === 'shared' ? 'shared' : 'saved to Downloads'}.${left ? ` Left out: ${left}.` : ''}`)
+  })
+
+  const mcPhotos = () => run('Packing photos…', async () => {
+    const r = await exportMcPhotos()
+    if (!r.photos) throw new Error('No photos yet on parts with a Part #.')
+    const res = await shareOrDownload(r.blob, `MC_Photos_${stamp()}.zip`, 'Photos for Maintenance Connection')
+    if (res !== 'cancelled') setMsg(`${r.photos.toLocaleString()} photo${r.photos === 1 ? '' : 's'} ${res === 'shared' ? 'shared' : 'saved to Downloads'}. Each is named like the Photo column in the MC file.`)
+  })
+
+  const pickOnHand = (file?: File) => file && run('Comparing…', async () => {
+    const rows = await readSheet(file, 'InventoryStockrooms')
+    if (!rows) throw new Error('This workbook has no "InventoryStockrooms" tab.')
+    setOh({ ...(await compareOnHand(rows, s)), file: file.name })
   })
 
   const pickMc = (file?: File) => file && run('Reading workbook…', async () => {
@@ -69,7 +87,7 @@ export function Data() {
     await applyMcImport(done)
     setMc(undefined)
     toast(`Imported ${done.add.length + done.update.length} from MC`, { label: 'Undo', run: async () => { await undoMcImport(done); setMsg('MC import undone.') } }, 10000)
-    setMsg(`Imported: ${mc.plan.add.length} new part${mc.plan.add.length === 1 ? '' : 's'} in ${cageName(s, mc.cage)}${mc.plan.update.length ? `, ${mc.plan.update.length} filled in` : ''}.${mc.plan.add.length ? ' New parts have no shelf yet: find them under Clean-up → No location.' : ''}`)
+    setMsg(`Imported: ${mc.plan.add.length} new part${mc.plan.add.length === 1 ? '' : 's'} in ${cageName(s, mc.cage)}${mc.plan.update.length ? `, ${mc.plan.update.length} filled in` : ''}.${mc.plan.add.length ? ' New parts have no shelf yet: More → Put away places them.' : ''}`)
   })
 
   const pickCsv = (file?: File) => file && run('Reading file…', async () => {
@@ -131,13 +149,31 @@ export function Data() {
       <h2 className="section-title">Maintenance Connection</h2>
       <div className="card stack">
         <p className="muted small">The MC import template's <strong>Inventory</strong> and <strong>InventoryStockrooms</strong> tabs, as an Excel file. ItemID = Part #, ManufacturerID = Vendor (else Manufacturer), one stockroom row per cage. Set each cage's StockRoomID in Settings.</p>
-        <button className="btn wide" onClick={exportForMc} disabled={!!busy || !counts?.parts}>
+        <button className="row simple mc-check-link" onClick={() => go('/mccheck')}>
+          <Icon name={mcIssueCount ? 'alert' : 'check'} />
+          <div className="row-main"><div className="row-title">Ready for MC?</div><div className="row-sub">{mcIssueCount === undefined ? 'Checking…' : mcIssueCount ? `${mcIssueCount.toLocaleString()} thing${mcIssueCount === 1 ? '' : 's'} to look at first` : 'Nothing MC would reject'}</div></div>
+          <Icon name="chevron" />
+        </button>
+        <button className="btn wide" onClick={() => exportForMc(false)} disabled={!!busy || !counts?.parts}>
           <Icon name="upload" size={18} /> Export MC file (.xlsx)
         </button>
+        {s.lastMcExportAt && (
+          <button className="btn ghost wide" onClick={() => exportForMc(true)} disabled={!!busy || !mcChanged}>
+            {mcChanged ? `Only changes (${mcChanged.toLocaleString()} item${mcChanged === 1 ? '' : 's'})` : 'No changes since last MC file'}
+          </button>
+        )}
+        <button className="btn ghost wide" onClick={mcPhotos} disabled={!!busy || !counts?.photos}>
+          <Icon name="camera" size={18} /> Photos for MC (.zip)
+        </button>
+        {s.lastMcExportAt && <div className="muted small center">Last MC file: {when(s.lastMcExportAt)}</div>}
         <button className="btn ghost wide" onClick={() => mcInput.current?.click()} disabled={!!busy}>
           Import MC Inventory tab…
         </button>
-        <input ref={mcInput} type="file" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" hidden onChange={(e) => { pickMc(e.target.files?.[0]); e.target.value = '' }} />
+        <button className="btn ghost wide" onClick={() => ohInput.current?.click()} disabled={!!busy || !counts?.parts}>
+          Compare with MC on-hand…
+        </button>
+        <input ref={ohInput} aria-label="MC on-hand file" type="file" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" hidden onChange={(e) => { pickOnHand(e.target.files?.[0]); e.target.value = '' }} />
+        <input ref={mcInput} aria-label="MC Inventory file" type="file" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" hidden onChange={(e) => { pickMc(e.target.files?.[0]); e.target.value = '' }} />
       </div>
 
       <h2 className="section-title">Full backup with photos</h2>
@@ -244,6 +280,39 @@ export function Data() {
               {mc.plan.add.length + mc.plan.update.length === 0 ? 'Nothing to import' : 'Import'}
             </button>
             <button className="link center" onClick={() => setMc(undefined)}>Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {oh && (
+        <div className="sheet-modal" role="dialog" aria-label="MC on-hand check">
+          <div className="sheet-card scroll">
+            <h2>MC on-hand vs this phone</h2>
+            <p className="muted small truncate">{oh.file} · InventoryStockrooms tab</p>
+            <div className="stats four">
+              <div className={`stat ${oh.differ.length ? 'off-bg' : ''}`}><strong>{oh.differ.length}</strong><span>Differ</span></div>
+              <div className="stat ok-bg"><strong>{oh.same}</strong><span>Match</span></div>
+              <div className="stat"><strong>{oh.onlyMc.length}</strong><span>Only MC</span></div>
+              <div className="stat"><strong>{oh.onlyApp.length}</strong><span>Only here</span></div>
+            </div>
+            {([['differ', 'Different on-hand', oh.differ], ['onlyMc', 'In MC, not on this phone', oh.onlyMc], ['onlyApp', 'On this phone, not in MC', oh.onlyApp]] as const).map(([k, title, list]) => list.length > 0 && (
+              <details key={k} className="detail-list oh-list" open={k === 'differ'}>
+                <summary>{title} ({list.length})</summary>
+                <ul>
+                  {list.slice(0, 200).map((r) => (
+                    <li key={`${r.itemId}|${r.room}`}>
+                      <button className="oh-row" onClick={() => { if (r.partId) { setOh(undefined); go(`/part/${r.partId}`) } }} disabled={!r.partId}>
+                        <span><strong className="mono">{r.itemId}</strong> <span className="muted small">{r.room}</span></span>
+                        <span className="oh-nums">{k === 'differ' ? <>MC {r.mc} · here <strong>{r.app}</strong></> : k === 'onlyMc' ? `MC ${r.mc}` : `here ${r.app}`}</span>
+                      </button>
+                    </li>
+                  ))}
+                  {list.length > 200 && <li className="muted">…and {list.length - 200} more</li>}
+                </ul>
+              </details>
+            ))}
+            <p className="muted small">Nothing is changed. Stockrooms match by the IDs in Settings → Maintenance Connection.</p>
+            <button className="btn wide" onClick={() => setOh(undefined)}>Done</button>
           </div>
         </div>
       )}

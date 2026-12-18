@@ -34,6 +34,9 @@ export type Route =
   | { name: 'vendors' }
   | { name: 'vendor'; name2: string }
   | { name: 'shelf'; cage: string; loc: string }
+  | { name: 'putaway'; cage?: string }
+  | { name: 'mccheck' }
+  | { name: 'loctidy' }
 
 function parse(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#/, '').split('?')
@@ -44,6 +47,9 @@ function parse(hash: string): Route {
   if (a === 'part' && b) return { name: 'part', id: b }
   if (a === 'edit' && b) return { name: 'edit', id: b }
   if (a === 'new') return { name: 'new', cage: q.get('cage') ?? undefined, loc: q.get('loc') ?? undefined, fill: q.get('fill') === '1', machine: q.get('machine') ?? undefined }
+  if (a === 'tidy' && b === 'loc') return { name: 'loctidy' }
+  if (a === 'mccheck') return { name: 'mccheck' }
+  if (a === 'putaway') return { name: 'putaway', cage: q.get('cage') ?? undefined }
   if (a === 'equipment') return { name: 'equipment' }
   if (a === 'converter') return { name: 'converter' }
   if (a === 'lube') return { name: 'lube' }

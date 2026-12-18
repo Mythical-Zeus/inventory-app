@@ -14,6 +14,7 @@ import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 import { allCategories, guessCategory } from '../lib/categories'
 import { standardize } from '../lib/describe'
+import { itemName } from '../lib/mc'
 
 const UNITS = ['EA', 'PR', 'SET', 'KIT', 'BOX', 'PK', 'RL', 'FT', 'IN', 'M', 'LB', 'GAL', 'QT', 'OZ', 'TUBE', 'CAN']
 
@@ -149,6 +150,7 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
       altNumbers: splitAlts(part.altNumbers).join('; '),
       specUrl: (part.specUrl ?? '').trim(),
       useBy: part.useBy || undefined,
+      mc: part.mc && Object.keys(part.mc).length ? Object.fromEntries(Object.entries(part.mc).map(([k, v]) => [k, ['ItemName', 'ClassificationID', 'CategoryID'].includes(k) ? v.trim().toUpperCase() : v.trim()]).filter(([, v]) => v)) : undefined,
       category: (part.category ?? '').trim() || undefined,
       quantity: Number.isFinite(part.quantity) ? Math.max(0, part.quantity) : 0,
     }
@@ -344,6 +346,8 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
           </div>
         </details>
 
+        <McFields part={part} onChange={(mc) => set('mc', mc)} />
+
         {!id && (
           <button type="submit" className="btn wide" disabled={busy} onClick={() => (addAnother.current = true)}>
             Save &amp; add another on this shelf
@@ -430,5 +434,33 @@ function UseByField({ value, onChange }: { value: string; onChange: (v: string) 
         </div>
       )}
     </div>
+  )
+}
+
+/** The Maintenance Connection names for this item. Blank = worked out at export (shown greyed). */
+function McFields({ part, onChange }: { part: Part; onChange: (mc: Part['mc']) => void }) {
+  const mc = part.mc ?? {}
+  const name = itemName(part)
+  const cat = part.category?.trim().toUpperCase() || name
+  const set = (k: string, v: string) => {
+    const next = { ...mc, [k]: v }
+    if (!v.trim()) delete next[k]
+    onChange(Object.keys(next).length ? next : undefined)
+  }
+  const fields: [string, string, string][] = [['ItemName', 'Item name', name], ['ClassificationID', 'Classification', mc.CategoryID || cat], ['CategoryID', 'MC category', cat]]
+  const extra = Object.entries(mc).filter(([k]) => !fields.some(([f]) => f === k))
+  return (
+    <details className="more-fields mc-fields" open={!!(mc.ItemName || mc.ClassificationID || mc.CategoryID)}>
+      <summary>Maintenance Connection (optional)</summary>
+      <div className="form">
+        <p className="muted small">Leave blank to use what's shown in grey when exporting.</p>
+        {fields.map(([k, label, ph]) => (
+          <label key={k}>{label}
+            <input value={mc[k] ?? ''} onChange={(e) => set(k, e.target.value)} placeholder={ph} autoCapitalize="characters" autoCorrect="off" spellCheck={false} aria-label={`MC ${label}`} />
+          </label>
+        ))}
+        {extra.length > 0 && <p className="muted small">Also kept from MC: {extra.map(([k, v]) => `${k} ${v}`).join(' · ')}</p>}
+      </div>
+    </details>
   )
 }

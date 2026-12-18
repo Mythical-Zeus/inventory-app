@@ -29,6 +29,8 @@ export interface Settings {
   countPlan?: CountPlan
   /** Maintenance Connection StockRoomID for each cage (blank = the cage name). */
   mcStockrooms?: Partial<Record<Cage, string>>
+  /** When the last Maintenance Connection file was made (for "only changes"). */
+  lastMcExportAt?: number
 }
 
 import type { CountPlan } from './plan'

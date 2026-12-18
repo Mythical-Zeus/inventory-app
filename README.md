@@ -36,6 +36,7 @@ No paid services. All data lives on the phone; the master CSV syncs with Google 
 | Use-by dates (typed, or from a cure date like 2Q24 plus shelf life) with a Shelf life list; motor full-load amps (NEC tables), fuse ID by size, bolt torque by size, grade and lube | ✅ |
 | Lube points per machine (where, oil or grease, amount, how often, linked to the stocked lubricant) and a lube chart by lubricant; voice search on the Parts list (“half inch NPT elbow”) | ✅ |
 | Maintenance Connection: export the import template's Inventory and InventoryStockrooms tabs as .xlsx (ItemID = Part #, one stockroom row per cage, StockRoomIDs set per cage), and import an MC Inventory tab into the app | ✅ |
+| Put-away mode (pick a shelf, tap parts); shelf-name tidy (A-1 / A-01 / a1); MC readiness check, MC names on each part, changes-only MC export, photos named for MC, and an MC on-hand comparison | ✅ |
 
 Out of scope: check-in/out, low-stock alerts, reorder lists, POs, receiving, cost, reports, work orders, multiple users.
 

@@ -124,3 +124,12 @@ Things that can only be tested on the real phone. Note anything that fails and s
 75. [ ] **Import the MC template:** save the MC import template to the phone. More → Import & export → **Import MC Inventory tab…**, pick the file, choose the cage the 69 items go in, tap Import. They arrive with quantity 0 and no shelf: Clean-up → **No location** lists them to place and count.
 76. [ ] **Stockroom IDs:** Settings → **Maintenance Connection**: type the StockRoomID MC uses for each cage (leave blank to use the cage name).
 77. [ ] **Export for MC:** Import & export → **Export MC file (.xlsx)**. Open it in Excel: Inventory has one row per Part #, InventoryStockrooms one row per Part # per cage with bins, on-hand and last counted date. Parts with no Part # and obsolete parts are left out (the message says how many).
+
+## Added in 0.25.0
+78. [ ] **Put away:** More → **Put away**. Pick the cage, type the shelf (or pick one from the list), then tap each part that sits there. Undo on the message. **All in cage** lets you move parts that already have a shelf.
+79. [ ] **Ready for MC?:** Import & export → **Ready for MC?** (also in Clean-up) lists parts with no Part #, and Part #s with two descriptions or two units. Tap one to fix it.
+80. [ ] **MC names:** edit a part → **Maintenance Connection (optional)**. The grey text is what the export will use; type to override Item name, Classification or MC category.
+81. [ ] **Only changes:** after one MC export, Import & export shows **Only changes (N items)** for items added, edited or counted since.
+82. [ ] **Photos for MC:** Import & export → **Photos for MC (.zip)**. Each photo is named like the Photo column in the MC file.
+83. [ ] **Shelf names:** Clean-up → **Shelf names** lists shelves typed more than one way (A-1, A-01, a1). Pick the spelling to keep, tap Move. Undo on the message.
+84. [ ] **Compare with MC on-hand:** once MC has stock, export its InventoryStockrooms tab, then Import & export → **Compare with MC on-hand…**. Lists items where MC and the phone disagree. Nothing is changed.

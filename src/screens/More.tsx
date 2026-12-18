@@ -13,10 +13,12 @@ export function More() {
     return { all: ds.length, expired: ds.filter((d) => d < 0).length, soon: ds.filter((d) => d >= 0 && d <= 30).length }
   }, [])
   const lubeCount = useLiveQuery(() => db.lube.count(), [])
+  const unplaced = useLiveQuery(() => db.parts.filter((p) => !p.obsolete && !p.location.trim()).count(), [])
   const rows: { icon: string; title: string; sub: string; to: string }[] = [
     { icon: 'qr', title: 'Labels', sub: 'Parts, shelves and machines · Avery 5160', to: '/labels' },
     { icon: 'list', title: 'To-do', sub: open ? `${open} open` : 'Nothing open', to: '/todo' },
     { icon: 'clock', title: 'Shelf life', sub: !life?.all ? 'Use-by dates for seals, O-rings, adhesives…' : life.expired || life.soon ? [life.expired && `${life.expired} expired`, life.soon && `${life.soon} within 30 days`].filter(Boolean).join(' · ') : `${life.all} dated, none due soon`, to: '/shelflife' },
+    { icon: 'box', title: 'Put away', sub: unplaced ? `${unplaced.toLocaleString()} part${unplaced === 1 ? '' : 's'} with no shelf` : 'Every part has a shelf', to: '/putaway' },
     { icon: 'broom', title: 'Clean-up', sub: 'Missing photos, locations, labels · duplicates', to: '/cleanup' },
     { icon: 'truck', title: 'Vendors', sub: vendors ? `${vendors} vendor${vendors === 1 ? '' : 's'}` : 'None yet', to: '/vendors' },
     { icon: 'search', title: 'Size lookup', sub: 'Bearings, belts, seals, chain, motor frames, threads, fittings · search by size', to: '/sizes' },

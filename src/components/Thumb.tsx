@@ -24,6 +24,7 @@ export function Thumb({ partId, hasPhoto, size = 'sm' }: { partId: string; hasPh
 }
 
 const paths: Record<string, string> = {
+  alert: 'M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z',
   box: 'M21 8 12 3 3 8v8l9 5 9-5V8Zm-9-5v0M3 8l9 5 9-5M12 13v8',
   search: 'm21 21-4.3-4.3M11 18a7 7 0 1 1 0-14 7 7 0 0 1 0 14Z',
   plus: 'M12 5v14M5 12h14',

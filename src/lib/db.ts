@@ -46,6 +46,8 @@ export interface Part {
   useBy?: string
   /** Maintenance Connection columns the app has no field for (ItemName, ClassificationID, LastOrderPrice…), kept from an MC sheet so they go back out unchanged. */
   mc?: Record<string, string>
+  /** Values of the user's own columns in the Drive CSV (ones the app has no field for), kept so the columns survive sync. */
+  extra?: Record<string, string>
   createdAt: number
   updatedAt: number
 }

@@ -40,6 +40,8 @@ export interface Settings {
   driveBackup?: boolean
   /** When the last backup went to Drive. */
   driveBackupAt?: number
+  /** The user's own columns in the Drive CSV, in order (written after the app's columns). */
+  extraColumns?: string[]
   /** Ask for a second count when off by more than this % (0 = any difference, -1 = never). */
   recountOver: number
   /** Count every shelf in these cages by a date (see lib/plan). */

@@ -1,6 +1,14 @@
 /** Shown once on the Parts tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.30.0',
+    items: [
+      'Columns you add to the CSV on the PC are kept by Drive sync, and shown on each part’s page',
+      'If the CSV on Drive is emptied, the app always asks before removing anything',
+      'Drive sync is safer: a CSV missing its ID column is refused, and a failed upload can no longer double new parts or lose the Undo',
+    ],
+  },
+  {
     v: '0.29.0',
     items: [
       'A dot on the More tab shows Drive sync: green in sync, amber waiting, red needs you',

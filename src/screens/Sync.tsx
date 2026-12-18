@@ -15,7 +15,8 @@ const LABEL: Partial<Record<keyof CsvPart, string>> = {
 const WHY: Record<Conflict['why'], string> = {
   both: 'Changed on this phone and on the PC since the last sync.',
   excel: 'Changed on the PC, and it looks like Excel rewrote a value (a date or 1.2E+11 in place of a number).',
-  gone: 'Deleted on the PC. So many were deleted at once that the app is asking first.',
+  gone: 'Deleted on the PC. Many (or all) were deleted at once, or a part with the same Part # was added back, so the app is asking first.',
+  added: 'Added on the PC while others were deleted (were IDs changed or cleared on the PC?). The app is asking first.',
 }
 
 /** Parts changed in both places: both versions side by side, the user picks one of each. */

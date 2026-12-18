@@ -163,3 +163,6 @@ Things that can only be tested on the real phone. Note anything that fails and s
 108. [ ] **MC copy in Drive:** export the MC file. The message ends "Copy in Drive", and Drive has **Inventory App › MC exports** with the file.
 109. [ ] **Backup to Drive:** tap **Back up to Drive now** on Wi-Fi. Drive gets **Inventory App › Backups** with a .zip (this checks large uploads work on the real Google). Then switch on **Weekly backup to Drive**.
 110. [ ] **Check before MC:** count a part well off its on-hand, then export the MC file. It shows the part first; **They're right: export** carries on.
+111. [ ] **Your own column:** on the PC, add a column (like **Bin Notes**) to the Drive CSV, fill a few cells, upload as a new version. After a sync, a part's page shows it. Change a part on the phone, sync, and the column is still in the Drive file.
+112. [ ] **Emptied CSV:** (test copy only) upload a version with just the header row. The app asks before removing anything; **All: this phone** puts everything back in Drive.
+113. [ ] **No ID column:** rename the **ID** header on the PC and upload. Sync stops with a message and nothing changes; put the header back and it syncs.

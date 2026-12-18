@@ -16,6 +16,9 @@ module.exports = async function mockGoogle(ctx) {
     // (An upload session link carries its own permission, as on Google: no token needed.)
     if (!path.startsWith('/upload/session/') && !req.headers()['authorization']?.startsWith('Bearer tok')) return route.fulfill({ status: 401, body: '{}' })
     const json = (o, status = 200) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(o) })
+    // Planned failures (tests add them): the first one whose method and path match is used once. { method, path: RegExp, status } or { …, abort: true }
+    const fi = api.failures.findIndex((x) => x.method === m && x.path.test(path + url.search))
+    if (fi >= 0) { const x = api.failures.splice(fi, 1)[0]; return x.abort ? route.abort('connectionreset') : route.fulfill({ status: x.status, contentType: 'application/json', body: '{}' }) }
     const meta = (f) => ({ id: f.id, modifiedTime: f.modifiedTime, trashed: !!f.trashed })
     if (path === '/drive/v3/about') return json({ user: { emailAddress: 'me@example.com' } })
     if (path === '/drive/v3/files' && m === 'GET') {
@@ -64,13 +67,17 @@ module.exports = async function mockGoogle(ctx) {
       if (!f) return json({ error: 'notFound' }, 404)
       if (m === 'PATCH' && !fm[1]) { Object.assign(f, JSON.parse(req.postData() || '{}')); return json(meta(f)) } // metadata, e.g. { trashed: true }
       if (m === 'PATCH') { if (api.slowMs) await new Promise((r) => setTimeout(r, api.slowMs)); f.content = req.postData(); f.modifiedTime = stamp(); return json(meta(f)) }
-      if (url.searchParams.get('alt') === 'media') return route.fulfill({ status: 200, contentType: 'text/csv', body: f.content })
+      if (url.searchParams.get('alt') === 'media') { await route.fulfill({ status: 200, contentType: 'text/csv', body: f.content }); if (api.afterRead) { const cb = api.afterRead; api.afterRead = undefined; cb() } return }
       return json(meta(f))
     }
     return json({ error: 'unhandled ' + m + ' ' + path }, 500)
   })
   const api = {
     slowMs: 0, files, calls, uploads: [],
+    /** Planned one-off failures, see above. */
+    failures: [],
+    /** Called once, right after the next time the CSV's content is read (e.g. to save a new version "on the PC" mid-sync). */
+    afterRead: undefined,
     /** Live (not binned) files in the folder named `name`. */
     inFolder(name) { const d = [...files.values()].find((f) => f.mime === 'folder' && f.name === name && !f.trashed); return d ? [...files.values()].filter((f) => !f.trashed && f.parents?.includes(d.id)) : [] },
     csv: () => [...files.values()].find((f) => f.mime === 'csv' && !f.trashed),

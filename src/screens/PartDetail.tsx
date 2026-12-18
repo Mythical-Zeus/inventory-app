@@ -78,6 +78,8 @@ export function PartDetail({ id }: { id: string }) {
     ['Notes', part.notes],
     ['Vendor part #', part.vendorPn ?? ''],
     ['Lead time', part.leadTime ?? ''],
+    // The user's own columns from the Drive CSV (edited on the PC).
+    ...(settings.extraColumns ?? []).map((c): [string, string] => [c, part.extra?.[c] ?? '']),
     ['ID', part.id],
   ]
 

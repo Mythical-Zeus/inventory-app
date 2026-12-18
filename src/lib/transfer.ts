@@ -34,7 +34,9 @@ export function partToRow(p: Part, s: Settings): (string | number)[] {
 export function partsToCsv(parts: Part[], s: Settings): string {
   rememberCageNames(s)
   const sorted = [...parts].sort((a, b) => a.cage.localeCompare(b.cage) || a.location.localeCompare(b.location, undefined, { numeric: true }) || a.partNumber.localeCompare(b.partNumber, undefined, { numeric: true }))
-  return toCsv([[...COLUMNS], ...sorted.map((p) => partToRow(p, s))])
+  // The user's own columns (from the Drive CSV) go after the app's, so they survive every upload.
+  const extra = (s.extraColumns ?? []).filter((c) => !(COLUMNS as readonly string[]).includes(c))
+  return toCsv([[...COLUMNS, ...extra], ...sorted.map((p) => [...partToRow(p, s), ...extra.map((c) => p.extra?.[c] ?? '')])])
 }
 
 export async function exportCsvBlob(s: Settings): Promise<Blob> {
@@ -50,9 +52,11 @@ export interface ParsedCsv {
   /** Fields that have a column in the file. Fields without one keep their current value. */
   present: Field[]
   /** `keep`: columns left blank on this row that should not overwrite an existing part (quantity, unit). */
-  rows: { line: number; part: CsvPart; hadId: boolean; keep?: Field[] }[]
+  rows: { line: number; part: CsvPart; hadId: boolean; keep?: Field[]; extras?: Record<string, string> }[]
   errors: RowError[]
   missingColumns: string[]
+  /** Columns the app has no field for (the user's own), in file order. */
+  extraColumns?: string[]
 }
 
 /** Notes the cage names going into a file, so it still reads after a cage is renamed. */
@@ -78,6 +82,9 @@ export function parsePartsCsv(text: string, s: Settings): ParsedCsv {
 
   const header = table[0].map((h) => ALIASES[headerKey(h)])
   const has = new Set(header.filter(Boolean))
+  // The user's own columns: named, not one the app knows, first of each name.
+  const extraAt = table[0].map((h, i) => [h.trim(), i] as const).filter(([h, i]) => h && !header[i])
+    .filter(([h], k, all) => all.findIndex(([x]) => x.toLowerCase() === h.toLowerCase()) === k)
   const missingColumns = (['partNumber', 'cage'] as Field[]).filter((f) => !has.has(f)).map((f) => COLUMNS.find((c) => FIELD_OF[c] === f)!)
   if (missingColumns.length) return { present: [], rows: [], errors: [], missingColumns }
 
@@ -121,9 +128,10 @@ export function parsePartsCsv(text: string, s: Settings): ParsedCsv {
     seen.add(part.id)
     // A blank quantity or unit means "not filled in", not 0 / EA, for a part that already exists.
     const keep = ([['quantity', qtyText], ['uom', get('uom')]] as [Field, string][]).filter(([, v]) => v === '').map(([f]) => f)
-    rows.push({ line, part, hadId: !!id, keep })
+    const extras = Object.fromEntries(extraAt.map(([h, i]) => [h, (cells[i] ?? '').trim()]).filter(([, v]) => v))
+    rows.push({ line, part, hadId: !!id, keep, ...(extraAt.length ? { extras } : {}) })
   })
-  return { present: [...has] as Field[], rows, errors, missingColumns }
+  return { present: [...has] as Field[], rows, errors, missingColumns, extraColumns: extraAt.map(([h]) => h) }
 }
 
 export const FIELDS: Exclude<Field, 'id'>[] = ['partNumber', 'description', 'manufacturer', 'mfrPartNumber', 'cage', 'location', 'quantity', 'uom', 'notes', 'whereUsed', 'vendor', 'vendorPn', 'leadTime', 'altNumbers', 'critical', 'specUrl', 'obsolete', 'category']

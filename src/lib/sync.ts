@@ -15,14 +15,18 @@ import { setPartMachinesByNames } from './machines'
 import { getSettings, updateSettings, type Settings } from './settings'
 import { csvFieldsOf, EXCEL_DATE, EXCEL_SCI, FIELDS, parsePartsCsv, partsToCsv, sameCsvFields, type CsvPart } from './transfer'
 import { machineNames } from './db'
+import { parseCsv, toCsv } from './csv'
 import { toast } from './toast'
 
-export interface Conflict { id: string; why: 'both' | 'excel' | 'gone'; base?: CsvPart; phone?: CsvPart; drive?: CsvPart }
+export interface Conflict { id: string; why: 'both' | 'excel' | 'gone' | 'added'; base?: CsvPart; phone?: CsvPart; drive?: CsvPart }
 export interface SyncPlan {
   add: CsvPart[]
   update: { before: Part; after: CsvPart }[]
   remove: string[]
   conflicts: Conflict[]
+  /** The user's own columns in the Drive file, and each row's values in them (by ID). The PC owns these: Drive's always win. */
+  extraColumns?: string[]
+  extras?: Map<string, Record<string, string>>
 }
 
 const eq = (a?: CsvPart, b?: CsvPart) => (!a && !b) || (!!a && !!b && sameCsvFields(a, b))
@@ -33,10 +37,26 @@ export function planSync(baseText: string | undefined, driveText: string, parts:
   const parsed = parsePartsCsv(driveText, s)
   if (parsed.missingColumns.length) throw new Error(`The CSV on Drive is missing the column${parsed.missingColumns.length > 1 ? 's' : ''} ${parsed.missingColumns.join(', ')}. Fix it on the PC (or put the column back), then sync again.`)
   if (parsed.errors.length) throw new Error(`The CSV on Drive has rows the app can't read (${parsed.errors.slice(0, 3).map((e) => `row ${e.line}: ${e.message}`).join('; ')}${parsed.errors.length > 3 ? '…' : ''}). Fix them on the PC, then sync again. Nothing was changed.`)
+  // Without IDs every row would look new and every part deleted on the PC (losing photos, counts and history).
+  if (!parsed.present.includes('id')) throw new Error('The CSV on Drive has no ID column. Put the ID column back (it must stay the first column, named ID), then sync again. Nothing was changed.')
   const base = new Map<string, CsvPart>()
   if (baseText) for (const r of parsePartsCsv(baseText, s).rows) base.set(r.part.id, r.part)
   const up = (id: string) => id.toUpperCase()
   const phone = new Map(parts.map((p) => [up(p.id), csvFieldsOf(p)]))
+  // A row added on the PC with no ID gets one from its contents, the same every time this file is read, so a sync
+  // that stops before the ID is written back to Drive doesn't add the row again next time.
+  const taken = new Set([...base.keys(), ...parsed.rows.filter((r) => r.hadId).map((r) => r.part.id)])
+  const twins = new Map<string, number>()
+  for (const r of parsed.rows) {
+    if (r.hadId) continue
+    const key = JSON.stringify(FIELDS.map((f) => r.part[f]))
+    const n = twins.get(key) ?? 0
+    twins.set(key, n + 1)
+    let id = stableId(`${key}#${n}`)
+    for (let salt = 1; taken.has(id); salt++) id = stableId(`${key}#${n}#${salt}`)
+    taken.add(id)
+    r.part.id = id
+  }
   const drive = new Map<string, CsvPart>()
   for (const { part, keep } of parsed.rows) {
     const ref = phone.get(part.id) ?? base.get(part.id)
@@ -69,12 +89,45 @@ export function planSync(baseText: string | undefined, driveText: string, parts:
     }
     plan.conflicts.push({ id, why: 'both', base: b, phone: p, drive: d })
   }
-  // A PC edit that would delete a big share of the parts is asked about, not done.
-  if (plan.remove.length > 20 && plan.remove.length > parts.length / 4) {
+  plan.extraColumns = parsed.extraColumns ?? []
+  plan.extras = new Map(parsed.rows.map((r) => [r.part.id, r.extras ?? {}]))
+  // A PC edit that would delete a big share of the parts, or every part (an emptied file), is asked about, not done.
+  if ((plan.remove.length > 20 && plan.remove.length > parts.length / 4) || (plan.remove.length && plan.remove.length >= parts.length)) {
     for (const id of plan.remove) plan.conflicts.push({ id, why: 'gone', base: base.get(up(id)), phone: phone.get(up(id)) })
     plan.remove = []
+    // Many deleted and new ones added at once is how changed or cleared IDs look: ask about the new rows too,
+    // so keeping this phone's parts doesn't also add the PC's copies of them.
+    for (const d of plan.add) plan.conflicts.push({ id: d.id, why: 'added', drive: d })
+    plan.add = []
+  }
+  // A part "deleted" on the PC and one "added" there with the same Part # and cage is one part whose ID was lost
+  // (cleared or retyped in Excel): ask, rather than delete it (photos, counts, history) and add a copy.
+  const key = (c?: { partNumber: string; cage: string }) => (c?.partNumber.trim() ? c.partNumber.trim().toUpperCase() + '|' + c.cage : '')
+  const removedKey = (id: string) => key(phone.get(up(id)))
+  const addedKeys = new Set(plan.add.map(key).filter(Boolean))
+  const lost = new Set(plan.remove.map(removedKey).filter((k) => k && addedKeys.has(k)))
+  if (lost.size) {
+    for (const id of plan.remove.filter((id) => lost.has(removedKey(id)))) plan.conflicts.push({ id, why: 'gone', base: base.get(up(id)), phone: phone.get(up(id)) })
+    for (const d of plan.add.filter((d) => lost.has(key(d)))) plan.conflicts.push({ id: d.id, why: 'added', drive: d })
+    plan.remove = plan.remove.filter((id) => !lost.has(removedKey(id)))
+    plan.add = plan.add.filter((d) => !lost.has(key(d)))
   }
   return plan
+}
+
+/** An ID in newId()'s format (12 upper-case base-36 characters) made from `text`: the same text gives the same ID. */
+function stableId(text: string): string {
+  // cyrb53: a small 53-bit string hash; 48 of its bits become the 6 bytes newId() would have drawn.
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i)
+    h1 = Math.imul(h1 ^ c, 2654435761)
+    h2 = Math.imul(h2 ^ c, 1597334677)
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909)
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909)
+  const bytes = [h1 >>> 24, (h1 >>> 16) & 255, (h1 >>> 8) & 255, h1 & 255, (h2 >>> 8) & 255, h2 & 255]
+  return bytes.map((b) => b.toString(36).padStart(2, '0')).join('').toUpperCase()
 }
 
 // ---------- Copies of files in Drive ----------
@@ -215,6 +268,8 @@ async function run(choices?: Record<string, 'phone' | 'drive'>): Promise<void> {
   if (!s.driveOn) return
   if (!signedIn()) { set({ status: 'signin' }); return }
   set({ ...state, status: 'syncing', message: undefined })
+  // Parts this run deleted because the PC deleted them, across every attempt: Undo is offered for them however the run ends.
+  const removed: DeletedPart[] = []
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
       const file = await findMaster(s.driveFileId)
@@ -240,7 +295,8 @@ async function run(choices?: Record<string, 'phone' | 'drive'>): Promise<void> {
         set({ status: 'conflicts', conflicts: plan.conflicts })
         return
       }
-      const removed = await applyToPhone(plan, choices)
+      removed.push(...(await applyToPhone(plan, choices)))
+      await applyExtras(plan)
       snapAt = Date.now() - 1
       const text = partsToCsv(await db.parts.toArray(), getSettings())
       // (Browsers drop the BOM when reading a file, so compare without it.)
@@ -251,10 +307,10 @@ async function run(choices?: Record<string, 'phone' | 'drive'>): Promise<void> {
         if (now.modifiedTime !== file.modifiedTime) { choices = undefined; continue }
         const wrote = await writeFile(file.id, text)
         await saveBase(text)
-        done(file.id, wrote.modifiedTime, snapAt, removed)
+        done(file.id, wrote.modifiedTime, snapAt)
       } else {
         await saveBase(text)
-        done(file.id, file.modifiedTime, snapAt, removed)
+        done(file.id, file.modifiedTime, snapAt)
       }
       return
     }
@@ -262,20 +318,34 @@ async function run(choices?: Record<string, 'phone' | 'drive'>): Promise<void> {
   } catch (e) {
     if (e instanceof NeedSignIn) set({ status: 'signin' })
     else set({ status: 'error', message: (e as Error).message })
+  } finally {
+    // Also when the upload failed or the run started over: the deletions on the phone have already happened.
+    if (removed.length) {
+      toast(`Drive sync removed ${removed.length} part${removed.length === 1 ? '' : 's'} deleted on the PC`, {
+        label: 'Undo',
+        run: async () => { for (const d of removed) await restorePart(d); await forgetInBase(removed.map((d) => d.part.id)); syncNow() },
+      }, 12000)
+    }
   }
 }
 
-function done(fileId: string, modified: string, snapAt: number, removed: DeletedPart[] = []) {
+/** Drops parts from the last synced copy, so parts brought back by Undo count as phone changes (sent to Drive), not as PC deletions to apply again. */
+async function forgetInBase(ids: string[]) {
+  const text = await readBase()
+  if (!text) return
+  const rows = parseCsv(text)
+  const col = rows[0]?.indexOf('ID') ?? -1
+  if (col === -1) return
+  const drop = new Set(ids.map((id) => id.toUpperCase()))
+  const kept = rows.filter((r, i) => i === 0 || !drop.has((r[col] ?? '').trim().toUpperCase()))
+  if (kept.length < rows.length) await saveBase(toCsv(kept))
+}
+
+function done(fileId: string, modified: string, snapAt: number) {
   pending = undefined
   updateSettings({ driveFileId: fileId, driveModified: modified, lastSyncAt: snapAt, lastExportAt: Date.now() })
   set({ status: 'idle' })
   if (hasLocalChanges()) { clearTimeout(timer); timer = setTimeout(() => void syncNow(), 3000) }
-  if (removed.length) {
-    toast(`Drive sync removed ${removed.length} part${removed.length === 1 ? '' : 's'} deleted on the PC`, {
-      label: 'Undo',
-      run: async () => { for (const d of removed) await restorePart(d); syncNow() },
-    }, 12000)
-  }
 }
 
 /** Drive's changes onto the phone (plus conflicts the user gave to Drive). Returns deleted parts, for undo. */
@@ -313,6 +383,28 @@ async function applyToPhone(plan: SyncPlan, choices?: Record<string, 'phone' | '
     removed: removed.map(({ part: p }) => ({ id: p.id, pn: p.partNumber, desc: p.description })),
   })
   return removed
+}
+
+/** The user's own CSV columns: take the Drive file's column list and every row's values from it. */
+async function applyExtras(plan: SyncPlan) {
+  const cols = plan.extraColumns ?? []
+  if ((getSettings().extraColumns ?? []).join('\n') !== cols.join('\n')) updateSettings({ extraColumns: cols })
+  const same = (a: Record<string, string> = {}, b: Record<string, string> = {}) => cols.every((c) => (a[c] ?? '') === (b[c] ?? '')) && Object.keys(a).every((k) => cols.includes(k))
+  const changes: { id: string; extra: Record<string, string> | undefined }[] = []
+  for (const p of await db.parts.toArray()) {
+    const want = plan.extras?.get(p.id.toUpperCase())
+    if (!want) {
+      // Not in the Drive file (new on this phone): just drop values of columns that no longer exist.
+      if (p.extra && !same(Object.fromEntries(Object.entries(p.extra).filter(([k]) => cols.includes(k))), p.extra)) changes.push({ id: p.id, extra: Object.fromEntries(Object.entries(p.extra).filter(([k]) => cols.includes(k))) })
+      continue
+    }
+    if (!same(p.extra, want)) changes.push({ id: p.id, extra: Object.keys(want).length ? want : undefined })
+  }
+  if (!changes.length) return
+  const now = Date.now()
+  await withReason('Drive sync', () => db.transaction('rw', db.parts, db.history, async () => {
+    for (const c of changes) await db.parts.update(c.id, { extra: c.extra, updatedAt: now })
+  }))
 }
 
 /** The user's picks for every conflict ('phone' or 'drive'), then the rest of the sync. */

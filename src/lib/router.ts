@@ -13,6 +13,7 @@ export type Route =
   | { name: 'labels'; ids?: string[] }
   | { name: 'data' }
   | { name: 'scan' }
+  | { name: 'shelf'; cage: string; loc: string }
 
 function parse(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#/, '').split('?')
@@ -24,6 +25,7 @@ function parse(hash: string): Route {
   if (a === 'settings') return { name: 'settings' }
   if (a === 'data') return { name: 'data' }
   if (a === 'scan') return { name: 'scan' }
+  if (a === 'shelf' && b && c !== undefined) return { name: 'shelf', cage: b, loc: c }
   if (a === 'count' && b && c === 'done') return { name: 'runSummary', id: b }
   if (a === 'count' && b && c === 'loc' && d !== undefined) return { name: 'loc', id: b, loc: d }
   if (a === 'count' && b) return { name: 'run', id: b }

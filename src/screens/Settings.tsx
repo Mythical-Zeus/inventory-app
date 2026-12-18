@@ -2,6 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { Icon } from '../components/Thumb'
 import { CAGES, db, requestPersistentStorage, type Cage } from '../lib/db'
+import { shareOrDownload } from '../lib/files'
+import { buildAlignmentPdf } from '../lib/labels'
 import { back, go } from '../lib/router'
 import { updateSettings, useSettings } from '../lib/settings'
 
@@ -49,6 +51,24 @@ export function Settings() {
         </div>
       </div>
 
+      <div className="card toggle-row">
+        <div>
+          <strong>Glove mode</strong>
+          <span className="muted small block">Bigger text and buttons everywhere</span>
+        </div>
+        <button className={`switch ${s.glove ? 'on' : ''}`} role="switch" aria-checked={s.glove} aria-label="Glove mode" onClick={() => updateSettings({ glove: !s.glove })}><span /></button>
+      </div>
+
+      <h2 className="section-title">Label printing</h2>
+      <div className="card stack">
+        <p className="muted small">If labels print slightly off the Avery sheet, nudge them here (1/32" steps). Print the test sheet on plain paper and hold it against a label sheet up to the light.</p>
+        <Nudge label="Right / left" value={s.labelDx} onChange={(v) => updateSettings({ labelDx: v })} plus="right" minus="left" />
+        <Nudge label="Down / up" value={s.labelDy} onChange={(v) => updateSettings({ labelDy: v })} plus="down" minus="up" />
+        <button className="btn wide" onClick={async () => shareOrDownload(await buildAlignmentPdf({ dx: s.labelDx, dy: s.labelDy }), 'label-alignment-test.pdf', 'Alignment test')}>
+          Print alignment test sheet
+        </button>
+      </div>
+
       <h2 className="section-title">Cage names</h2>
       <div className="card form">
         {CAGES.map((c) => (
@@ -79,6 +99,23 @@ export function Settings() {
         </div>
       </div>
       <p className="footnote">Version {__APP_VERSION__}</p>
+    </div>
+  )
+}
+
+const STEP = 1 / 32
+function Nudge({ label, value, onChange, plus, minus }: { label: string; value: number; onChange: (v: number) => void; plus: string; minus: string }) {
+  const n = Math.round(value / STEP)
+  const text = n === 0 ? 'No change' : `${Math.abs(n)}/32" ${n > 0 ? plus : minus}`
+  const set = (k: number) => onChange(Math.max(-8, Math.min(8, k)) * STEP)
+  return (
+    <div className="nudge">
+      <span className="muted">{label}</span>
+      <div className="nudge-ctl">
+        <button className="qty-btn small" onClick={() => set(n - 1)} aria-label={`Move ${minus}`}><Icon name="minus" size={20} /></button>
+        <span className="nudge-val">{text}</span>
+        <button className="qty-btn small" onClick={() => set(n + 1)} aria-label={`Move ${plus}`}><Icon name="plus" size={20} /></button>
+      </div>
     </div>
   )
 }

@@ -20,45 +20,68 @@ export function partUrl(id: string): string {
   return new URL(`#/part/${encodeURIComponent(id)}`, location.origin + import.meta.env.BASE_URL).href
 }
 
+export function shelfUrl(cage: string, loc: string): string {
+  return new URL(`#/shelf/${cage}/${encodeURIComponent(loc)}`, location.origin + import.meta.env.BASE_URL).href
+}
+
 export interface LabelItem {
   part: Part
   cageLabel: string
+}
+
+export interface ShelfItem {
+  cage: string
+  cageLabel: string
+  location: string
+  count: number
+}
+
+export interface Nudge { dx: number; dy: number }
+
+type JsPdf = import('jspdf').jsPDF
+type QrLib = typeof import('qrcode')
+
+async function newDoc(title: string) {
+  const [{ jsPDF }, QR] = await Promise.all([import('jspdf'), import('qrcode')])
+  const doc = new jsPDF({ unit: 'in', format: 'letter', orientation: 'portrait', compress: true })
+  doc.setProperties({ title })
+  return { doc, QR }
+}
+
+/** Top-left corner of label slot `pos` (adds pages as needed). */
+function slotOrigin(doc: JsPdf, pos: number, n: Nudge): [number, number] {
+  if (pos > 0 && pos % PER_SHEET === 0) doc.addPage()
+  const slot = pos % PER_SHEET
+  return [SHEET.left + (slot % SHEET.cols) * SHEET.pitchX + n.dx, SHEET.top + Math.floor(slot / SHEET.cols) * SHEET.pitchY + n.dy]
+}
+
+function drawQr(doc: JsPdf, QR: QrLib, text: string, x: number, y: number, size: number) {
+  const qr = QR.create(text, { errorCorrectionLevel: 'M' })
+  const n = qr.modules.size
+  const cell = size / (n + 2)
+  doc.setFillColor(0, 0, 0)
+  for (let r = 0; r < n; r++)
+    for (let c = 0; c < n; c++)
+      if (qr.modules.get(r, c)) doc.rect(x + (c + 1) * cell, y + (r + 1) * cell, cell + 0.0005, cell + 0.0005, 'F')
 }
 
 /**
  * Builds the label PDF. `skip` leaves that many positions empty at the start of the
  * first sheet, so a part-used sheet can go back through the printer.
  */
-export async function buildLabelPdf(items: LabelItem[], skip = 0): Promise<Blob> {
-  const [{ jsPDF }, QR] = await Promise.all([import('jspdf'), import('qrcode')])
-  const doc = new jsPDF({ unit: 'in', format: 'letter', orientation: 'portrait', compress: true })
-  doc.setProperties({ title: 'Part labels (Avery 5160)' })
-
+export async function buildLabelPdf(items: LabelItem[], skip = 0, nudge: Nudge = { dx: 0, dy: 0 }): Promise<Blob> {
+  const { doc, QR } = await newDoc('Part labels (Avery 5160)')
   const pad = 0.07
   const qrSize = SHEET.labelH - pad * 2
   const textX = pad + qrSize + 0.08
   const textW = SHEET.labelW - textX - pad
 
   items.forEach((item, i) => {
-    const pos = i + skip
-    if (pos > 0 && pos % PER_SHEET === 0) doc.addPage()
-    const slot = pos % PER_SHEET
-    const x0 = SHEET.left + (slot % SHEET.cols) * SHEET.pitchX
-    const y0 = SHEET.top + Math.floor(slot / SHEET.cols) * SHEET.pitchY
+    const [x0, y0] = slotOrigin(doc, i + skip, nudge)
     const { part, cageLabel } = item
-
-    // QR code as vector squares: sharp at any printer resolution.
-    const qr = QR.create(partUrl(part.id), { errorCorrectionLevel: 'M' })
-    const n = qr.modules.size
-    const quiet = 1 // small quiet zone; the label edge adds the rest
-    const cell = qrSize / (n + quiet * 2)
-    doc.setFillColor(0, 0, 0)
-    for (let r = 0; r < n; r++)
-      for (let c = 0; c < n; c++)
-        if (qr.modules.get(r, c)) doc.rect(x0 + pad + (c + quiet) * cell, y0 + pad + (r + quiet) * cell, cell + 0.0005, cell + 0.0005, 'F')
+    drawQr(doc, QR, partUrl(part.id), x0 + pad, y0 + pad, qrSize)
 
     let y = y0 + pad + 0.02
-    // Part number: bold, shrinks to fit one line.
     const pn = part.partNumber || part.description || part.id
     doc.setFont('helvetica', 'bold')
     let size = 13
@@ -67,7 +90,6 @@ export async function buildLabelPdf(items: LabelItem[], skip = 0): Promise<Blob>
     y += size / 72
     doc.text(fitLine(doc, pn, textW), x0 + textX, y)
 
-    // Description: up to 2 lines.
     if (part.description && part.partNumber) {
       doc.setFont('helvetica', 'normal')
       doc.setFontSize(7.5)
@@ -80,13 +102,52 @@ export async function buildLabelPdf(items: LabelItem[], skip = 0): Promise<Blob>
       })
     }
 
-    // Location along the bottom.
     doc.setFont('helvetica', 'bold')
     doc.setFontSize(8.5)
     const loc = [cageLabel, part.location].filter(Boolean).join('  ·  ')
     doc.text(fitLine(doc, loc, textW), x0 + textX, y0 + SHEET.labelH - pad - 0.03)
   })
+  return doc.output('blob')
+}
 
+/** Shelf/bin labels: QR opens the list of what belongs on that shelf. */
+export async function buildShelfPdf(items: ShelfItem[], skip = 0, nudge: Nudge = { dx: 0, dy: 0 }): Promise<Blob> {
+  const { doc, QR } = await newDoc('Shelf labels (Avery 5160)')
+  const pad = 0.07
+  const qrSize = SHEET.labelH - pad * 2
+  const textX = pad + qrSize + 0.08
+  const textW = SHEET.labelW - textX - pad
+  items.forEach((it, i) => {
+    const [x0, y0] = slotOrigin(doc, i + skip, nudge)
+    drawQr(doc, QR, shelfUrl(it.cage, it.location), x0 + pad, y0 + pad, qrSize)
+    doc.setFont('helvetica', 'bold')
+    let size = 24
+    doc.setFontSize(size)
+    while (size > 9 && doc.getTextWidth(it.location) > textW) doc.setFontSize(--size)
+    doc.text(fitLine(doc, it.location, textW), x0 + textX, y0 + 0.12 + size / 72)
+    doc.setFontSize(9)
+    doc.text(fitLine(doc, it.cageLabel, textW), x0 + textX, y0 + SHEET.labelH - pad - 0.17)
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(7.5)
+    doc.text(`${it.count} part${it.count === 1 ? '' : 's'} · scan for list`, x0 + textX, y0 + SHEET.labelH - pad - 0.03)
+  })
+  return doc.output('blob')
+}
+
+/** Outlines of all 30 labels on plain paper, to hold against a label sheet and check alignment. */
+export async function buildAlignmentPdf(nudge: Nudge): Promise<Blob> {
+  const { doc } = await newDoc('Label alignment test')
+  doc.setLineWidth(0.01)
+  doc.setDrawColor(0, 0, 0)
+  for (let i = 0; i < PER_SHEET; i++) {
+    const [x, y] = slotOrigin(doc, i, nudge)
+    doc.roundedRect(x, y, SHEET.labelW, SHEET.labelH, 0.06, 0.06, 'S')
+    doc.setFontSize(9)
+    doc.text(String(i + 1), x + SHEET.labelW / 2, y + SHEET.labelH / 2 + 0.04, { align: 'center' })
+  }
+  doc.setFontSize(9)
+  const say = (v: number, pos: string, neg: string) => (Math.round(v * 32) === 0 ? `no ${pos}/${neg} shift` : `${Math.abs(Math.round(v * 32))}/32" ${v > 0 ? pos : neg}`)
+  doc.text(`Alignment test · ${say(nudge.dx, 'right', 'left')} · ${say(nudge.dy, 'down', 'up')} · print at 100% / Actual size`, 0.5, 0.3)
   return doc.output('blob')
 }
 

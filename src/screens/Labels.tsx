@@ -3,7 +3,8 @@ import { useDeferredValue, useMemo, useState } from 'react'
 import { TabBar } from '../components/TabBar'
 import { Icon } from '../components/Thumb'
 import { byLocation, CAGES, db, locKey, markLabelled, natural, type Cage, type Part } from '../lib/db'
-import { buildLabelPdf, PER_SHEET, SHEET } from '../lib/labels'
+import { shareOrDownload } from '../lib/files'
+import { buildLabelPdf, buildShelfPdf, PER_SHEET, SHEET, type ShelfItem } from '../lib/labels'
 import { searchParts } from '../lib/search'
 import { cageName, useSettings } from '../lib/settings'
 
@@ -20,7 +21,9 @@ export function Labels({ initialIds }: { initialIds?: string[] }) {
   const [limit, setLimit] = useState(PAGE)
   const [skip, setSkip] = useState(0)
   const [busy, setBusy] = useState(false)
-  const [pdf, setPdf] = useState<{ blob: Blob; url: string; ids: string[] }>()
+  const [pdf, setPdf] = useState<{ blob: Blob; url: string; ids: string[]; count: number }>()
+  const [mode, setMode] = useState<'parts' | 'shelves'>('parts')
+  const [shelfSel, setShelfSel] = useState<Set<string>>(new Set())
   const q = useDeferredValue(query)
 
   const shown = useMemo(() => {
@@ -30,6 +33,23 @@ export function Labels({ initialIds }: { initialIds?: string[] }) {
     if (onlyNew) list = list.filter((p) => !p.labelAt)
     return q.trim() ? searchParts(list, q) : [...list].sort(shelfOrder)
   }, [parts, cage, onlyNew, q])
+
+  const shelves = useMemo(() => {
+    if (!parts) return []
+    const m = new Map<string, ShelfItem>()
+    for (const p of parts) {
+      if (!p.location.trim()) continue
+      const k = `${p.cage}|${p.location.trim()}`
+      const e = m.get(k) ?? { cage: p.cage, cageLabel: cageName(settings, p.cage), location: p.location.trim(), count: 0 }
+      e.count++
+      m.set(k, e)
+    }
+    const t = q.trim().toLowerCase()
+    return [...m.values()]
+      .filter((sh) => (cage === 'all' || sh.cage === cage) && (!t || sh.location.toLowerCase().includes(t)))
+      .sort((a, b) => a.cage.localeCompare(b.cage) || natural(a.location, b.location))
+  }, [parts, cage, q, settings])
+  const shelfKey = (sh: ShelfItem) => `${sh.cage}|${sh.location}`
 
   const allShownSelected = shown.length > 0 && shown.every((p) => selected.has(p.id))
   const toggle = (id: string) =>
@@ -46,17 +66,24 @@ export function Labels({ initialIds }: { initialIds?: string[] }) {
       return n
     })
 
-  const count = selected.size
+  const count = mode === 'parts' ? selected.size : shelfSel.size
   const sheets = Math.ceil((count + skip) / PER_SHEET)
+  const nudge = { dx: settings.labelDx, dy: settings.labelDy }
 
   const make = async () => {
     if (!parts || count === 0) return
     setBusy(true)
     try {
-      const chosen = parts.filter((p) => selected.has(p.id)).sort(shelfOrder)
-      const blob = await buildLabelPdf(chosen.map((p) => ({ part: p, cageLabel: cageName(settings, p.cage) })), skip)
+      let blob: Blob, ids: string[] = []
+      if (mode === 'parts') {
+        const chosen = parts.filter((p) => selected.has(p.id)).sort(shelfOrder)
+        blob = await buildLabelPdf(chosen.map((p) => ({ part: p, cageLabel: cageName(settings, p.cage) })), skip, nudge)
+        ids = chosen.map((p) => p.id)
+      } else {
+        blob = await buildShelfPdf(shelves.filter((sh) => shelfSel.has(shelfKey(sh))), skip, nudge)
+      }
       if (pdf) URL.revokeObjectURL(pdf.url)
-      setPdf({ blob, url: URL.createObjectURL(blob), ids: chosen.map((p) => p.id) })
+      setPdf({ blob, url: URL.createObjectURL(blob), ids, count })
     } catch (e) {
       alert('Could not make the PDF: ' + (e as Error).message)
     } finally {
@@ -69,32 +96,33 @@ export function Labels({ initialIds }: { initialIds?: string[] }) {
 
   const done = async () => {
     if (!pdf) return
-    await markLabelled(pdf.ids)
+    if (pdf.ids.length) await markLabelled(pdf.ids)
     URL.revokeObjectURL(pdf.url)
     setPdf(undefined)
     setSelected(new Set())
+    setShelfSel(new Set())
     setSkip(0)
   }
 
   const share = async () => {
-    if (!pdf) return
-    try {
-      await navigator.share({ files: [new File([pdf.blob], fileName, { type: 'application/pdf' })], title: 'Part labels' })
-    } catch {
-      /* user cancelled */
-    }
+    if (pdf) await shareOrDownload(pdf.blob, fileName, 'Labels')
   }
 
   return (
     <div className="screen with-tabs">
       <header className="topbar">
         <h1>Labels</h1>
-        {count > 0 && <button className="btn ghost small" onClick={() => setSelected(new Set())}>Clear</button>}
+        {count > 0 && <button className="btn ghost small" onClick={() => (mode === 'parts' ? setSelected(new Set()) : setShelfSel(new Set()))}>Clear</button>}
       </header>
+
+      <div className="seg mode-seg">
+        <button className={mode === 'parts' ? 'on' : ''} onClick={() => { setMode('parts'); setSkip(0) }}>Part labels</button>
+        <button className={mode === 'shelves' ? 'on' : ''} onClick={() => { setMode('shelves'); setSkip(0) }}>Shelf labels</button>
+      </div>
 
       <div className="search">
         <Icon name="search" size={20} />
-        <input type="search" placeholder="Find parts to label…" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE) }} autoComplete="off" spellCheck={false} />
+        <input type="search" placeholder={mode === 'parts' ? 'Find parts to label…' : 'Find a shelf / location…'} value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE) }} autoComplete="off" spellCheck={false} />
         {query && <button className="clear" onClick={() => setQuery('')} aria-label="Clear search"><Icon name="x" size={18} /></button>}
       </div>
 
@@ -104,9 +132,43 @@ export function Labels({ initialIds }: { initialIds?: string[] }) {
             {c === 'all' ? 'All' : cageName(settings, c)}
           </button>
         ))}
-        <button className={onlyNew ? 'chip on' : 'chip'} onClick={() => setOnlyNew((v) => !v)}>No label yet</button>
+        {mode === 'parts' && <button className={onlyNew ? 'chip on' : 'chip'} onClick={() => setOnlyNew((v) => !v)}>No label yet</button>}
       </div>
 
+      {mode === 'shelves' && (
+        <>
+          <div className="select-bar">
+            <span className="muted">{shelves.length} shelves</span>
+            {shelves.length > 0 && (
+              <button className="link" onClick={() => setShelfSel((cur) => {
+                const all = shelves.every((sh) => cur.has(shelfKey(sh)))
+                const n = new Set(cur)
+                shelves.forEach((sh) => (all ? n.delete(shelfKey(sh)) : n.add(shelfKey(sh))))
+                return n
+              })}>{shelves.every((sh) => shelfSel.has(shelfKey(sh))) ? 'Unselect shown' : `Select all ${shelves.length}`}</button>
+            )}
+          </div>
+          <ul className="list">
+            {shelves.map((sh) => {
+              const on = shelfSel.has(shelfKey(sh))
+              return (
+                <li key={shelfKey(sh)}>
+                  <button className={`row simple pick ${on ? 'picked' : ''}`} aria-pressed={on} onClick={() => setShelfSel((cur) => { const n = new Set(cur); if (n.has(shelfKey(sh))) n.delete(shelfKey(sh)); else n.add(shelfKey(sh)); return n })}>
+                    <span className="checkbox">{on && <Icon name="check" size={18} />}</span>
+                    <div className="row-main">
+                      <div className="row-title">{sh.location}</div>
+                      <div className="row-meta"><span className="tag">{sh.cageLabel}</span><span>{sh.count} part{sh.count === 1 ? '' : 's'}</span></div>
+                    </div>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          {parts && shelves.length === 0 && <div className="empty"><p>No locations yet.</p><p className="muted">Give parts a location to make shelf labels.</p></div>}
+        </>
+      )}
+
+      {mode === 'parts' && (<>
       <div className="select-bar">
         <span className="muted">{shown.length.toLocaleString()} shown</span>
         {shown.length > 0 && (
@@ -139,6 +201,7 @@ export function Labels({ initialIds }: { initialIds?: string[] }) {
         <button className="btn ghost wide" onClick={() => setLimit((l) => l + PAGE * 2)}>Show more ({(shown.length - limit).toLocaleString()} left)</button>
       )}
       {parts && parts.length === 0 && <div className="empty"><p>No parts yet.</p><p className="muted">Add parts first, then make labels here.</p></div>}
+      </>)}
 
       {count > 0 && !pdf && (
         <div className="label-dock">
@@ -164,11 +227,11 @@ export function Labels({ initialIds }: { initialIds?: string[] }) {
         <div className="sheet-modal" role="dialog" aria-label="Labels ready">
           <div className="sheet-card">
             <h2>Labels ready</h2>
-            <p className="muted">{pdf.ids.length} labels on {sheets} sheet{sheets === 1 ? '' : 's'}. Print at <strong>100% / Actual size</strong>, not "Fit to page".</p>
+            <p className="muted">{pdf.count} labels on {sheets} sheet{sheets === 1 ? '' : 's'}. Print at <strong>100% / Actual size</strong>, not "Fit to page".</p>
             {canShare && <button className="btn primary wide" onClick={share}>Share / Print…</button>}
             <a className={`btn wide ${canShare ? '' : 'primary'}`} href={pdf.url} download={fileName}>Download PDF</a>
-            <button className="btn ghost wide" onClick={done}>Done — mark as labelled</button>
-            <button className="link center" onClick={() => { URL.revokeObjectURL(pdf.url); setPdf(undefined) }}>Back without marking</button>
+            <button className="btn ghost wide" onClick={done}>{pdf.ids.length ? 'Done — mark as labelled' : 'Done'}</button>
+            {pdf.ids.length > 0 && <button className="link center" onClick={() => { URL.revokeObjectURL(pdf.url); setPdf(undefined) }}>Back without marking</button>}
           </div>
         </div>
       )}

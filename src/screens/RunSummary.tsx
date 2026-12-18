@@ -1,6 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Icon } from '../components/Thumb'
 import { byLocation, db, finishRun, locKey, natural } from '../lib/db'
+import { toCsv } from '../lib/csv'
+import { shareOrDownload } from '../lib/files'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 
@@ -24,6 +26,15 @@ export function RunSummary({ id }: { id: string }) {
   if (!data) return <div className="screen" />
   if (!data.run) return <div className="screen"><div className="empty"><p>Count not found.</p></div></div>
   const { run, counted, matched, variances, uncounted, uncountedLocs } = data
+
+  const exportChanges = async () => {
+    const date = new Date(run.finishedAt ?? run.startedAt).toLocaleDateString()
+    const rows: (string | number)[][] = [['Date', 'Cage', 'Location', 'Part Number', 'Description', 'Expected', 'Counted', 'Difference', 'Unit', 'ID']]
+    for (const { c, p } of variances)
+      rows.push([date, cageName(settings, run.cage), c.location, p?.partNumber ?? '', p?.description ?? '', c.expected, c.counted, c.counted - c.expected, p?.uom ?? '', c.partId])
+    const day = new Date(run.finishedAt ?? run.startedAt).toISOString().slice(0, 10)
+    await shareOrDownload(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' }), `count-changes_${cageName(settings, run.cage).replace(/\W+/g, '-')}_${day}.csv`, 'Count changes')
+  }
 
   const finish = async () => {
     await finishRun(run.id)
@@ -75,6 +86,10 @@ export function RunSummary({ id }: { id: string }) {
             })}
           </ul>
         </>
+      )}
+
+      {variances.length > 0 && (
+        <button className="btn wide" onClick={exportChanges}><Icon name="upload" size={18} /> Export changes (CSV)</button>
       )}
 
       {!run.finishedAt && (

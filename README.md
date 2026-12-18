@@ -16,6 +16,7 @@ No paid services. All data lives on the phone; the master CSV syncs with Google 
 | Two-way auto sync of the CSV with Google Drive; conflicts shown side by side to pick | Stage 5 |
 | Camera OCR: read a part # off a nameplate/tag and search for it (on-device, offline after first load) | ✅ |
 | Save & add another, shelf view + sort, recently viewed, backup reminder, undo delete | ✅ |
+| Shelf (bin) QR labels + shelf screen, label print nudge + alignment sheet, variance CSV export, glove mode | ✅ |
 
 Out of scope: check-in/out, low-stock alerts, reorder lists, POs, receiving, cost, reports, work orders, multiple users.
 Later: vendors, personal notes.

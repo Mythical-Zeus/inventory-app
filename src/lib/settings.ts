@@ -8,6 +8,10 @@ export interface Settings {
   lastExportAt?: number
   listSort: 'pn' | 'shelf' | 'qty' | 'recent'
   backupNagUntil?: number
+  /** Label print nudge in inches (+ = right / down). */
+  labelDx: number
+  labelDy: number
+  glove: boolean
   lastBackupAt?: number
 }
 
@@ -17,6 +21,9 @@ const defaults: Settings = {
   cageNames: { '1': 'Cage 1', '2': 'Cage 2', '3': 'Cage 3' },
   lastCage: 'all',
   listSort: 'pn',
+  labelDx: 0,
+  labelDy: 0,
+  glove: false,
 }
 
 let current: Settings = load()
@@ -51,6 +58,7 @@ export function cageName(s: Settings, c: Cage): string {
 
 export function applyTheme(): void {
   document.documentElement.dataset.theme = current.theme
+  document.documentElement.dataset.glove = current.glove ? '1' : ''
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute('content', current.theme === 'dark' ? '#0f1115' : '#f5f6f8')

@@ -14,6 +14,7 @@ import { PartEdit } from './screens/PartEdit'
 import { PartList } from './screens/PartList'
 import { Scan } from './screens/Scan'
 import { Settings } from './screens/Settings'
+import { Shelf } from './screens/Shelf'
 
 export default function App() {
   return (
@@ -49,6 +50,8 @@ function Screen() {
       return <CountRun id={route.id} />
     case 'loc':
       return <CountLocation key={route.id + route.loc} runId={route.id} loc={route.loc} />
+    case 'shelf':
+      return <Shelf cage={route.cage} loc={route.loc} />
     case 'scan':
       return <Scan />
     case 'data':

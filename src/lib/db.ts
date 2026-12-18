@@ -44,6 +44,8 @@ export interface Part {
   shopStock?: boolean
   /** Use by / expiry date (YYYY-MM-DD) for stock that ages on the shelf. */
   useBy?: string
+  /** Maintenance Connection columns the app has no field for (ItemName, ClassificationID, LastOrderPrice…), kept from an MC sheet so they go back out unchanged. */
+  mc?: Record<string, string>
   createdAt: number
   updatedAt: number
 }

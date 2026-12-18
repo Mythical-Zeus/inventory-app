@@ -6,7 +6,7 @@ import { shareOrDownload } from '../lib/files'
 import { DEFAULT_SUPPLIERS } from '../lib/suppliers'
 import { buildAlignmentPdf } from '../lib/labels'
 import { back, go } from '../lib/router'
-import { updateSettings, useSettings } from '../lib/settings'
+import { cageName, updateSettings, useSettings } from '../lib/settings'
 import { disableLock, enableLock, lockSupported } from '../lib/lock'
 import { toast } from '../lib/toast'
 
@@ -127,6 +127,16 @@ export function Settings() {
         {CAGES.map((c) => (
           <label key={c}>Cage {c}
             <input value={s.cageNames[c]} onChange={(e) => setCageName(c, e.target.value)} placeholder={`Cage ${c}`} />
+          </label>
+        ))}
+      </div>
+
+      <h2 className="section-title">Maintenance Connection</h2>
+      <div className="card form">
+        <p className="muted small">The StockRoomID each cage exports as (InventoryStockrooms tab). Leave blank to use the cage name.</p>
+        {CAGES.map((c) => (
+          <label key={c}>{cageName(s, c)} stockroom ID
+            <input value={s.mcStockrooms?.[c] ?? ''} onChange={(e) => updateSettings({ mcStockrooms: { ...s.mcStockrooms, [c]: e.target.value } })} placeholder={cageName(s, c)} autoCapitalize="characters" autoCorrect="off" aria-label={`MC stockroom ID for ${cageName(s, c)}`} />
           </label>
         ))}
       </div>

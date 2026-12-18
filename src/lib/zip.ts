@@ -87,7 +87,7 @@ export class ZipWriter {
 
 export interface ZipEntry { name: string; blob: Blob }
 
-/** Reads a stored (uncompressed) ZIP made by ZipWriter. */
+/** Reads a ZIP: stored (backups made by ZipWriter) or deflated (Excel files). */
 export async function readZip(file: Blob): Promise<Map<string, Blob>> {
   const tailLen = Math.min(file.size, 22 + 65535)
   const tail = new DataView(await file.slice(file.size - tailLen).arrayBuffer())
@@ -110,10 +110,12 @@ export async function readZip(file: Blob): Promise<Map<string, Blob>> {
     const commentLen = cd.getUint16(p + 32, true)
     const localOffset = cd.getUint32(p + 42, true)
     const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nameLen))
-    if (method !== 0) throw new Error('This ZIP was not made by the app (it is compressed).')
+    if (method !== 0 && method !== 8) throw new Error('This ZIP uses a compression the app cannot read.')
     const lh = new DataView(await file.slice(localOffset, localOffset + 30).arrayBuffer())
     const dataStart = localOffset + 30 + lh.getUint16(26, true) + lh.getUint16(28, true)
-    out.set(name, file.slice(dataStart, dataStart + size))
+    const raw = file.slice(dataStart, dataStart + size)
+    // Deflated entries (Excel .xlsx files) are unpacked with the browser's own decompressor.
+    out.set(name, method === 0 ? raw : await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob())
     p += 46 + nameLen + extraLen + commentLen
   }
   return out

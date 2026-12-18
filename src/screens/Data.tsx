@@ -2,7 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { Icon } from '../components/Thumb'
 import { inspectBackup, makeBackup, restoreBackup } from '../lib/backup'
-import { db } from '../lib/db'
+import { CAGES, db, type Cage } from '../lib/db'
+import { applyMcImport, exportMc, planMcImport, readSheet, type McPlan } from '../lib/mc'
 import { shareOrDownload, stamp } from '../lib/files'
 import { back } from '../lib/router'
 import { cageName, updateSettings, useSettings } from '../lib/settings'
@@ -22,6 +23,8 @@ export function Data() {
   const [plan, setPlan] = useState<{ plan: ImportPlan; parsed: ParsedCsv; file: string }>()
   const [deleteMissing, setDeleteMissing] = useState(false)
   const [restore, setRestore] = useState<Restore & { file: string }>()
+  const mcInput = useRef<HTMLInputElement>(null)
+  const [mc, setMc] = useState<{ rows: string[][]; file: string; cage: Cage; plan: McPlan }>()
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label)
@@ -42,6 +45,28 @@ export function Data() {
       updateSettings({ lastExportAt: Date.now() })
       setMsg(r === 'shared' ? 'CSV shared.' : 'CSV saved to Downloads.')
     }
+  })
+
+  const exportForMc = () => run('Building Maintenance Connection file…', async () => {
+    const r = await exportMc(s)
+    if (!r.items) throw new Error('No parts with a Part # to export. Maintenance Connection needs a Part # (ItemID) for each item.')
+    const res = await shareOrDownload(r.blob, `MC_Inventory_${stamp()}.xlsx`, 'Maintenance Connection inventory')
+    if (res === 'cancelled') return
+    const left = [r.noPartNumber && `${r.noPartNumber} without a Part #`, r.obsolete && `${r.obsolete} obsolete`].filter(Boolean).join(' and ')
+    setMsg(`${r.items.toLocaleString()} items, ${r.rows.toLocaleString()} stockroom rows ${res === 'shared' ? 'shared' : 'saved to Downloads'}.${left ? ` Left out: ${left}.` : ''}`)
+  })
+
+  const pickMc = (file?: File) => file && run('Reading workbook…', async () => {
+    const rows = await readSheet(file, 'Inventory')
+    if (!rows) throw new Error('This workbook has no "Inventory" tab.')
+    const cage: Cage = s.lastCage === 'all' ? '1' : s.lastCage
+    setMc({ rows, file: file.name, cage, plan: await planMcImport(rows, cage) })
+  })
+  const mcCage = (cage: Cage) => mc && run('', async () => setMc({ ...mc, cage, plan: await planMcImport(mc.rows, cage) }))
+  const doMcImport = () => mc && run('Importing…', async () => {
+    await applyMcImport(mc.plan)
+    setMc(undefined)
+    setMsg(`Imported: ${mc.plan.add.length} new part${mc.plan.add.length === 1 ? '' : 's'} in ${cageName(s, mc.cage)}${mc.plan.update.length ? `, ${mc.plan.update.length} filled in` : ''}.${mc.plan.add.length ? ' New parts have no shelf yet: find them under Clean-up → No location.' : ''}`)
   })
 
   const pickCsv = (file?: File) => file && run('Reading file…', async () => {
@@ -98,6 +123,18 @@ export function Data() {
         </button>
         <div className="muted small center">Last export: {when(s.lastExportAt)}</div>
         <input ref={csvInput} type="file" accept=".csv,text/csv,text/comma-separated-values,application/vnd.ms-excel" hidden onChange={(e) => { pickCsv(e.target.files?.[0]); e.target.value = '' }} />
+      </div>
+
+      <h2 className="section-title">Maintenance Connection</h2>
+      <div className="card stack">
+        <p className="muted small">The MC import template's <strong>Inventory</strong> and <strong>InventoryStockrooms</strong> tabs, as an Excel file. ItemID = Part #, ManufacturerID = Vendor (else Manufacturer), one stockroom row per cage. Set each cage's StockRoomID in Settings.</p>
+        <button className="btn wide" onClick={exportForMc} disabled={!!busy || !counts?.parts}>
+          <Icon name="upload" size={18} /> Export MC file (.xlsx)
+        </button>
+        <button className="btn ghost wide" onClick={() => mcInput.current?.click()} disabled={!!busy}>
+          Import MC Inventory tab…
+        </button>
+        <input ref={mcInput} type="file" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" hidden onChange={(e) => { pickMc(e.target.files?.[0]); e.target.value = '' }} />
       </div>
 
       <h2 className="section-title">Full backup with photos</h2>
@@ -170,6 +207,40 @@ export function Data() {
               {plan.plan.add.length + plan.plan.update.length === 0 && !deleteMissing ? 'Nothing to import' : 'Import'}
             </button>
             <button className="link center" onClick={() => setPlan(undefined)}>Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {mc && (
+        <div className="sheet-modal" role="dialog" aria-label="Maintenance Connection import">
+          <div className="sheet-card scroll">
+            <h2>Import from Maintenance Connection</h2>
+            <p className="muted small truncate">{mc.file} · Inventory tab</p>
+            <div className="stats four">
+              <div className="stat ok-bg"><strong>{mc.plan.add.length}</strong><span>New</span></div>
+              <div className="stat off-bg"><strong>{mc.plan.update.length}</strong><span>Filled in</span></div>
+              <div className="stat"><strong>{mc.plan.same}</strong><span>Same</span></div>
+              <div className={`stat ${mc.plan.skipped.length ? 'err-bg' : ''}`}><strong>{mc.plan.skipped.length}</strong><span>Skipped</span></div>
+            </div>
+            {mc.plan.add.length > 0 && (
+              <div className="stack">
+                <span className="label">Put new parts in</span>
+                <div className="seg mc-cage">
+                  {CAGES.map((c) => <button key={c} className={mc.cage === c ? 'on' : ''} onClick={() => mcCage(c)}>{cageName(s, c)}</button>)}
+                </div>
+                <p className="muted small">They arrive with quantity 0 and no shelf, ready to place and count. Items already on the phone (same Part #) only get empty fields filled; your values stay.</p>
+              </div>
+            )}
+            {mc.plan.skipped.length > 0 && (
+              <details className="detail-list" open>
+                <summary className="err-text">Rows that will be skipped ({mc.plan.skipped.length})</summary>
+                <ul>{mc.plan.skipped.slice(0, 50).map((e) => <li key={e.line}><strong>Row {e.line}</strong><span className="muted">{e.why}</span></li>)}</ul>
+              </details>
+            )}
+            <button className="btn primary wide" onClick={doMcImport} disabled={!!busy || mc.plan.add.length + mc.plan.update.length === 0}>
+              {mc.plan.add.length + mc.plan.update.length === 0 ? 'Nothing to import' : 'Import'}
+            </button>
+            <button className="link center" onClick={() => setMc(undefined)}>Cancel</button>
           </div>
         </div>
       )}

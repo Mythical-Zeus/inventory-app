@@ -27,6 +27,8 @@ export interface Settings {
   recountOver: number
   /** Count every shelf in these cages by a date (see lib/plan). */
   countPlan?: CountPlan
+  /** Maintenance Connection StockRoomID for each cage (blank = the cage name). */
+  mcStockrooms?: Partial<Record<Cage, string>>
 }
 
 import type { CountPlan } from './plan'

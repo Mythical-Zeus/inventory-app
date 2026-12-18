@@ -119,3 +119,8 @@ Things that can only be tested on the real phone. Note anything that fails and s
 
 ## Added in 0.23.2
 74. [ ] **Excel check on import:** export the CSV, open it in Excel, save, and import it back. If Excel changed any part numbers (1-8 became 8-Jan, 0042 became 42), the preview lists them before you tap Import.
+
+## Added in 0.24.0
+75. [ ] **Import the MC template:** save the MC import template to the phone. More → Import & export → **Import MC Inventory tab…**, pick the file, choose the cage the 69 items go in, tap Import. They arrive with quantity 0 and no shelf: Clean-up → **No location** lists them to place and count.
+76. [ ] **Stockroom IDs:** Settings → **Maintenance Connection**: type the StockRoomID MC uses for each cage (leave blank to use the cage name).
+77. [ ] **Export for MC:** Import & export → **Export MC file (.xlsx)**. Open it in Excel: Inventory has one row per Part #, InventoryStockrooms one row per Part # per cage with bins, on-hand and last counted date. Parts with no Part # and obsolete parts are left out (the message says how many).

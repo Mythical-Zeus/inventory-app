@@ -35,6 +35,7 @@ No paid services. All data lives on the phone; the master CSV syncs with Google 
 | Shop tables: V-belt ID from calipers and tape (section and number, stock matches), belt length / centre distance with speed and wrap, hydraulic hose dash size with JIC end and pressure | ✅ |
 | Use-by dates (typed, or from a cure date like 2Q24 plus shelf life) with a Shelf life list; motor full-load amps (NEC tables), fuse ID by size, bolt torque by size, grade and lube | ✅ |
 | Lube points per machine (where, oil or grease, amount, how often, linked to the stocked lubricant) and a lube chart by lubricant; voice search on the Parts list (“half inch NPT elbow”) | ✅ |
+| Maintenance Connection: export the import template's Inventory and InventoryStockrooms tabs as .xlsx (ItemID = Part #, one stockroom row per cage, StockRoomIDs set per cage), and import an MC Inventory tab into the app | ✅ |
 
 Out of scope: check-in/out, low-stock alerts, reorder lists, POs, receiving, cost, reports, work orders, multiple users.
 

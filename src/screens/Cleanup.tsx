@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Icon } from '../components/Thumb'
-import { byLocation, db, locKey, natural, type Part } from '../lib/db'
+import { byLocation, db, locKey, natural, type Part, isActive } from '../lib/db'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 import { duplicateGroups } from '../lib/dupes'
@@ -17,7 +17,7 @@ const CHECKS: { key: string; label: string; test: (p: Part) => boolean; action?:
 
 export function Cleanup() {
   const settings = useSettings()
-  const parts = useLiveQuery(() => db.parts.toArray(), [])
+  const parts = useLiveQuery(() => db.parts.filter(isActive).toArray(), [])
   const [open, setOpen] = useState<string>()
   const dupes = parts ? duplicateGroups(parts).length : 0
 

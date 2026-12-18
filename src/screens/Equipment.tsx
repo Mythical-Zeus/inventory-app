@@ -16,7 +16,7 @@ export function Equipment() {
     const stats = new Map<string, { parts: number; critical: number; out: number }>()
     for (const l of links) {
       const p = byId.get(l.partId)
-      if (!p) continue
+      if (!p || p.obsolete) continue
       const s = stats.get(l.machineId) ?? { parts: 0, critical: 0, out: 0 }
       s.parts++
       if (p.critical) s.critical++

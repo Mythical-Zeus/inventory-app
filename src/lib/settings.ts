@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { CAGES, type Cage } from './db'
+import { DEFAULT_SUPPLIERS, type SupplierLink } from './suppliers'
 
 export interface Settings {
   theme: 'dark' | 'light'
@@ -15,6 +16,8 @@ export interface Settings {
   lastBackupAt?: number
   /** Count critical parts at least this often (days). */
   criticalDays: number
+  /** Search buttons on each part. */
+  suppliers: SupplierLink[]
 }
 
 const KEY = 'inv.settings'
@@ -27,6 +30,7 @@ const defaults: Settings = {
   labelDy: 0,
   glove: false,
   criticalDays: 30,
+  suppliers: DEFAULT_SUPPLIERS,
 }
 
 let current: Settings = load()

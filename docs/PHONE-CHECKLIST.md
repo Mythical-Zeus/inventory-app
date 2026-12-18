@@ -43,3 +43,8 @@ Things that can only be tested on the real phone. Note anything that fails and s
 22. [ ] **Equipment tab:** add one real machine, attach 3 of its spare parts, and set "Uses" on one of them. Then open one of those parts and check the machine shows under its description.
 23. [ ] **Machine label:** on the machine, tap **Label** and print it. Scan it with the phone camera; it should open that machine's parts list.
 24. [ ] **Labels moved:** the Labels screen is now under **More → Labels** (the tab is now Equipment).
+
+## Added in 0.12.0
+25. [ ] **Supplier buttons:** open a part with a maker's part # and tap each button (Grainger, McMaster-Carr, Motion, MSC, Zoro, Google). Each should open a search for that number. I couldn't test these sites from my side; if one goes to the wrong page, fix its link in More → Settings → Supplier search buttons, or tell me.
+26. [ ] **Scan a QR label in the app:** Parts → scan icon, point at a part, shelf or machine label. It should open with no button press.
+27. [ ] **Move parts here:** scan a shelf label, tap **Move parts here**, pick two parts. They should now list on that shelf. Then tap Undo.

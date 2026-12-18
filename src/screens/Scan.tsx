@@ -5,6 +5,7 @@ import { db } from '../lib/db'
 import { candidates, getOcrWorker, matchParts, readText } from '../lib/ocr'
 import { prep } from '../lib/image'
 import { handOff } from '../lib/fillPhoto'
+import { watchForQr } from '../lib/qr'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 
@@ -28,6 +29,7 @@ export function Scan() {
   useEffect(() => {
     getOcrWorker().then(() => setEngine('ready'), () => setEngine('error'))
     let stopped = false
+    let stopQr = () => {}
     ;(async () => {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
@@ -40,12 +42,15 @@ export function Scan() {
         v.srcObject = stream
         await v.play()
         setPhase('live')
+        // This app's own QR labels open instantly, no button needed.
+        stopQr = await watchForQr(v, (path) => go(path, true))
       } catch {
         setPhase('nocamera')
       }
     })()
     return () => {
       stopped = true
+      stopQr()
       streamRef.current?.getTracks().forEach((t) => t.stop())
     }
   }, [])
@@ -122,7 +127,7 @@ export function Scan() {
       {shot && <img src={shot} className="scan-shot" alt="" />}
       {!shot && phase === 'live' && (
         <div className="guide" style={{ left: `${BOX.x * 100}%`, top: `${BOX.y * 100}%`, width: `${BOX.w * 100}%`, height: `${BOX.h * 100}%` }}>
-          <span>Fit the part number in the box</span>
+          <span>Fit the part number in the box · QR labels open by themselves</span>
         </div>
       )}
 

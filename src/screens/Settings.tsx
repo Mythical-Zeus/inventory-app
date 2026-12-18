@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Icon } from '../components/Thumb'
 import { CAGES, db, requestPersistentStorage, type Cage } from '../lib/db'
 import { shareOrDownload } from '../lib/files'
+import { DEFAULT_SUPPLIERS } from '../lib/suppliers'
 import { buildAlignmentPdf } from '../lib/labels'
 import { back, go } from '../lib/router'
 import { updateSettings, useSettings } from '../lib/settings'
@@ -68,6 +69,22 @@ export function Settings() {
         <select className="days-select" value={s.criticalDays} onChange={(e) => updateSettings({ criticalDays: Number(e.target.value) })} aria-label="Critical count interval">
           {[7, 14, 30, 60, 90].map((d) => <option key={d} value={d}>{d} days</option>)}
         </select>
+      </div>
+
+      <h2 className="section-title">Supplier search buttons</h2>
+      <div className="card stack">
+        <p className="muted small">Shown on every part. In the link, <span className="mono">{'{q}'}</span> becomes the maker's part # (or part #) and <span className="mono">{'{mfr}'}</span> the manufacturer.</p>
+        {s.suppliers.map((l, i) => (
+          <div key={i} className="supplier-row">
+            <input value={l.name} aria-label="Name" onChange={(e) => updateSettings({ suppliers: s.suppliers.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)) })} />
+            <input value={l.url} aria-label="Search link" inputMode="url" autoCapitalize="off" spellCheck={false} onChange={(e) => updateSettings({ suppliers: s.suppliers.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)) })} />
+            <button className="icon-btn small" aria-label={`Remove ${l.name}`} onClick={() => updateSettings({ suppliers: s.suppliers.filter((_, j) => j !== i) })}><Icon name="trash" size={18} /></button>
+          </div>
+        ))}
+        <div className="row-btns">
+          <button className="btn" onClick={() => updateSettings({ suppliers: [...s.suppliers, { name: 'New', url: 'https://www.example.com/search?q={q}' }] })}><Icon name="plus" size={18} /> Add</button>
+          <button className="btn ghost" onClick={() => updateSettings({ suppliers: DEFAULT_SUPPLIERS })}>Reset to defaults</button>
+        </div>
       </div>
 
       <h2 className="section-title">Label printing</h2>

@@ -10,12 +10,20 @@ export function MachineEdit({ id }: { id?: string }) {
   const existing = useLiveQuery(() => (id ? db.machines.get(id) : undefined), [id], null)
   const [m, setM] = useState<Machine | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [retire, setRetire] = useState(true)
   const areas = useLiveQuery(async () => [...new Set((await db.machines.toArray()).map((x) => x.area).filter(Boolean))].sort(natural), [], [])
   const clash = useLiveQuery(async () => {
     const n = m?.name.trim().toLowerCase()
     return n ? db.machines.filter((x) => x.id !== m!.id && x.name.toLowerCase() === n).first() : undefined
   }, [m?.name, m?.id])
   const linked = useLiveQuery(() => (id ? db.partMachines.where('machineId').equals(id).count() : 0), [id], 0)
+  // Parts used on this machine only: candidates to mark obsolete if the machine is gone.
+  const onlyHere = useLiveQuery(async () => {
+    if (!id) return []
+    const mine = (await db.partMachines.where('machineId').equals(id).toArray()).map((l) => l.partId)
+    const elsewhere = new Set((await db.partMachines.where('partId').anyOf(mine).toArray()).filter((l) => l.machineId !== id).map((l) => l.partId))
+    return mine.filter((p) => !elsewhere.has(p))
+  }, [id], [])
 
   useEffect(() => {
     if (m) return
@@ -37,9 +45,17 @@ export function MachineEdit({ id }: { id?: string }) {
   }
 
   const onDelete = async () => {
+    const retired = retire ? onlyHere : []
     const d = await deleteMachine(m.id)
+    if (retired.length) await db.parts.bulkUpdate(retired.map((key) => ({ key, changes: { obsolete: true, updatedAt: Date.now() } })))
     go('/equipment', true)
-    if (d) toast(`Deleted ${d.machine.name}`, { label: 'Undo', run: () => restoreMachine(d) }, 7000)
+    if (d) toast(`Deleted ${d.machine.name}${retired.length ? ` · ${retired.length} part${retired.length === 1 ? '' : 's'} marked obsolete` : ''}`, {
+      label: 'Undo',
+      run: async () => {
+        await restoreMachine(d)
+        if (retired.length) await db.parts.bulkUpdate(retired.map((key) => ({ key, changes: { obsolete: false } })))
+      },
+    }, 8000)
   }
 
   return (
@@ -73,6 +89,12 @@ export function MachineEdit({ id }: { id?: string }) {
             {confirmDelete ? (
               <>
                 <span>Delete this machine? {linked ? `Its ${linked} part link${linked === 1 ? ' is' : 's are'} removed; the parts stay.` : ''}</span>
+                {onlyHere.length > 0 && (
+                  <label className="check-line">
+                    <input type="checkbox" checked={retire} onChange={(e) => setRetire(e.target.checked)} />
+                    Mark the {onlyHere.length} part{onlyHere.length === 1 ? '' : 's'} used only on this machine as obsolete
+                  </label>
+                )}
                 <div className="row-btns">
                   <button type="button" className="btn ghost" onClick={() => setConfirmDelete(false)}>Keep</button>
                   <button type="button" className="btn danger" onClick={onDelete}>Delete</button>

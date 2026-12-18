@@ -9,7 +9,7 @@ import { Icon, Thumb } from './Thumb'
 const PAGE = 60
 
 /** Pick several parts (for a machine's spare list). Parts already on it are shown but can't be picked twice. */
-export function PartPicker({ already, onDone, onClose }: { already: Set<string>; onDone: (ids: string[]) => void; onClose: () => void }) {
+export function PartPicker({ already, onDone, onClose, title = 'Add parts', verb = 'Add', alreadyText = 'Already on this machine' }: { already: Set<string>; onDone: (ids: string[]) => void; onClose: () => void; title?: string; verb?: string; alreadyText?: string }) {
   const settings = useSettings()
   const parts = useLiveQuery(() => db.parts.toArray(), [])
   const [query, setQuery] = useState('')
@@ -20,9 +20,9 @@ export function PartPicker({ already, onDone, onClose }: { already: Set<string>;
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
   return (
-    <div className="sheet-modal" role="dialog" aria-label="Add parts" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="sheet-modal" role="dialog" aria-label={title} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheet-card picker">
-        <h2>Add parts</h2>
+        <h2>{title}</h2>
         <div className="search">
           <Icon name="search" size={20} />
           <input type="search" placeholder="Part #, description, maker…" value={query} onChange={(e) => { setQuery(e.target.value); setLimit(PAGE) }} autoComplete="off" spellCheck={false} autoFocus />
@@ -37,7 +37,7 @@ export function PartPicker({ already, onDone, onClose }: { already: Set<string>;
                   <Thumb partId={p.id} hasPhoto={p.hasPhoto} />
                   <div className="row-main">
                     <div className="row-title">{p.partNumber || p.description}</div>
-                    <div className="row-sub">{already.has(p.id) ? 'Already on this machine' : p.description || p.manufacturer || '—'}</div>
+                    <div className="row-sub">{already.has(p.id) ? alreadyText : p.description || p.manufacturer || '—'}</div>
                     <div className="row-meta"><span className="tag">{cageName(settings, p.cage)}</span>{p.location && <span>{p.location}</span>}</div>
                   </div>
                 </button>
@@ -49,7 +49,7 @@ export function PartPicker({ already, onDone, onClose }: { already: Set<string>;
         {parts && parts.length === 0 && <p className="muted">No parts yet.</p>}
         <div className="row-btns picker-foot">
           <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn primary" disabled={!sel.size} onClick={() => onDone([...sel])}>{sel.size ? `Add ${sel.size} part${sel.size === 1 ? '' : 's'}` : 'Pick parts'}</button>
+          <button className="btn primary" disabled={!sel.size} onClick={() => onDone([...sel])}>{sel.size ? `${verb} ${sel.size} part${sel.size === 1 ? '' : 's'}` : 'Pick parts'}</button>
         </div>
       </div>
     </div>

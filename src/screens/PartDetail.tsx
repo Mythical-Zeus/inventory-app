@@ -1,11 +1,13 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { MachinePicker } from '../components/Pickers'
+import { MoveSheet } from '../components/MoveSheet'
 import { linkParts, unlink } from '../lib/machines'
 import { noteViewed } from '../lib/recent'
 import { Icon, Thumb } from '../components/Thumb'
 import { db, savePart, splitAlts } from '../lib/db'
 import { sharePart } from '../lib/sharePart'
+import { lookupQuery, supplierUrl } from '../lib/suppliers'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 
@@ -17,6 +19,7 @@ export function PartDetail({ id }: { id: string }) {
   }, [part?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const history = useLiveQuery(() => db.counts.where('partId').equals(id).reverse().sortBy('at'), [id], [])
   const [pickMachines, setPickMachines] = useState(false)
+  const [moving, setMoving] = useState(false)
   const machines = useLiveQuery(async () => {
     const links = await db.partMachines.where('partId').equals(id).toArray()
     const ms = await db.machines.bulkGet(links.map((l) => l.machineId))
@@ -60,11 +63,13 @@ export function PartDetail({ id }: { id: string }) {
 
       <section className="card hero">
         {part.critical && <span className="crit-badge">Critical</span>}
+        {part.obsolete && <span className="obs-badge">Obsolete</span>}
         <div className="hero-desc">{part.description || <span className="muted">No description</span>}</div>
         <div className="loc">
           <Icon name="pin" size={18} />
           <span>{cageName(settings, part.cage)}</span>
           {part.location && <><span className="dot">·</span><span>{part.location}</span></>}
+          <button className="link move-link" onClick={() => setMoving(true)}>Move</button>
         </div>
         <div className="machine-chips">
           {(machines ?? []).map((m) => (
@@ -108,6 +113,24 @@ export function PartDetail({ id }: { id: string }) {
         </div>
       </section>
 
+      {lookupQuery(part) && settings.suppliers.length > 0 && (
+        <section className="lookup">
+          <span className="muted small">Look up <strong className="mono">{lookupQuery(part)}</strong></span>
+          <div className="lookup-btns">
+            {settings.suppliers.map((l) => (
+              <a key={l.name + l.url} className="chip" href={supplierUrl(l, part)} target="_blank" rel="noreferrer">{l.name}</a>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {part.labelText && (
+        <details className="card label-text">
+          <summary>Text read off the label</summary>
+          <pre>{part.labelText}</pre>
+        </details>
+      )}
+
       {part.specUrl && (
         <a className="btn wide spec-btn" href={/^https?:/i.test(part.specUrl) ? part.specUrl : `https://${part.specUrl}`} target="_blank" rel="noreferrer">
           <Icon name="file" size={18} /> Spec sheet / manual
@@ -141,6 +164,7 @@ export function PartDetail({ id }: { id: string }) {
           </section>
         </>
       )}
+      {moving && <MoveSheet part={part} onClose={() => setMoving(false)} />}
       {pickMachines && (
         <MachinePicker
           selected={(machines ?? []).map((m) => m.id)}

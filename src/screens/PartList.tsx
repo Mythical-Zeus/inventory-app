@@ -40,12 +40,16 @@ export function PartList() {
   const deferred = useDeferredValue(query)
   const parts = useLiveQuery(() => db.parts.toArray(), [])
   const searching = deferred.trim() !== ''
+  const [showObsolete, setShowObsolete] = useState(false)
+  const obsoleteCount = useMemo(() => parts?.filter((p) => p.obsolete).length ?? 0, [parts])
 
   const results = useMemo(() => {
     if (!parts) return []
     const inCage = cage === 'all' ? parts : parts.filter((p) => p.cage === cage)
-    return searching ? searchParts(inCage, deferred) : sortParts(inCage, settings.listSort)
-  }, [parts, cage, deferred, searching, settings.listSort])
+    // Obsolete parts: found by search, otherwise only with the Obsolete chip on.
+    if (showObsolete) return sortParts(inCage.filter((p) => p.obsolete), settings.listSort)
+    return searching ? searchParts(inCage, deferred) : sortParts(inCage.filter((p) => !p.obsolete), settings.listSort)
+  }, [parts, cage, deferred, searching, settings.listSort, showObsolete])
 
   const recent = useMemo(() => {
     if (!parts || searching) return []
@@ -116,6 +120,7 @@ export function PartList() {
             {c === 'all' ? 'All' : cageName(settings, c)}
           </button>
         ))}
+        {obsoleteCount > 0 && <button className={showObsolete ? 'chip on' : 'chip'} onClick={() => setShowObsolete(!showObsolete)}>Obsolete ({obsoleteCount})</button>}
       </div>
 
       {recent.length > 0 && (
@@ -171,7 +176,7 @@ export function PartList() {
                   {selecting && <span className="checkbox">{sel.has(p.id) && <Icon name="check" size={18} />}</span>}
                   <Thumb partId={p.id} hasPhoto={p.hasPhoto} />
                   <div className="row-main">
-                    <div className="row-title">{p.partNumber || <span className="muted">No part #</span>}</div>
+                    <div className="row-title">{p.partNumber || <span className="muted">No part #</span>}{p.obsolete && <span className="obs-tag">Obsolete</span>}</div>
                     <div className="row-sub">{p.description || p.manufacturer || '—'}</div>
                     {!grouped && (
                       <div className="row-meta">

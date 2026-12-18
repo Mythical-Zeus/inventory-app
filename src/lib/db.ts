@@ -23,6 +23,10 @@ export interface Part {
   altNumbers: string
   critical: boolean
   specUrl: string
+  /** No longer used (machine removed etc.): kept for records, left out of counts and browsing. */
+  obsolete?: boolean
+  /** Everything read off the part's label by Fill from photo, so search finds it. */
+  labelText?: string
   hasPhoto: boolean
   /** When a label was last made for this part. */
   labelAt?: number
@@ -395,3 +399,6 @@ export async function whereUsedText(partId: string): Promise<string> {
   const ms = await db.machines.bulkGet(links.map((l) => l.machineId))
   return ms.filter((m): m is Machine => !!m).map((m) => m.name).sort(natural).join('; ')
 }
+
+/** Parts that still matter day to day (not marked obsolete). */
+export const isActive = (p: Pick<Part, 'obsolete'>) => !p.obsolete

@@ -16,6 +16,7 @@ export function BulkEdit({ ids, onClose }: { ids: string[]; onClose: (changed: b
   const [uom, setUom] = useState('')
   const [whereUsed, setWhereUsed] = useState('')
   const [critical, setCritical] = useState<Tri>('same')
+  const [obsolete, setObsolete] = useState<Tri>('same')
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [busy, setBusy] = useState(false)
 
@@ -25,6 +26,7 @@ export function BulkEdit({ ids, onClose }: { ids: string[]; onClose: (changed: b
     ...(vendor.trim() ? { vendor: vendor.trim() } : {}),
     ...(uom.trim() ? { uom: uom.trim().toUpperCase() } : {}),
     ...(critical !== 'same' ? { critical: critical === 'yes' } : {}),
+    ...(obsolete !== 'same' ? { obsolete: obsolete === 'yes' } : {}),
   }
   const n = Object.keys(changes).length + (whereUsed.trim() ? 1 : 0)
   const machineList = useLiveQuery(async () => (await db.machines.toArray()).map((m) => m.name).sort(), [], [])
@@ -73,6 +75,12 @@ export function BulkEdit({ ids, onClose }: { ids: string[]; onClose: (changed: b
         <div className="seg">
           {(['same', 'yes', 'no'] as Tri[]).map((t) => (
             <button key={t} className={critical === t ? 'on' : ''} onClick={() => setCritical(t)}>{t === 'same' ? 'No change' : t === 'yes' ? 'Mark critical' : 'Not critical'}</button>
+          ))}
+        </div>
+        <span className="label">Obsolete</span>
+        <div className="seg">
+          {(['same', 'yes', 'no'] as Tri[]).map((t) => (
+            <button key={t} className={obsolete === t ? 'on' : ''} onClick={() => setObsolete(t)}>{t === 'same' ? 'No change' : t === 'yes' ? 'Obsolete' : 'In use'}</button>
           ))}
         </div>
 

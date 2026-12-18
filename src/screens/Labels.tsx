@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { TabBar } from '../components/TabBar'
 import { Icon } from '../components/Thumb'
-import { byLocation, CAGES, db, locKey, markLabelled, natural, type Cage, type Part } from '../lib/db'
+import { byLocation, CAGES, db, locKey, markLabelled, natural, type Cage, type Part, isActive } from '../lib/db'
 import { shareOrDownload } from '../lib/files'
 import { buildLabelPdf, buildMachinePdf, buildShelfPdf, PER_SHEET, SHEET, type MachineItem, type ShelfItem } from '../lib/labels'
 import { back } from '../lib/router'
@@ -14,7 +14,7 @@ const shelfOrder = (a: Part, b: Part) => a.cage.localeCompare(b.cage) || byLocat
 
 export function Labels({ initialIds, initialMachines }: { initialIds?: string[]; initialMachines?: string[] }) {
   const settings = useSettings()
-  const parts = useLiveQuery(() => db.parts.toArray(), [])
+  const parts = useLiveQuery(() => db.parts.filter(isActive).toArray(), [])
   const [selected, setSelected] = useState<Set<string>>(() => new Set(initialIds))
   const [query, setQuery] = useState('')
   const [cage, setCage] = useState<Cage | 'all'>('all')

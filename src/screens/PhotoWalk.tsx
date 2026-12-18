@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Thumb'
-import { byLocation, CAGES, db, locKey, natural, setPhoto, type Cage, type Part } from '../lib/db'
+import { byLocation, CAGES, db, locKey, natural, setPhoto, type Cage, type Part, isActive } from '../lib/db'
 import { processPhoto } from '../lib/image'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
@@ -19,7 +19,7 @@ export function PhotoWalk() {
   // Snapshot the list once per cage choice so it doesn't shift as photos are added.
   useEffect(() => {
     let live = true
-    db.parts.filter((p) => !p.hasPhoto && (cage === 'all' || p.cage === cage)).toArray().then((ps) => {
+    db.parts.filter((p) => isActive(p) && !p.hasPhoto && (cage === 'all' || p.cage === cage)).toArray().then((ps) => {
       if (!live) return
       ps.sort((a, b) => a.cage.localeCompare(b.cage) || byLocation(locKey(a), locKey(b)) || natural(a.partNumber, b.partNumber))
       setList(ps); setI(0)

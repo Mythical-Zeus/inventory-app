@@ -1,0 +1,34 @@
+/** If a scanned code is one of this app's labels (part, shelf, machine), the in-app path to open. */
+export function appRoute(text: string): string | undefined {
+  const m = /#(\/(?:part|shelf|machine)\/[^\s]+)$/.exec(text.trim())
+  return m ? m[1] : undefined
+}
+
+declare class BarcodeDetector {
+  constructor(o?: { formats: string[] })
+  static getSupportedFormats(): Promise<string[]>
+  detect(src: ImageBitmapSource): Promise<{ format: string; rawValue: string }[]>
+}
+
+/** Watches a live video for this app's QR labels (Android Chrome's built-in reader). Returns a stop function. */
+export async function watchForQr(video: HTMLVideoElement, onRoute: (path: string) => void): Promise<() => void> {
+  if (typeof BarcodeDetector === 'undefined') return () => {}
+  let formats: string[] = []
+  try { formats = await BarcodeDetector.getSupportedFormats() } catch { /* not supported */ }
+  if (!formats.includes('qr_code')) return () => {}
+  const det = new BarcodeDetector({ formats: ['qr_code'] })
+  let stop = false
+  let busy = false
+  const timer = setInterval(async () => {
+    if (stop || busy || video.paused || !video.videoWidth) return
+    busy = true
+    try {
+      for (const c of await det.detect(video)) {
+        const r = appRoute(c.rawValue)
+        if (r && !stop) { stop = true; onRoute(r); break }
+      }
+    } catch { /* frame not ready */ }
+    busy = false
+  }, 300)
+  return () => { stop = true; clearInterval(timer) }
+}

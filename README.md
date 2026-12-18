@@ -22,11 +22,12 @@ No paid services. All data lives on the phone; the master CSV syncs with Google 
 | Clean-up checklist, duplicate finder with merge (undo), multi-select bulk edit / labels / delete | ✅ |
 | Due for count (30/60/90/180 days or never), critical-part reminder on the Count tab, photo walk, home-screen shortcuts | ✅ |
 | Equipment tab: machines/lines with their spare parts (qty per machine, notes), attach from either side, machine QR labels, share a machine's parts list | ✅ |
+| Supplier search buttons (editable list), move a part / move parts onto a shelf, in-app QR scanning of labels, label text kept for search, obsolete flag | ✅ |
 | Fill from photo: reads a nameplate / box label (text + barcodes, on the phone) and suggests part #, maker, description and specs for review | ✅ |
 
 Out of scope: check-in/out, low-stock alerts, reorder lists, POs, receiving, cost, reports, work orders, multiple users.
 
-CSV columns 11–17 (Where Used, Vendor, Vendor Part Number, Lead Time, Alt Part Numbers, Critical, Spec Link) were added after the original ten; files with only the first ten still import and leave those fields alone. `Critical` is `Yes` or blank; alternate numbers are separated with `;`. `Where Used` lists the part's machines separated with `;` — editing it in the CSV attaches the part to those machines (new names become new machines).
+CSV columns 11–18 (Where Used, Vendor, Vendor Part Number, Lead Time, Alt Part Numbers, Critical, Spec Link, Obsolete) were added after the original ten; files with only the first ten still import and leave those fields alone. `Critical` is `Yes` or blank; alternate numbers are separated with `;`. `Where Used` lists the part's machines separated with `;` — editing it in the CSV attaches the part to those machines (new names become new machines).
 
 Real-phone test list: [docs/PHONE-CHECKLIST.md](docs/PHONE-CHECKLIST.md).
 

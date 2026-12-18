@@ -1,6 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { useState } from 'react'
+import { PartPicker } from '../components/Pickers'
+import { toast } from '../lib/toast'
 import { Icon, Thumb } from '../components/Thumb'
-import { CAGES, db, natural, startRun, type Cage } from '../lib/db'
+import { CAGES, db, natural, restoreSnapshot, snapshot, startRun, type Cage } from '../lib/db'
 import { back, enc, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 
@@ -12,6 +15,16 @@ export function Shelf({ cage, loc }: { cage: string; loc: string }) {
     async () => (await db.parts.where('cage').equals(cage).toArray()).filter((p) => p.location.trim().toLowerCase() === loc.trim().toLowerCase()).sort((a, b) => natural(a.partNumber, b.partNumber)),
     [cage, loc],
   )
+
+  const [picking, setPicking] = useState(false)
+  const moveHere = async (ids: string[]) => {
+    setPicking(false)
+    const snap = await snapshot(ids)
+    const at = Date.now()
+    const target = parts?.[0]?.location.trim() || loc
+    await db.parts.bulkUpdate(ids.map((key) => ({ key, changes: { cage: cage as Cage, location: target, updatedAt: at } })))
+    toast(`Moved ${ids.length} part${ids.length === 1 ? '' : 's'} here`, { label: 'Undo', run: () => restoreSnapshot(snap) }, 8000)
+  }
 
   const countShelf = async () => {
     const run = await startRun(cage as Cage)
@@ -45,11 +58,15 @@ export function Shelf({ cage, loc }: { cage: string; loc: string }) {
       {parts && parts.length === 0 && <div className="empty"><p>Nothing is listed on this shelf.</p></div>}
 
       {valid && (
-        <div className="row-btns stack-top">
-          <button className="btn" onClick={() => go(`/new?cage=${cage}&loc=${enc(loc)}`)}><Icon name="plus" size={18} /> Add part here</button>
-          {!!parts?.length && <button className="btn primary" onClick={countShelf}><Icon name="check" size={18} /> Count shelf</button>}
-        </div>
+        <>
+          {!!parts?.length && <button className="btn primary wide shelf-count" onClick={countShelf}><Icon name="check" size={18} /> Count shelf</button>}
+          <div className="row-btns">
+            <button className="btn" onClick={() => setPicking(true)}><Icon name="box" size={18} /> Move parts here</button>
+            <button className="btn" onClick={() => go(`/new?cage=${cage}&loc=${enc(loc)}`)}><Icon name="plus" size={18} /> New part</button>
+          </div>
+        </>
       )}
+      {picking && <PartPicker title={`Move to ${loc}`} verb="Move" alreadyText="Already on this shelf" already={new Set(parts?.map((p) => p.id))} onDone={moveHere} onClose={() => setPicking(false)} />}
     </div>
   )
 }

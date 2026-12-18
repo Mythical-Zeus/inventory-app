@@ -48,6 +48,8 @@ export function FillSheet({ result, part, canUsePhoto, onApply, onClose }: {
   const apply = () => {
     const patch: Partial<Part> = {}
     for (const k of Object.keys(use) as Key[]) if (use[k] && vals[k].trim()) patch[k] = vals[k].trim()
+    // Keep everything it read, so a search for anything on the label finds this part.
+    if (result.lines.length) patch.labelText = result.lines.join('\n')
     onApply(patch, usePhoto)
   }
 
@@ -117,8 +119,8 @@ export function FillSheet({ result, part, canUsePhoto, onApply, onClose }: {
           </details>
         )}
 
-        <button type="button" className="btn primary wide" onClick={apply} disabled={!count && !usePhoto}>
-          {count ? `Fill ${count} field${count === 1 ? '' : 's'}` : usePhoto ? 'Use photo only' : 'Nothing ticked'}
+        <button type="button" className="btn primary wide" onClick={apply} disabled={!count && !usePhoto && !result.lines.length}>
+          {count ? `Fill ${count} field${count === 1 ? '' : 's'}` : usePhoto ? 'Use photo only' : result.lines.length ? 'Keep label text only' : 'Nothing ticked'}
         </button>
         <button type="button" className="btn ghost wide" onClick={onClose}>Cancel</button>
       </div>

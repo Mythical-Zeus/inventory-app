@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Icon } from '../components/Thumb'
-import { byLocation, db, locKey } from '../lib/db'
+import { byLocation, db, locKey, isActive } from '../lib/db'
 import { back, enc, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 
@@ -10,7 +10,7 @@ export function CountRun({ id }: { id: string }) {
     const run = await db.runs.get(id)
     if (!run) return { run: undefined }
     const [parts, counts] = await Promise.all([
-      db.parts.where('cage').equals(run.cage).toArray(),
+      db.parts.where('cage').equals(run.cage).filter(isActive).toArray(),
       db.counts.where('runId').equals(id).toArray(),
     ])
     const counted = new Set(counts.map((c) => c.partId))

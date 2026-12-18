@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Icon, Thumb } from '../components/Thumb'
-import { byLocation, CAGES, db, locKey, natural, recordCount, startRun, undoCount, type Cage, type Part } from '../lib/db'
+import { byLocation, CAGES, db, locKey, natural, recordCount, startRun, undoCount, type Cage, type Part, isActive } from '../lib/db'
 import { agoText, isDue, lastCountedMap } from '../lib/due'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
@@ -19,7 +19,7 @@ export function Due({ days: initialDays, crit: initialCrit }: { days?: number; c
   const [limit, setLimit] = useState(PAGE)
 
   const data = useLiveQuery(async () => {
-    const [parts, last] = await Promise.all([db.parts.toArray(), lastCountedMap()])
+    const [parts, last] = await Promise.all([db.parts.filter(isActive).toArray(), lastCountedMap()])
     const now = Date.now()
     const due = parts
       .filter((p) => (cage === 'all' || p.cage === cage) && (!crit || p.critical))

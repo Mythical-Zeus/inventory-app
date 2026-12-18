@@ -235,6 +235,16 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
           <button type="button" className={`switch ${part.critical ? 'on' : ''}`} role="switch" aria-checked={!!part.critical} aria-label="Critical part" onClick={() => set('critical', !part.critical)}><span /></button>
         </div>
 
+        {(id || part.obsolete) && (
+          <div className="toggle-row inline">
+            <div>
+              <strong>Obsolete</strong>
+              <span className="muted small block">No longer used: kept on record, left out of counts and the parts list</span>
+            </div>
+            <button type="button" className={`switch ${part.obsolete ? 'on' : ''}`} role="switch" aria-checked={!!part.obsolete} aria-label="Obsolete" onClick={() => set('obsolete', !part.obsolete)}><span /></button>
+          </div>
+        )}
+
         <div className="field-block">
           <span className="label">Used on (machines / lines)</span>
           <div className="machine-chips">
@@ -336,7 +346,7 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
             setPart({ ...part, ...patch })
             if (usePhoto) setPhotoState({ kind: 'new', full: fill.full, thumb: fill.thumb })
             setFill({ kind: 'idle' })
-            toast(`Filled ${Object.keys(patch).length} field${Object.keys(patch).length === 1 ? '' : 's'}. Check and save.`)
+            { const n = Object.keys(patch).filter((k) => k !== 'labelText').length; toast(n ? `Filled ${n} field${n === 1 ? '' : 's'}. Check and save.` : 'Photo added. Label text kept for search.') }
           }}
         />
       )}

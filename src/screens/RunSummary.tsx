@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Icon } from '../components/Thumb'
-import { byLocation, db, finishRun, locKey, natural } from '../lib/db'
+import { byLocation, db, finishRun, locKey, natural, isActive } from '../lib/db'
 import { toCsv } from '../lib/csv'
 import { shareOrDownload } from '../lib/files'
 import { back, go } from '../lib/router'
@@ -11,7 +11,7 @@ export function RunSummary({ id }: { id: string }) {
   const data = useLiveQuery(async () => {
     const run = await db.runs.get(id)
     if (!run) return { run: undefined }
-    const [counts, parts] = await Promise.all([db.counts.where('runId').equals(id).toArray(), db.parts.where('cage').equals(run.cage).toArray()])
+    const [counts, parts] = await Promise.all([db.counts.where('runId').equals(id).toArray(), db.parts.where('cage').equals(run.cage).filter(isActive).toArray()])
     const partById = new Map(parts.map((p) => [p.id, p]))
     const countedIds = new Set(counts.map((c) => c.partId))
     const variances = counts

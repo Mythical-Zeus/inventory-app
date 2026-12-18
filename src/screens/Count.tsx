@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Icon } from '../components/Thumb'
 import { TabBar } from '../components/TabBar'
-import { CAGES, db, startRun, type Cage } from '../lib/db'
+import { CAGES, db, startRun, type Cage, isActive } from '../lib/db'
 import { go } from '../lib/router'
 import { isDue, lastCountedMap } from '../lib/due'
 import { cageName, useSettings } from '../lib/settings'
@@ -11,7 +11,8 @@ const fmtDate = (t: number) => new Date(t).toLocaleDateString(undefined, { month
 export function Count() {
   const settings = useSettings()
   const data = useLiveQuery(async () => {
-    const [parts, runs] = await Promise.all([db.parts.toArray(), db.runs.orderBy('startedAt').reverse().toArray()])
+    const [allParts, runs] = await Promise.all([db.parts.toArray(), db.runs.orderBy('startedAt').reverse().toArray()])
+    const parts = allParts.filter(isActive)
     const perCage = Object.fromEntries(CAGES.map((c) => [c, parts.filter((p) => p.cage === c).length])) as Record<Cage, number>
     const open = runs.filter((r) => !r.finishedAt)
     const openProgress: Record<string, number> = {}

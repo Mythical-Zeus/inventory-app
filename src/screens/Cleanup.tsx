@@ -180,7 +180,7 @@ function NoMachine({ parts, open, onToggle }: { parts: Part[]; open: boolean; on
           })}
         </div>
       )}
-      {sel.size > 0 && (
+      {open && sel.size > 0 && (
         <div className="label-dock select-dock">
           <div className="select-bar tight">
             <strong>{sel.size.toLocaleString()} selected</strong>

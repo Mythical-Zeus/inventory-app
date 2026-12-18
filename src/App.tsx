@@ -88,7 +88,7 @@ function Screen() {
     case 'lube':
       return <Lube />
     case 'shop':
-      return <Shop key={route.tab ?? ''} tab={route.tab} />
+      return <Shop tab={route.tab} />
     case 'converter':
       return <Converter />
     case 'plan':

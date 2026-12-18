@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Icon, Thumb } from '../components/Thumb'
 import { db, isActive, natural, type Part } from '../lib/db'
 import { back, go } from '../lib/router'
@@ -15,6 +15,8 @@ type Unit = 'in' | 'mm'
 /** Shop tables: measure something, get the size to order. */
 export function Shop({ tab: tab0 }: { tab?: string }) {
   const [tab, setTab] = useState<Tab>(TABS.some(([t]) => t === tab0) ? (tab0 as Tab) : 'belt')
+  // Follow the address when it names another tab (a link into Shop tables), without losing typed values.
+  useEffect(() => { if (TABS.some(([t]) => t === tab0)) setTab(tab0 as Tab) }, [tab0])
   const [unit, setUnit] = useState<Unit>(() => (localStorage.getItem('inv.shopUnit') === 'mm' ? 'mm' : 'in'))
   const pickUnit = (u: Unit) => { setUnit(u); localStorage.setItem('inv.shopUnit', u) }
   const parts = useLiveQuery(() => db.parts.filter(isActive).toArray(), [])
@@ -118,6 +120,8 @@ function Drive({ unit, setUnit, parts }: { unit: Unit; setUnit: (u: Unit) => voi
   const length = ok && C && mode === 'length' ? beltLength(big, small, C) : undefined
   const centre = ok && L && mode === 'centre' ? centreDistance(L, big, small) : undefined
   const cc = mode === 'length' ? C : centre
+  // Shaft centres closer than the two radii added: the pulleys would hit each other.
+  const overlap = ok && cc !== undefined && Number.isFinite(cc) && cc < (big + small) / 2
   const r = Number(rpm)
   const both = (v: number) => (unit === 'mm' ? `${fmtMm(v)} (${fmtIn(v)})` : `${fmtIn(v)} (${fmtMm(v)})`)
   return (
@@ -140,7 +144,8 @@ function Drive({ unit, setUnit, parts }: { unit: Unit; setUnit: (u: Unit) => voi
         : <Num label="Belt pitch length" value={beltLen} set={setBeltLen} unit={unit} setUnit={setUnit} />}
       <Num label="Motor rpm" hint="optional" value={rpm} set={setRpm} />
 
-      {ok && (mode === 'length' ? length : centre !== undefined) && (
+      {overlap && <div className="warn static">The pulleys would overlap: the centre distance must be more than half the two diameters added ({both((big + small) / 2)}).</div>}
+      {ok && !overlap && (mode === 'length' ? length : centre !== undefined) && (
         <div className="card shop-result">
           {mode === 'length' && length && (
             <>
@@ -184,7 +189,7 @@ function Hose({ unit, setUnit, parts }: { unit: Unit; setUnit: (u: Unit) => void
     if (!r || !parts) return []
     const h = r.hose
     const frac = h.idIn.replace('″', '')
-    const re = new RegExp(`(^|[^\\d/])(-0?${h.dash}|#${h.dash}|${frac.replace('/', '\\/')}(″|"| ?in\\b| ?id\\b)|${h.dn}\\b)`, 'i')
+    const re = new RegExp(`(^|[^\\d/])((-0?${h.dash}|#${h.dash})(?![\\d/])|${frac.replace('/', '\\/')}(″|"| ?in\\b| ?id\\b)|${h.dn}\\b)`, 'i')
     return parts.filter((p) => /hose/i.test(`${p.description} ${p.category ?? ''}`) && re.test(`${p.partNumber} ${p.description} ${p.mfrPartNumber}`)).sort((a, b) => natural(a.partNumber, b.partNumber))
   }, [r, parts])
   return (

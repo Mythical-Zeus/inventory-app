@@ -30,7 +30,7 @@ Things that can only be tested on the real phone. Note anything that fails and s
 15. [ ] Anything slow, confusing, or that you'd change: write it down.
 
 ## Added in 0.9.0
-16. **Shortcuts:** long-press the home-screen icon. Scan, Add part and Due should appear and open the right screen. (If they don't, remove the icon and add the app to the home screen again; Chrome reads shortcuts when it's installed.)
-17. **Photo walk:** More → Clean-up → No photo → Start photo walk. "Take photo" should open the camera directly, and after you take the photo it should move to the next part.
-18. **Share:** open a part and tap the share icon. The Android share sheet should offer Messages, Gmail and Teams, with the photo attached.
-19. **Spec sheet:** a part with a spec link opens it in Chrome; the back gesture returns to the app.
+16. [ ] **Shortcuts:** long-press the home-screen icon. Scan, Add part and Due should appear and open the right screen. (If they don't, remove the icon and add the app to the home screen again; Chrome reads shortcuts when it's installed.)
+17. [ ] **Photo walk:** More → Clean-up → No photo → Start photo walk. "Take photo" should open the camera directly, and after you take the photo it should move to the next part.
+18. [ ] **Share:** open a part and tap the share icon. The Android share sheet should offer Messages, Gmail and Teams, with the photo attached.
+19. [ ] **Spec sheet:** a part with a spec link opens it in Chrome; the back gesture returns to the app.

@@ -9,7 +9,7 @@ import { cageName, useSettings } from '../lib/settings'
 /** Before exporting to Maintenance Connection: items MC would reject or get wrong. */
 export function McCheck() {
   const settings = useSettings()
-  const issues = useLiveQuery(async () => mcIssues(await db.parts.toArray()), [])
+  const issues = useLiveQuery(async () => mcIssues(await db.parts.toArray(), settings), [settings])
   const [open, setOpen] = useState<string>()
   const total = issues?.reduce((n, i) => n + i.groups.length, 0) ?? 0
   return (
@@ -44,7 +44,7 @@ export function McCheck() {
                         <strong className="mono">{g[0].partNumber}</strong>
                         {g.map((p) => (
                           <button key={p.id} onClick={() => go(`/part/${p.id}`)}>
-                            <span>{i.key === 'unit' ? p.uom : p.description || '(blank)'}</span>
+                            <span>{i.key === 'unit' ? p.uom : i.key === 'bins' ? p.location || '(no shelf)' : p.description || '(blank)'}</span>
                             <span className="muted small">{cageName(settings, p.cage)}{p.location ? ` · ${p.location}` : ''}</span>
                           </button>
                         ))}

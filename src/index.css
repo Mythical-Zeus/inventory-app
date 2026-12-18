@@ -858,3 +858,11 @@ body { overflow-wrap: break-word; }
 .oh-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 4px 0; color: var(--text); }
 .oh-row:disabled { opacity: 1; }
 .oh-nums { flex: none; font-variant-numeric: tabular-nums; }
+
+/* Storage meter (Settings) */
+.space-bar { height: 8px; border-radius: 4px; background: var(--border); overflow: hidden; margin: 10px 0 4px; }
+.space-bar span { display: block; height: 100%; background: var(--accent); border-radius: 4px; }
+.space-list .field-row { min-height: 40px; padding: 8px 0; font-size: 0.92em; }
+.fields > .btn.small.ghost { margin: 10px 0; }
+/* Retire in MC list */
+.retire-list li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--border); }

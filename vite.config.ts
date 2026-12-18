@@ -32,6 +32,7 @@ export default defineConfig({
           { name: 'Scan a part', short_name: 'Scan', url: './#/scan', icons: [{ src: 'shortcut-scan.png', sizes: '96x96', type: 'image/png' }] },
           { name: 'Add a part', short_name: 'Add part', url: './#/new', icons: [{ src: 'shortcut-add.png', sizes: '96x96', type: 'image/png' }] },
           { name: 'Due for count', short_name: 'Due', url: './#/due', icons: [{ src: 'shortcut-due.png', sizes: '96x96', type: 'image/png' }] },
+          { name: 'Put away parts', short_name: 'Put away', url: './#/putaway', icons: [{ src: 'shortcut-putaway.png', sizes: '96x96', type: 'image/png' }] },
         ],
       },
       workbox: {

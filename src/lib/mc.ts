@@ -65,15 +65,17 @@ export async function readSheet(file: Blob, name: string): Promise<string[][] | 
 
 // ---------- Importing the Inventory tab ----------
 
-export interface McPlan { add: Part[]; update: { before: Part; after: Part }[]; same: number; skipped: { line: number; why: string }[] }
+export interface McPlan { add: Part[]; update: { before: Part; after: Part }[]; same: number; skipped: { line: number; why: string }[]; items: string[]; sentAdded?: Sent }
+/** For parts already on the phone: 'phone' fills only empty fields; 'mc' takes MC's values where MC has one. */
+export type McPrefer = 'phone' | 'mc'
 
-export async function planMcImport(rows: string[][], cage: Cage): Promise<McPlan> {
+export async function planMcImport(rows: string[][], cage: Cage, prefer: McPrefer = 'phone'): Promise<McPlan> {
   const header = (rows[0] ?? []).map((h) => h.trim())
   const at = (name: string) => header.findIndex((h) => h.toLowerCase() === name.toLowerCase())
   if (at('ItemID') < 0) throw new Error('This Inventory tab has no ItemID column.')
   const existing = new Map<string, Part>()
   for (const p of await db.parts.toArray()) if (p.partNumber.trim() && !existing.has(key(p.partNumber))) existing.set(key(p.partNumber), p)
-  const plan: McPlan = { add: [], update: [], same: 0, skipped: [] }
+  const plan: McPlan = { add: [], update: [], same: 0, skipped: [], items: [] }
   const seen = new Set<string>()
   rows.slice(1).forEach((cells, i) => {
     const line = i + 2
@@ -83,6 +85,7 @@ export async function planMcImport(rows: string[][], cage: Cage): Promise<McPlan
     if (!id) return plan.skipped.push({ line, why: 'No ItemID' })
     if (seen.has(key(id))) return plan.skipped.push({ line, why: `ItemID ${id} appears twice` })
     seen.add(key(id))
+    plan.items.push(id)
     const mc: Record<string, string> = {}
     header.forEach((h, j) => { if (h && !MAPPED.has(h) && (cells[j] ?? '').trim()) mc[h] = cells[j].trim() })
     const model = get('Model')
@@ -99,9 +102,16 @@ export async function planMcImport(rows: string[][], cage: Cage): Promise<McPlan
       plan.add.push({ ...emptyPart(cage), id: newId(), ...fields, mc })
       return
     }
-    // Already on the phone: fill only what's empty there; the phone's own values win.
-    const after: Part = { ...cur, mc: { ...(cur.mc ?? {}), ...mc } }
-    for (const [k, v] of Object.entries(fields) as [keyof typeof fields, string][]) if (v && !String(cur[k] ?? '').trim()) (after as unknown as Record<string, unknown>)[k] = v
+    // Already on the phone. 'phone': fill only what's empty there. 'mc': MC's value wins where MC has one (the app's own category stays).
+    // Keys keep the phone's order, so an unchanged part compares equal below.
+    const merged: Record<string, string> = { ...(cur.mc ?? {}) }
+    for (const [k, v] of Object.entries(mc)) if (prefer === 'mc' || !(k in merged)) merged[k] = v
+    const after: Part = { ...cur, mc: cur.mc || Object.keys(merged).length ? merged : undefined }
+    if (!after.mc) delete after.mc
+    for (const [k, v] of Object.entries(fields) as [keyof typeof fields, string][]) {
+      const empty = !String(cur[k] ?? '').trim()
+      if (v && (empty || (prefer === 'mc' && k !== 'category'))) (after as unknown as Record<string, unknown>)[k] = v
+    }
     if (JSON.stringify(after) === JSON.stringify(cur)) plan.same++
     else plan.update.push({ before: cur, after })
   })
@@ -116,6 +126,7 @@ export async function undoMcImport(plan: McPlan): Promise<void> {
     await db.history.where('partId').anyOf(ids).delete()
     if (plan.update.length) await db.parts.bulkPut(plan.update.map((u) => u.before))
   }))
+  if (plan.sentAdded) forgetSent(plan.sentAdded)
 }
 
 export async function applyMcImport(plan: McPlan): Promise<void> {
@@ -124,6 +135,8 @@ export async function applyMcImport(plan: McPlan): Promise<void> {
     if (plan.add.length) await db.parts.bulkAdd(plan.add.map((p) => ({ ...p, createdAt: now, updatedAt: now })))
     if (plan.update.length) await db.parts.bulkPut(plan.update.map((u) => ({ ...u.after, updatedAt: now })))
   }))
+  // These items are in MC: if one later leaves the phone, it shows up under Retire in MC.
+  plan.sentAdded = noteSent({ items: plan.items, rooms: [] })
 }
 
 // ---------- Export ----------
@@ -139,7 +152,7 @@ export function itemName(p: Pick<Part, 'description' | 'category' | 'partNumber'
 }
 
 type Cell = string | number | { date: Date } | { serial: number } | undefined
-export interface McExport { blob: Blob; items: number; rows: number; noPartNumber: number; obsolete: number }
+export interface McExport { blob: Blob; items: number; rows: number; noPartNumber: number; obsolete: number; sent: Sent }
 
 /** Part # groups with anything added, edited or counted after `since`. */
 export function changedItems(parts: Part[], since: number): number {
@@ -181,6 +194,7 @@ export async function exportMc(s: Settings, since?: number): Promise<McExport> {
 
   const inv: Cell[][] = []
   const stk: Cell[][] = []
+  const sent: Sent = { items: [], rooms: [] }
   for (const ps of items) {
     const p = ps.find((x) => x.mc) ?? ps[0]
     const mc = p.mc ?? {}
@@ -201,6 +215,7 @@ export async function exportMc(s: Settings, since?: number): Promise<McExport> {
     // MC date columns come in as Excel day numbers: write them back as dates, not text.
     for (const c of ['UDFDate1', 'UDFDate2']) if (typeof row[c] === 'string' && /^\d+(\.\d+)?$/.test(row[c] as string)) row[c] = { serial: Number(row[c]) }
     inv.push(INV_COLS.map((c) => row[c]))
+    sent.items.push(p.partNumber.trim())
     // One row per MC stockroom (two cages given the same StockRoomID share a row).
     const byRoom = new Map<string, Part[]>()
     for (const x of [...ps].sort((a, b) => a.cage.localeCompare(b.cage))) byRoom.set(stockroomId(s, x.cage).toUpperCase(), [...(byRoom.get(stockroomId(s, x.cage).toUpperCase()) ?? []), x])
@@ -218,10 +233,11 @@ export async function exportMc(s: Settings, since?: number): Promise<McExport> {
         LastCounted: counted ? { date: new Date(counted) } : undefined,
       }
       stk.push(STK_COLS.map((c) => r[c]))
+      sent.rooms.push(`${p.partNumber.trim()}|${stockroomId(s, cage)}`)
     }
   }
   const blob = await writeXlsx([['Inventory', [...INV_COLS], inv], ['InventoryStockrooms', [...STK_COLS], stk]])
-  return { blob, items: inv.length, rows: stk.length, noPartNumber: live.length - withPn.length, obsolete: all.length - live.length }
+  return { blob, items: inv.length, rows: stk.length, noPartNumber: live.length - withPn.length, obsolete: all.length - live.length, sent }
 }
 
 /** Each item's main photo, named as in the MC file's Photo column. */
@@ -278,7 +294,7 @@ export async function writeXlsx(sheets: [string, string[], Cell[][]][]): Promise
 
 export interface McIssue { key: string; title: string; why: string; groups: Part[][] }
 
-export function mcIssues(parts: Part[]): McIssue[] {
+export function mcIssues(parts: Part[], s?: Settings): McIssue[] {
   const live = parts.filter((p) => !p.obsolete)
   const byPn = new Map<string, Part[]>()
   for (const p of live) if (p.partNumber.trim()) byPn.set(key(p.partNumber), [...(byPn.get(key(p.partNumber)) ?? []), p])
@@ -288,6 +304,7 @@ export function mcIssues(parts: Part[]): McIssue[] {
     { key: 'nopn', title: 'No Part #', why: 'Left out of the MC file: ItemID can’t be blank.', groups: live.filter((p) => !p.partNumber.trim()).map((p) => [p]) },
     { key: 'desc', title: 'Same Part #, different descriptions', why: 'MC keeps one description per item: the first one wins. Make them match or give one a different Part #.', groups: multi.filter((g) => new Set(g.map((p) => norm(p.description))).size > 1) },
     { key: 'unit', title: 'Same Part #, different units', why: 'One item, one unit in MC (e.g. FT in one cage, EA in another).', groups: multi.filter((g) => new Set(g.map((p) => p.uom.trim().toUpperCase())).size > 1) },
+    { key: 'bins', title: 'Two shelves in one stockroom', why: 'MC keeps one Bin per item per stockroom; the file would list them together (“A-1, B-2”). Move them to one shelf, or merge the parts.', groups: s ? twoShelves(live, s) : [] },
     { key: 'noname', title: 'No description', why: 'ItemName would just repeat the Part #.', groups: live.filter((p) => p.partNumber.trim() && !p.description.trim() && !p.mc?.ItemName).map((p) => [p]) },
     { key: 'nomfr', title: 'No vendor or manufacturer', why: 'ManufacturerID will be blank.', groups: live.filter((p) => p.partNumber.trim() && !p.vendor?.trim() && !p.manufacturer.trim()).map((p) => [p]) },
   ]
@@ -337,3 +354,85 @@ export async function compareOnHand(rows: string[][], s: Settings): Promise<OnHa
   out.onlyApp.sort(by)
   return out
 }
+
+/** Same item, same MC stockroom, more than one shelf name. */
+function twoShelves(live: Part[], s: Settings): Part[][] {
+  const by = new Map<string, Part[]>()
+  for (const p of live) {
+    if (!p.partNumber.trim()) continue
+    const k = `${key(p.partNumber)}|${stockroomId(s, p.cage).toUpperCase()}`
+    by.set(k, [...(by.get(k) ?? []), p])
+  }
+  return [...by.values()].filter((g) => new Set(g.map((p) => p.location.trim().toUpperCase()).filter(Boolean)).size > 1)
+}
+
+// ---------- Retire in MC: items MC has that this phone no longer does ----------
+// Every ItemID (and ItemID|StockRoomID) put in an MC file or imported from MC is remembered here,
+// until the user says they've retired it in MC.
+
+export interface Sent { items: string[]; rooms: string[] }
+const SENT_KEY = 'inv.mcSent'
+const sentKey = (x: string) => x.trim().toUpperCase()
+
+export function mcSent(): Sent {
+  try {
+    const v = JSON.parse(localStorage.getItem(SENT_KEY) ?? '') as Sent
+    return { items: Array.isArray(v.items) ? v.items : [], rooms: Array.isArray(v.rooms) ? v.rooms : [] }
+  } catch {
+    return { items: [], rooms: [] }
+  }
+}
+const saveSent = (v: Sent) => {
+  localStorage.setItem(SENT_KEY, JSON.stringify(v))
+  window.dispatchEvent(new Event('inv-mc-sent'))
+}
+
+/** Adds to what MC is known to have; returns only what was new (so an import's undo can take it back). */
+export function noteSent(add: Sent): Sent {
+  const cur = mcSent()
+  const added: Sent = { items: [], rooms: [] }
+  for (const k of ['items', 'rooms'] as const) {
+    const have = new Set(cur[k].map(sentKey))
+    for (const x of add[k]) if (x.trim() && !have.has(sentKey(x))) { have.add(sentKey(x)); cur[k].push(x.trim()); added[k].push(x.trim()) }
+  }
+  if (added.items.length || added.rooms.length) saveSent(cur)
+  return added
+}
+
+export function forgetSent(drop: Sent): void {
+  const cur = mcSent()
+  const gone = { items: new Set(drop.items.map(sentKey)), rooms: new Set(drop.rooms.map(sentKey)) }
+  saveSent({ items: cur.items.filter((x) => !gone.items.has(sentKey(x))), rooms: cur.rooms.filter((x) => !gone.rooms.has(sentKey(x))) })
+}
+
+export interface RetireRow { itemId: string; room?: string; why: string }
+
+/** Items (and stockroom rows) MC has from earlier files that are no longer on the phone: deleted, obsolete, renamed or moved. */
+export function toRetire(parts: Part[], s: Settings): RetireRow[] {
+  const sent = mcSent()
+  const items = new Set<string>()
+  const rooms = new Set<string>()
+  for (const p of parts) {
+    if (p.obsolete || !p.partNumber.trim()) continue
+    items.add(sentKey(p.partNumber))
+    rooms.add(sentKey(`${p.partNumber.trim()}|${stockroomId(s, p.cage)}`))
+  }
+  const out: RetireRow[] = []
+  for (const it of sent.items) if (!items.has(sentKey(it))) out.push({ itemId: it, why: 'No longer on this phone (deleted, obsolete or Part # changed)' })
+  for (const r of sent.rooms) {
+    const [itemId, room] = [r.slice(0, r.lastIndexOf('|')), r.slice(r.lastIndexOf('|') + 1)]
+    if (items.has(sentKey(itemId)) && !rooms.has(sentKey(r))) out.push({ itemId, room, why: `Not in ${room} any more` })
+  }
+  return out.sort((a, b) => a.itemId.localeCompare(b.itemId, undefined, { numeric: true }) || (a.room ?? '').localeCompare(b.room ?? ''))
+}
+
+/** The user retired these in MC: stop listing them. */
+export function markRetired(rows: RetireRow[]): void {
+  const items = rows.filter((r) => !r.room).map((r) => r.itemId)
+  const gone = new Set(items.map(sentKey))
+  // A retired item takes its stockroom rows with it.
+  const rooms = [...rows.filter((r) => r.room).map((r) => `${r.itemId}|${r.room}`), ...mcSent().rooms.filter((x) => gone.has(sentKey(x.slice(0, x.lastIndexOf('|')))))]
+  forgetSent({ items, rooms })
+}
+
+export const retireText = (rows: RetireRow[]) => rows.map((r) => (r.room ? `${r.itemId} — remove from stockroom ${r.room}` : `${r.itemId} — set inactive`)).join('\n')

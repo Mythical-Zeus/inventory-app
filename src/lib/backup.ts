@@ -1,6 +1,7 @@
 import { db, machinesFromText, withReason, type HistoryEntry, type MachineMedia, type ShelfPhoto, type LubePoint, type ExtraPhoto, type CountEntry, type CountRun, type Machine, type Part, type PartMachine, type Todo, type Vendor } from './db'
 import { updateSettings, type Settings } from './settings'
 import { readZip, ZipWriter } from './zip'
+import { mcSent, noteSent, type Sent } from './mc'
 
 const FORMAT = 'parts-inventory-backup'
 
@@ -21,12 +22,14 @@ interface Manifest {
   machineMedia?: Omit<MachineMedia, 'blob' | 'thumb'>[]
   lube?: LubePoint[]
   shelfPhotos?: (Omit<ShelfPhoto, 'full' | 'thumb'> & { n: number })[]
+  /** What Maintenance Connection already has (for Retire in MC). */
+  mcSent?: Sent
 }
 
 export async function makeBackup(settings: Settings, onProgress?: (done: number, total: number) => void): Promise<Blob> {
   const [parts, runs, counts, vendors, todos, machines, partMachines, photoKeys] = await Promise.all([db.parts.toArray(), db.runs.toArray(), db.counts.toArray(), db.vendors.toArray(), db.todos.toArray(), db.machines.toArray(), db.partMachines.toArray(), db.photos.toCollection().primaryKeys()])
   const zip = new ZipWriter()
-  const manifest: Manifest = { format: FORMAT, version: 1, createdAt: Date.now(), settings, parts, runs, counts, vendors, todos, machines, partMachines, history: await db.history.toArray(), lube: await db.lube.toArray() }
+  const manifest: Manifest = { format: FORMAT, version: 1, createdAt: Date.now(), settings, parts, runs, counts, vendors, todos, machines, partMachines, history: await db.history.toArray(), lube: await db.lube.toArray(), mcSent: mcSent() }
   const extraKeys = (await db.extraPhotos.toCollection().primaryKeys()) as number[]
   manifest.extraPhotos = []
   for (const k of extraKeys) {
@@ -158,4 +161,6 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
   // The fingerprint lock is tied to the old phone, so it is not carried over.
   const { lastExportAt: _e, lastBackupAt: _b, backupNagUntil: _n, lockCred: _l, lastMcExportAt: _m, ...rest } = manifest.settings
   updateSettings(rest)
+  // MC's contents are the same whichever phone sent them: add the backup's to this phone's.
+  if (manifest.mcSent) noteSent({ items: manifest.mcSent.items ?? [], rooms: manifest.mcSent.rooms ?? [] })
 }

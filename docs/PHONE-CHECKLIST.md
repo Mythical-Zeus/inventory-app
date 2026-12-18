@@ -133,3 +133,10 @@ Things that can only be tested on the real phone. Note anything that fails and s
 82. [ ] **Photos for MC:** Import & export → **Photos for MC (.zip)**. Each photo is named like the Photo column in the MC file.
 83. [ ] **Shelf names:** Clean-up → **Shelf names** lists shelves typed more than one way (A-1, A-01, a1). Pick the spelling to keep, tap Move. Undo on the message.
 84. [ ] **Compare with MC on-hand:** once MC has stock, export its InventoryStockrooms tab, then Import & export → **Compare with MC on-hand…**. Lists items where MC and the phone disagree. Nothing is changed.
+
+## Added in 0.26.0
+85. [ ] **Retire in MC:** after an MC export (or MC import), delete or mark obsolete a part, or move it to another cage. Import & export shows **Retire in MC (N)**. Open it, **Copy list** to work from, set those items inactive in MC, then tap **Done — retired in MC**.
+86. [ ] **Use MC's values:** import an MC Inventory tab with parts already on the phone. Under **Parts already on this phone**, pick **Use MC’s** to take MC's description, model and manufacturer (quantity, shelf, photos and notes stay). **Keep mine** only fills empty fields. Undo on the message.
+87. [ ] **Two shelves in one stockroom:** Ready for MC? lists a Part # kept on two shelves in the same stockroom. MC has one Bin per item per stockroom.
+88. [ ] **Put away shortcut:** long-press the app icon: **Put away** is under Scan, Add part and Due. (Android may need the app reopened once after the update to show it.)
+89. [ ] **Storage:** Settings → Storage → **What’s using space?** shows part photos, shelf photos and machine files, and a bar for how full Chrome's space is.

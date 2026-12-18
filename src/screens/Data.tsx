@@ -1,9 +1,9 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Thumb'
 import { inspectBackup, makeBackup, restoreBackup } from '../lib/backup'
 import { CAGES, db, type Cage } from '../lib/db'
-import { applyMcImport, changedItems, compareOnHand, type OnHandCheck, exportMc, exportMcPhotos, mcIssues, planMcImport, readSheet, undoMcImport, type McPlan } from '../lib/mc'
+import { applyMcImport, changedItems, compareOnHand, type OnHandCheck, exportMc, exportMcPhotos, markRetired, mcIssues, noteSent, planMcImport, readSheet, retireText, toRetire, undoMcImport, type McPlan, type McPrefer, type RetireRow } from '../lib/mc'
 import { toast } from '../lib/toast'
 import { shareOrDownload, stamp } from '../lib/files'
 import { back, go } from '../lib/router'
@@ -28,8 +28,16 @@ export function Data() {
   const ohInput = useRef<HTMLInputElement>(null)
   const [oh, setOh] = useState<OnHandCheck & { file: string }>()
   const mcChanged = useLiveQuery(async () => (s.lastMcExportAt ? changedItems(await db.parts.toArray(), s.lastMcExportAt) : undefined), [s.lastMcExportAt])
-  const mcIssueCount = useLiveQuery(async () => mcIssues(await db.parts.toArray()).reduce((n, i) => n + i.groups.length, 0), [])
-  const [mc, setMc] = useState<{ rows: string[][]; file: string; cage: Cage; plan: McPlan }>()
+  const mcIssueCount = useLiveQuery(async () => mcIssues(await db.parts.toArray(), s).reduce((n, i) => n + i.groups.length, 0), [s])
+  const [mc, setMc] = useState<{ rows: string[][]; file: string; cage: Cage; prefer: McPrefer; plan: McPlan }>()
+  const [sentVer, setSentVer] = useState(0)
+  useEffect(() => {
+    const on = () => setSentVer((v) => v + 1)
+    window.addEventListener('inv-mc-sent', on)
+    return () => window.removeEventListener('inv-mc-sent', on)
+  }, [])
+  const retire = useLiveQuery(async () => toRetire(await db.parts.toArray(), s), [s, sentVer])
+  const [showRetire, setShowRetire] = useState<RetireRow[]>()
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label)
@@ -59,6 +67,7 @@ export function Data() {
     const res = await shareOrDownload(r.blob, `MC_Inventory_${onlyChanges ? 'changes_' : ''}${stamp()}.xlsx`, 'Maintenance Connection inventory')
     if (res === 'cancelled') return
     updateSettings({ lastMcExportAt: builtAt })
+    noteSent(r.sent)
     const left = [r.noPartNumber && `${r.noPartNumber} without a Part #`, r.obsolete && `${r.obsolete} obsolete`].filter(Boolean).join(' and ')
     setMsg(`${r.items.toLocaleString()} items, ${r.rows.toLocaleString()} stockroom rows ${res === 'shared' ? 'shared' : 'saved to Downloads'}.${left ? ` Left out: ${left}.` : ''}`)
   })
@@ -80,15 +89,15 @@ export function Data() {
     const rows = await readSheet(file, 'Inventory')
     if (!rows) throw new Error('This workbook has no "Inventory" tab.')
     const cage: Cage = s.lastCage === 'all' ? '1' : s.lastCage
-    setMc({ rows, file: file.name, cage, plan: await planMcImport(rows, cage) })
+    setMc({ rows, file: file.name, cage, prefer: 'phone', plan: await planMcImport(rows, cage) })
   })
-  const mcCage = (cage: Cage) => mc && run('', async () => setMc({ ...mc, cage, plan: await planMcImport(mc.rows, cage) }))
+  const mcReplan = (cage: Cage, prefer: McPrefer) => mc && run('', async () => setMc({ ...mc, cage, prefer, plan: await planMcImport(mc.rows, cage, prefer) }))
   const doMcImport = () => mc && run('Importing…', async () => {
     const done = mc.plan
     await applyMcImport(done)
     setMc(undefined)
     toast(`Imported ${done.add.length + done.update.length} from MC`, { label: 'Undo', run: async () => { await undoMcImport(done); setMsg('MC import undone.') } }, 10000)
-    setMsg(`Imported: ${mc.plan.add.length} new part${mc.plan.add.length === 1 ? '' : 's'} in ${cageName(s, mc.cage)}${mc.plan.update.length ? `, ${mc.plan.update.length} filled in` : ''}.${mc.plan.add.length ? ' New parts have no shelf yet: More → Put away places them.' : ''}`)
+    setMsg(`Imported: ${mc.plan.add.length} new part${mc.plan.add.length === 1 ? '' : 's'} in ${cageName(s, mc.cage)}${mc.plan.update.length ? `, ${mc.plan.update.length} ${mc.prefer === 'mc' ? 'updated' : 'filled in'}` : ''}.${mc.plan.add.length ? ' New parts have no shelf yet: More → Put away places them.' : ''}`)
   })
 
   const pickCsv = (file?: File) => file && run('Reading file…', async () => {
@@ -155,6 +164,13 @@ export function Data() {
           <div className="row-main"><div className="row-title">Ready for MC?</div><div className="row-sub">{mcIssueCount === undefined ? 'Checking…' : mcIssueCount ? `${mcIssueCount.toLocaleString()} thing${mcIssueCount === 1 ? '' : 's'} to look at first` : 'Nothing MC would reject'}</div></div>
           <Icon name="chevron" />
         </button>
+        {!!retire?.length && (
+          <button className="row simple mc-retire-link" onClick={() => setShowRetire(retire)}>
+            <Icon name="alert" />
+            <div className="row-main"><div className="row-title">Retire in MC ({retire.length.toLocaleString()})</div><div className="row-sub">Sent to MC before, gone from this phone since</div></div>
+            <Icon name="chevron" />
+          </button>
+        )}
         <button className="btn wide" onClick={() => exportForMc(false)} disabled={!!busy || !counts?.parts}>
           <Icon name="upload" size={18} /> Export MC file (.xlsx)
         </button>
@@ -258,7 +274,7 @@ export function Data() {
             <p className="muted small truncate">{mc.file} · Inventory tab</p>
             <div className="stats four">
               <div className="stat ok-bg"><strong>{mc.plan.add.length}</strong><span>New</span></div>
-              <div className="stat off-bg"><strong>{mc.plan.update.length}</strong><span>Filled in</span></div>
+              <div className="stat off-bg"><strong>{mc.plan.update.length}</strong><span>{mc.prefer === 'mc' ? 'Updated' : 'Filled in'}</span></div>
               <div className="stat"><strong>{mc.plan.same}</strong><span>Same</span></div>
               <div className={`stat ${mc.plan.skipped.length ? 'err-bg' : ''}`}><strong>{mc.plan.skipped.length}</strong><span>Skipped</span></div>
             </div>
@@ -266,9 +282,19 @@ export function Data() {
               <div className="stack">
                 <span className="label">Put new parts in</span>
                 <div className="seg mc-cage">
-                  {CAGES.map((c) => <button key={c} className={mc.cage === c ? 'on' : ''} onClick={() => mcCage(c)}>{cageName(s, c)}</button>)}
+                  {CAGES.map((c) => <button key={c} className={mc.cage === c ? 'on' : ''} onClick={() => mcReplan(c, mc.prefer)}>{cageName(s, c)}</button>)}
                 </div>
-                <p className="muted small">They arrive with quantity 0 and no shelf, ready to place and count. Items already on the phone (same Part #) only get empty fields filled; your values stay.</p>
+                <p className="muted small">They arrive with quantity 0 and no shelf, ready to place and count.</p>
+              </div>
+            )}
+            {mc.plan.update.length + mc.plan.same > 0 && (
+              <div className="stack">
+                <span className="label">Parts already on this phone ({(mc.plan.update.length + mc.plan.same).toLocaleString()})</span>
+                <div className="seg mc-prefer">
+                  <button className={mc.prefer === 'phone' ? 'on' : ''} onClick={() => mcReplan(mc.cage, 'phone')}>Keep mine</button>
+                  <button className={mc.prefer === 'mc' ? 'on' : ''} onClick={() => mcReplan(mc.cage, 'mc')}>Use MC’s</button>
+                </div>
+                <p className="muted small">{mc.prefer === 'mc' ? 'MC’s description, model and manufacturer replace yours where MC has one. Quantity, shelf, photos and notes stay.' : 'Only empty fields get filled; your values stay.'}</p>
               </div>
             )}
             {mc.plan.skipped.length > 0 && (
@@ -281,6 +307,29 @@ export function Data() {
               {mc.plan.add.length + mc.plan.update.length === 0 ? 'Nothing to import' : 'Import'}
             </button>
             <button className="link center" onClick={() => setMc(undefined)}>Cancel</button>
+          </div>
+        </div>
+      )}
+
+      {showRetire && (
+        <div className="sheet-modal" role="dialog" aria-label="Retire in MC">
+          <div className="sheet-card scroll">
+            <h2>Retire in Maintenance Connection</h2>
+            <p className="muted small">MC has these from an earlier file or import, but this phone no longer does. In MC, set the item inactive, or remove its stockroom row. Then tap Done so they stop showing here.</p>
+            <ul className="mini-list retire-list">
+              {showRetire.slice(0, 300).map((r) => (
+                <li key={`${r.itemId}|${r.room ?? ''}`}><span className="mono">{r.itemId}</span><span className="muted small">{r.why}</span></li>
+              ))}
+              {showRetire.length > 300 && <li className="muted small">…and {showRetire.length - 300} more (all are in the copied list)</li>}
+            </ul>
+            <button className="btn wide" onClick={async () => { try { await navigator.clipboard.writeText(retireText(showRetire)); toast('List copied') } catch { toast("Couldn't copy on this device") } }}>Copy list</button>
+            <button className="btn primary wide" onClick={() => {
+              const done = showRetire
+              markRetired(done)
+              setShowRetire(undefined)
+              toast(`${done.length} marked as retired in MC`)
+            }}>Done — retired in MC</button>
+            <button className="link center" onClick={() => setShowRetire(undefined)}>Not yet</button>
           </div>
         </div>
       )}

@@ -9,8 +9,10 @@ import { back, go } from '../lib/router'
 import { cageName, updateSettings, useSettings } from '../lib/settings'
 import { disableLock, enableLock, lockSupported } from '../lib/lock'
 import { toast } from '../lib/toast'
+import { spaceByKind, type SpaceUse } from '../lib/space'
 
 function mb(n: number) {
+  if (n >= 1024 ** 3) return (n / 1024 ** 3).toFixed(n < 10 * 1024 ** 3 ? 1 : 0) + ' GB'
   return (n / 1024 / 1024).toFixed(n < 10 * 1024 * 1024 ? 1 : 0) + ' MB'
 }
 
@@ -18,6 +20,7 @@ export function Settings() {
   const s = useSettings()
   const counts = useLiveQuery(async () => ({ parts: await db.parts.count(), photos: await db.photos.count() }), [])
   const [storage, setStorage] = useState<{ persisted: boolean; usage?: number; quota?: number }>()
+  const [space, setSpace] = useState<SpaceUse[] | 'busy'>()
 
   useEffect(() => {
     ;(async () => {
@@ -147,6 +150,22 @@ export function Settings() {
         <div className="field-row"><span className="muted">Photos</span><span>{counts?.photos.toLocaleString() ?? '…'}</span></div>
         {storage?.usage !== undefined && (
           <div className="field-row"><span className="muted">Space used</span><span>{mb(storage.usage)}{storage.quota ? ` of ${mb(storage.quota)}` : ''}</span></div>
+        )}
+        {storage?.usage !== undefined && storage.quota ? (
+          <div className="space-bar" role="img" aria-label={`${Math.round((storage.usage / storage.quota) * 100)}% of the space Chrome allows`}><span style={{ width: `${Math.max(1, Math.min(100, (storage.usage / storage.quota) * 100))}%` }} /></div>
+        ) : null}
+        {Array.isArray(space) ? (
+          <div className="space-list">
+            {space.map((x) => <div key={x.label} className="field-row"><span className="muted">{x.label} ({x.count.toLocaleString()})</span><span>{mb(x.bytes)}</span></div>)}
+            {storage?.usage !== undefined && (
+              <div className="field-row"><span className="muted">App &amp; part data</span><span>{mb(Math.max(0, storage.usage - space.reduce((n, x) => n + x.bytes, 0)))}</span></div>
+            )}
+          </div>
+        ) : (
+          <button className="btn small ghost" disabled={space === 'busy'} onClick={async () => {
+            setSpace('busy')
+            try { setSpace(await spaceByKind()) } catch { setSpace(undefined); toast("Couldn't measure space on this device") }
+          }}>{space === 'busy' ? 'Measuring…' : 'What’s using space?'}</button>
         )}
         <div className="field-row">
           <span className="muted">Protected from clearing</span>

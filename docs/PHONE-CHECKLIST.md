@@ -98,3 +98,9 @@ Things that can only be tested on the real phone. Note anything that fails and s
 ## Added in 0.20.0
 60. [ ] **Parts on no machine:** More → Clean-up → **Not linked to any machine**. Parts are grouped by category. Tick some (or **All** in a group) and tap **Link to machine** to pick or add the machine. Bolts, fittings and other general stock: tick them and tap **Shop stock** so they stop showing. Shop stock can be switched off again in the part's edit form.
 61. [ ] **Shelf photos:** open a shelf (scan its label, or tap a location) and tap **Take a shelf photo**. When you count that shelf, the photo is at the top. Tap it to see it full size, **Retake** or **Delete**. While counting a shelf with no photo, **Add a shelf photo** takes one there. Shelf photos go in full backups.
+
+## Added in 0.21.0
+62. [ ] **V-belt ID:** More → **Shop tables** → V-belt ID. Measure a belt you know (top width, thickness, tape around the back) and check it names the right section and number. Belts you stock in that size show underneath.
+63. [ ] **Belt length:** Shop tables → Belt length. Enter two pulleys and the centre distance on a real drive and compare with the belt that's on it. If you measured the sheave OD, pick the belt section so it uses pitch diameter. **Centre distance** works the other way, for a belt you have.
+64. [ ] **Hose:** Shop tables → Hose. Enter a hose ID and check the dash size, JIC end and pressures against the layline. Hose in stock whose description mentions that size is listed.
+65. [ ] **Tables to check:** compare the belt sections, OD-to-pitch-diameter amounts and hose pressures with your supplier's charts and tell me anything that's off.

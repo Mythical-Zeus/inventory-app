@@ -32,6 +32,7 @@ No paid services. All data lives on the phone; the master CSV syncs with Google 
 | Size lookup tabs: threads (UNC/UNF, metric, NPT, BSP) with tap drills and wrench sizes, thread ID from calipers, hydraulic fitting chart (JIC, ORB, SAE 45°, ORFS, DIN 24°), bolt grades; roller chain, sprockets, oil seals, NEMA motor frames (also on machine pages); brand seal-suffix equivalents; search stock by shaft, bore, width, O-ring, belt length, chain pitch | ✅ |
 | Count plan (finish date, count days, today's shelves, on track / behind), look-alike photo duplicates, photo check (blurry / dark / washed out, retake walk) | ✅ |
 | Parts not linked to any machine (by category: link to a machine or mark shop stock), shelf photos (one reference photo per shelf, shown while counting) | ✅ |
+| Shop tables: V-belt ID from calipers and tape (section and number, stock matches), belt length / centre distance with speed and wrap, hydraulic hose dash size with JIC end and pressure | ✅ |
 
 Out of scope: check-in/out, low-stock alerts, reorder lists, POs, receiving, cost, reports, work orders, multiple users.
 

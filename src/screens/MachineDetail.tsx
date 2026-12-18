@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { PartPicker } from '../components/Pickers'
 import { NfcButton } from '../components/NfcButton'
 import { MachineMediaSection } from '../components/MachineMedia'
+import { findFrame } from '../lib/sizes'
 import { machineUrl } from '../lib/labels'
 import { Icon, Thumb } from '../components/Thumb'
 import { byLocation, db, locKey, natural, type Part, type PartMachine } from '../lib/db'
@@ -31,6 +32,7 @@ export function MachineDetail({ id }: { id: string }) {
   const { machine, rows } = data
   if (!machine || !rows) return <div className="screen"><div className="empty"><p>Machine not found.</p><button className="btn" onClick={() => go('/equipment', true)}>Equipment</button></div></div>
 
+  const frame = findFrame(`${machine.model} ${machine.notes} ${machine.name}`)
   const critical = rows.filter((r) => r.part.critical).length
   const out = rows.filter((r) => r.part.quantity <= 0).length
   const facts = [
@@ -68,6 +70,12 @@ export function MachineDetail({ id }: { id: string }) {
           </div>
         )}
         {machine.notes && <p className="notes">{machine.notes}</p>}
+        {frame && (
+          <button className="frame-line" onClick={() => go(`/sizes?q=${encodeURIComponent(frame.code)}`)}>
+            <span className="size-kind">Motor frame {frame.code}</span>
+            <span className="small">{frame.facts.filter(([k]) => /^(Shaft dia|Keyway|C-face)/.test(k)).map(([k, v]) => `${k.replace(/ \(.\)$/, '')} ${v.split(' (')[0]}`).join(' · ')} <span className="accent">›</span></span>
+          </button>
+        )}
         <div className="machine-stats">
           <div><strong>{rows.length}</strong><span>spare parts</span></div>
           <div className={critical ? 'bad' : ''}><strong>{critical}</strong><span>critical</span></div>

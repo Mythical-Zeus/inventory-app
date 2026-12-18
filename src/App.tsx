@@ -77,7 +77,7 @@ function Screen() {
     case 'findphoto':
       return <FindPhoto />
     case 'sizes':
-      return <Sizes key={route.q ?? ''} q={route.q} />
+      return <Sizes key={(route.q ?? '') + '|' + (route.tab ?? '')} q={route.q} tab={route.tab} />
     case 'converter':
       return <Converter />
     case 'equipment':

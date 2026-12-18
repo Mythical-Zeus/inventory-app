@@ -96,7 +96,9 @@ export function MachineEdit({ id }: { id?: string }) {
             const got = nameplateFields(r.lines, r.manufacturer)
             plate.current = f
             const filled = (['make', 'model', 'serial'] as const).filter((k) => got[k] && !m[k].trim())
-            setM((cur) => cur && ({ ...cur, ...Object.fromEntries(filled.map((k) => [k, got[k]!])) }))
+            const addFrame = got.frame && !new RegExp(`\\b${got.frame}\\b`, 'i').test(m.notes)
+            setM((cur) => cur && ({ ...cur, ...Object.fromEntries(filled.map((k) => [k, got[k]!])), ...(addFrame ? { notes: [cur.notes.trim(), `Frame ${got.frame}`].filter(Boolean).join('\n') } : {}) }))
+            if (addFrame) filled.push('frame (in notes)' as never)
             toast(filled.length ? `Filled ${filled.join(', ')}. Check them. The photo will be saved with the machine.` : 'Couldn’t read make, model or serial. The photo will still be saved with the machine.')
           } catch {
             toast('Couldn’t read that photo')

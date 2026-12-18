@@ -41,9 +41,12 @@ const RULES: [RegExp, string][] = [
 /** Best guess from the description, label text and decoded size; undefined if nothing fits. */
 export function guessCategory(p: Pick<Part, 'description' | 'partNumber' | 'mfrPartNumber' | 'manufacturer' | 'altNumbers'> & { labelText?: string }): string | undefined {
   const size = decodePart({ ...p, altNumbers: p.altNumbers ?? '' })
-  if (size) return size.kind === 'bearing' ? 'Bearings' : size.kind === 'belt' ? 'Belts & Sheaves' : 'Seals & O-rings'
+  const sure: Partial<Record<string, string>> = { bearing: 'Bearings', belt: 'Belts & Sheaves', oring: 'Seals & O-rings', seal: 'Seals & O-rings', chain: 'Chains & Sprockets', sprocket: 'Chains & Sprockets' }
+  if (size && sure[size.kind]) return sure[size.kind]
   const text = `${p.description} ${p.labelText ?? ''}`
   for (const [re, cat] of RULES) if (re.test(text)) return cat
+  // A thread or fitting size alone says less than the words: used only when no word matched.
+  if (size) return size.kind === 'motor' ? 'Motors' : size.kind === 'fitting' ? 'Fittings & Hose' : size.kind === 'thread' ? (/NPT|BSP|^G |^R /.test(size.code) ? 'Fittings & Hose' : 'Fasteners') : undefined
   return undefined
 }
 

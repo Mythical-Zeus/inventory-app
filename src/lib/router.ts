@@ -9,7 +9,7 @@ export type Route =
   | { name: 'converter' }
   | { name: 'findphoto' }
   | { name: 'tidy'; mode: 'cat' | 'desc' }
-  | { name: 'sizes'; q?: string }
+  | { name: 'sizes'; q?: string; tab?: string }
   | { name: 'machine'; id: string }
   | { name: 'machineEdit'; id?: string }
   | { name: 'settings' }
@@ -41,7 +41,7 @@ function parse(hash: string): Route {
   if (a === 'converter') return { name: 'converter' }
   if (a === 'findphoto') return { name: 'findphoto' }
   if (a === 'tidy') return { name: 'tidy', mode: b === 'desc' ? 'desc' : 'cat' }
-  if (a === 'sizes') return { name: 'sizes', q: q.get('q') ?? undefined }
+  if (a === 'sizes') return { name: 'sizes', q: q.get('q') ?? undefined, tab: q.get('tab') ?? undefined }
   if (a === 'machine' && b === 'new') return { name: 'machineEdit' }
   if (a === 'machine' && b && c === 'edit') return { name: 'machineEdit', id: b }
   if (a === 'machine' && b) return { name: 'machine', id: b }

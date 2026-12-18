@@ -5,6 +5,9 @@ import { MoveSheet } from '../components/MoveSheet'
 import { Gallery } from '../components/Gallery'
 import { toast } from '../lib/toast'
 import { decodePart } from '../lib/sizes'
+
+/** Long facts left off the one-line size summary (shown on the Size lookup page). */
+const BRIEF_SKIP = new Set(['Type', 'Standard', 'Also sold as', 'Seal', 'Not the same as', 'Same thread as', 'Fitting ends', 'Fine thread', 'Coarse thread', 'Fine pitch', 'Note', 'TS', 'U-frame', 'Pump motor', 'Heavy', 'Series', 'Hub', 'Outside dia. (approx.)', 'Mounting holes (2E × 2F)', 'Shaft end to first hole (BA)', 'Shaft height (D)'])
 import { PartHistory } from '../components/PartHistory'
 import { NfcButton } from '../components/NfcButton'
 import { partUrl } from '../lib/labels'
@@ -130,8 +133,8 @@ export function PartDetail({ id }: { id: string }) {
         <button className="card size-line" onClick={() => go(`/sizes?q=${encodeURIComponent(size.code)}`)}>
           <div className="row-main">
             <div className="size-kind">{size.title}</div>
-            <div className="size-dims">{size.facts.filter(([k]) => k !== 'Type' && k !== 'Standard').map(([k, v]) => `${k === 'Suffix' ? '' : k + ' '}${k === 'Suffix' ? v.split(':')[0] : v.split(' (')[0]}`).join(' · ')}</div>
-            <div className="accent small">Same size in stock{sameSize !== undefined ? `: ${sameSize}` : ''} ›</div>
+            <div className="size-dims">{size.facts.filter(([k]) => !BRIEF_SKIP.has(k)).slice(0, 6).map(([k, v]) => `${k === 'Suffix' ? '' : k + ' '}${k === 'Suffix' ? v.split(':')[0] : v.split(' (')[0]}`).join(' · ')}</div>
+            <div className="accent small">{size.kind === 'thread' || size.kind === 'fitting' ? 'Thread details' : size.kind === 'motor' ? 'Frame details and parts that fit' : `Same size in stock${sameSize !== undefined ? `: ${sameSize}` : ''}`} ›</div>
           </div>
         </button>
       )}

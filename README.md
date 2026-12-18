@@ -29,6 +29,7 @@ No paid services. All data lives on the phone; the master CSV syncs with Google 
 | Size lookup (bearings, V / timing / ribbed belts, AS568 + metric O-rings) with same-size parts in stock, categories with auto-sort, noun-first standard descriptions | ✅ |
 | Find a part by photo (on-phone image matching, no internet after a one-time 19 MB download), machine photos, manuals, files and links, fill machine make/model/serial from a nameplate photo | ✅ |
 | Count by weight (any scale; piece weight kept per part), found-on-the-wrong-shelf (move here or log a put-back to-do), labels to reprint after a move or rename | ✅ |
+| Size lookup tabs: threads (UNC/UNF, metric, NPT, BSP) with tap drills and wrench sizes, thread ID from calipers, hydraulic fitting chart (JIC, ORB, SAE 45°, ORFS, DIN 24°), bolt grades; roller chain, sprockets, oil seals, NEMA motor frames (also on machine pages); brand seal-suffix equivalents; search stock by shaft, bore, width, O-ring, belt length, chain pitch | ✅ |
 
 Out of scope: check-in/out, low-stock alerts, reorder lists, POs, receiving, cost, reports, work orders, multiple users.
 

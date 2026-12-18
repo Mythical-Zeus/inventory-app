@@ -36,7 +36,9 @@ export function standardize(p: Pick<Part, 'description' | 'manufacturer' | 'part
   const first = desc.split(',')[0].trim()
   if (desc && desc === desc.toUpperCase() && desc.includes(',') && (NOUNS[first] || Object.values(NOUNS).some(([n]) => n === first))) return desc
   const brandWords = new Set(p.manufacturer.toUpperCase().split(/[\s,/]+/).filter((w) => w.length > 1))
-  const size = decodePart({ ...p, altNumbers: p.altNumbers ?? '' })
+  const sized = decodePart({ ...p, altNumbers: p.altNumbers ?? '' })
+  // Threads, fittings and motor frames don't name the part (a bolt, an elbow, a pump motor): leave the noun to the words.
+  const size = sized && ['bearing', 'belt', 'oring', 'chain', 'sprocket', 'seal'].includes(sized.kind) ? sized : undefined
   const words = desc.toUpperCase().replace(/,/g, ' , ').split(/\s+/).filter(Boolean)
 
   // Find the noun (two-word forms first).
@@ -85,8 +87,8 @@ export function standardize(p: Pick<Part, 'description' | 'manufacturer' | 'part
   const parts: string[] = [noun, mods.join(' ')]
   if (size) {
     const strip = new Set([size.code.toUpperCase(), ...size.code.toUpperCase().split(/[\s/]+/)])
-    const rest = [...before, ...after].filter((w) => !strip.has(w) && !size.sizeText.includes(w) && !/^(BALL|BEARINGS?|BELTS?|V-?BELTS?|TIMING|O-?RINGS?|ORINGS?|DEEP|GROOVE|SEALED|SHIELDED|PILLOW|BLOCK|FLANGE|INSERT|SPHERICAL|ROLLER|TAPERED|CYLINDRICAL|ANGULAR|CONTACT|RIBBED|V|COGGED|NARROW|WEDGE|SYNCHRONOUS)$/.test(w) && !w.includes('"'))
-    parts.push(size.kind === 'oring' ? size.sizeText : `${size.code.toUpperCase().replace(/\s+/g, '-')}, ${size.sizeText}`, rest.join(' '))
+    const rest = [...before, ...after].filter((w) => !strip.has(w) && !size.sizeText.includes(w) && !/^(BALL|BEARINGS?|BELTS?|V-?BELTS?|TIMING|O-?RINGS?|ORINGS?|DEEP|GROOVE|SEALED|SHIELDED|PILLOW|BLOCK|FLANGE|INSERT|SPHERICAL|ROLLER|TAPERED|CYLINDRICAL|ANGULAR|CONTACT|RIBBED|V|COGGED|NARROW|WEDGE|SYNCHRONOUS|CHAINS?|SPROCKETS?|OIL|SEALS?|LIP)$/.test(w) && !w.includes('"'))
+    parts.push(size.kind === 'oring' || size.kind === 'seal' || size.kind === 'chain' ? size.sizeText : `${size.code.toUpperCase().replace(/\s+/g, '-')}, ${size.sizeText}`, rest.join(' '))
   } else {
     parts.push(before.join(' '), after.join(' '))
   }

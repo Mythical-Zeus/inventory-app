@@ -1,3 +1,4 @@
+import { findFrame } from './sizes'
 import { db, type MachineMedia } from './db'
 import { processPhoto } from './image'
 
@@ -47,10 +48,11 @@ export async function shareMedia(m: MachineMedia): Promise<boolean> {
 export const fileSize = (n = 0) => (n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`)
 
 /** Reads make / model / serial off nameplate text. */
-export function nameplateFields(lines: string[], manufacturer?: string): { make?: string; model?: string; serial?: string } {
+export function nameplateFields(lines: string[], manufacturer?: string): { make?: string; model?: string; serial?: string; frame?: string } {
   const text = lines.join('\n')
   const grab = (re: RegExp) => re.exec(text)?.[1]?.replace(/[.,;:]+$/, '')
   const model = grab(/\b(?:MODEL|MOD|M\/N|CAT(?:ALOG)?\.?\s*(?:NO|#)?|SPEC|TYPE)\.?\s*(?:NO\.?|#)?\s*[:#]?\s*([A-Z0-9][A-Z0-9\-/.]{2,})/i)
   const serial = grab(/\b(?:SERIAL|SER|S\/N|SN)\.?\s*(?:NO\.?|#)?\s*[:#]?\s*([A-Z0-9][A-Z0-9\-]{3,})/i)
-  return { make: manufacturer, model, serial }
+  const frame = findFrame(text)?.code
+  return { make: manufacturer, model, serial, frame }
 }

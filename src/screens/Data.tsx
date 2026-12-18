@@ -53,11 +53,12 @@ export function Data() {
   })
 
   const exportForMc = (onlyChanges: boolean) => run('Building Maintenance Connection file…', async () => {
+    const builtAt = Date.now() // anything changed after this goes in the next changes-only file
     const r = await exportMc(s, onlyChanges ? s.lastMcExportAt : undefined)
     if (!r.items) throw new Error(onlyChanges ? 'Nothing has changed since the last MC file.' : 'No parts with a Part # to export. Maintenance Connection needs a Part # (ItemID) for each item.')
     const res = await shareOrDownload(r.blob, `MC_Inventory_${onlyChanges ? 'changes_' : ''}${stamp()}.xlsx`, 'Maintenance Connection inventory')
     if (res === 'cancelled') return
-    updateSettings({ lastMcExportAt: Date.now() })
+    updateSettings({ lastMcExportAt: builtAt })
     const left = [r.noPartNumber && `${r.noPartNumber} without a Part #`, r.obsolete && `${r.obsolete} obsolete`].filter(Boolean).join(' and ')
     setMsg(`${r.items.toLocaleString()} items, ${r.rows.toLocaleString()} stockroom rows ${res === 'shared' ? 'shared' : 'saved to Downloads'}.${left ? ` Left out: ${left}.` : ''}`)
   })

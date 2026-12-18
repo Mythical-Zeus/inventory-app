@@ -489,7 +489,7 @@ export async function finishRun(runId: string): Promise<void> {
 export async function setPhoto(partId: string, full: Blob, thumb: Blob): Promise<void> {
   await db.transaction('rw', db.parts, db.photos, async () => {
     await db.photos.put({ partId, full, thumb })
-    await db.parts.update(partId, { hasPhoto: true })
+    await db.parts.update(partId, { hasPhoto: true, updatedAt: Date.now() })
   })
 }
 
@@ -660,7 +660,7 @@ export async function removeMainPhoto(partId: string): Promise<{ main?: Photo; p
       await db.extraPhotos.delete(promoted.id!)
     } else {
       await db.photos.delete(partId)
-      await db.parts.update(partId, { hasPhoto: false })
+      await db.parts.update(partId, { hasPhoto: false, updatedAt: Date.now() })
     }
     return { main, promoted }
   })

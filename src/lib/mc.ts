@@ -73,8 +73,9 @@ export async function planMcImport(rows: string[][], cage: Cage, prefer: McPrefe
   const header = (rows[0] ?? []).map((h) => h.trim())
   const at = (name: string) => header.findIndex((h) => h.toLowerCase() === name.toLowerCase())
   if (at('ItemID') < 0) throw new Error('This Inventory tab has no ItemID column.')
-  const existing = new Map<string, Part>()
-  for (const p of await db.parts.toArray()) if (p.partNumber.trim() && !existing.has(key(p.partNumber))) existing.set(key(p.partNumber), p)
+  // Every copy of a Part # (one per cage) gets the same treatment, so they stay alike.
+  const existing = new Map<string, Part[]>()
+  for (const p of await db.parts.toArray()) if (p.partNumber.trim()) existing.set(key(p.partNumber), [...(existing.get(key(p.partNumber)) ?? []), p])
   const plan: McPlan = { add: [], update: [], same: 0, skipped: [], items: [] }
   const seen = new Set<string>()
   rows.slice(1).forEach((cells, i) => {
@@ -97,25 +98,27 @@ export async function planMcImport(rows: string[][], cage: Cage, prefer: McPrefe
       // MC's own CategoryID (WHEEL, SEAL…) stays in part.mc and goes back out unchanged; the app files the part under its own categories.
       category: guessCategory({ description: `${get('ItemName')} ${get('Description')} ${get('CategoryID')}`, partNumber: id, mfrPartNumber: model, manufacturer: '', altNumbers: '' }),
     }
-    const cur = existing.get(key(id))
-    if (!cur) {
+    const curs = existing.get(key(id))
+    if (!curs) {
       plan.add.push({ ...emptyPart(cage), id: newId(), ...fields, mc })
       return
     }
-    // Already on the phone. 'phone': fill only what's empty there. 'mc': MC's value wins where MC has one (the app's own category stays).
-    // Keys keep the phone's order, so an unchanged part compares equal below.
-    const merged: Record<string, string> = { ...(cur.mc ?? {}) }
-    for (const [k, v] of Object.entries(mc)) if (prefer === 'mc' || !(k in merged)) merged[k] = v
-    const after: Part = { ...cur, mc: cur.mc || Object.keys(merged).length ? merged : undefined }
-    if (!after.mc) delete after.mc
-    for (const [k, v] of Object.entries(fields) as [keyof typeof fields, string][]) {
-      const empty = !String(cur[k] ?? '').trim()
-      // ItemName only stands in for an empty description; it never replaces one.
-      const mcWins = prefer === 'mc' && k !== 'category' && !(k === 'description' && !get('Description'))
-      if (v && (empty || mcWins)) (after as unknown as Record<string, unknown>)[k] = v
+    for (const cur of curs) {
+      // Already on the phone. 'phone': fill only what's empty there. 'mc': MC's value wins where MC has one (the app's own category stays).
+      // Keys keep the phone's order, so an unchanged part compares equal below.
+      const merged: Record<string, string> = { ...(cur.mc ?? {}) }
+      for (const [k, v] of Object.entries(mc)) if (prefer === 'mc' || !(k in merged)) merged[k] = v
+      const after: Part = { ...cur, mc: cur.mc || Object.keys(merged).length ? merged : undefined }
+      if (!after.mc) delete after.mc
+      for (const [k, v] of Object.entries(fields) as [keyof typeof fields, string][]) {
+        const empty = !String(cur[k] ?? '').trim()
+        // ItemName only stands in for an empty description; it never replaces one.
+        const mcWins = prefer === 'mc' && k !== 'category' && !(k === 'description' && !get('Description'))
+        if (v && (empty || mcWins)) (after as unknown as Record<string, unknown>)[k] = v
+      }
+      if (JSON.stringify(after) === JSON.stringify(cur)) plan.same++
+      else plan.update.push({ before: cur, after })
     }
-    if (JSON.stringify(after) === JSON.stringify(cur)) plan.same++
-    else plan.update.push({ before: cur, after })
   })
   return plan
 }
@@ -126,7 +129,7 @@ export async function undoMcImport(plan: McPlan): Promise<void> {
     const ids = plan.add.map((p) => p.id)
     await db.parts.bulkDelete(ids)
     await db.history.where('partId').anyOf(ids).delete()
-    if (plan.update.length) await db.parts.bulkPut(plan.update.map((u) => u.before))
+    if (plan.update.length) { const at = Date.now(); await db.parts.bulkPut(plan.update.map((u) => ({ ...u.before, updatedAt: at }))) }
   }))
   if (plan.sentAdded) forgetSent(plan.sentAdded)
 }

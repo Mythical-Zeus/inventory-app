@@ -60,7 +60,7 @@ export function MachineEdit({ id }: { id?: string }) {
       label: 'Undo',
       run: async () => {
         await restoreMachine(d)
-        if (retired.length) await db.parts.bulkUpdate(retired.map((key) => ({ key, changes: { obsolete: false } })))
+        if (retired.length) await withReason('Undone', () => db.parts.bulkUpdate(retired.map((key) => ({ key, changes: { obsolete: false, updatedAt: Date.now() } }))))
       },
     }, 8000)
   }

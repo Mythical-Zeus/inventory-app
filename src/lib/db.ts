@@ -427,7 +427,7 @@ export async function restorePart(d: DeletedPart): Promise<void> {
   await withReason(null, () => db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines, db.extraPhotos, db.history], async () => {
     if (d.history?.length) await db.history.bulkPut(d.history)
     if (d.extras?.length) await db.extraPhotos.bulkPut(d.extras)
-    await db.parts.put(d.part)
+    await db.parts.put({ ...d.part, updatedAt: Date.now() }) // back again: counts as a change for the next MC file
     if (d.photo) await db.photos.put(d.photo)
     if (d.counts.length) await db.counts.bulkPut(d.counts)
     if (d.links?.length) await db.partMachines.bulkPut(d.links)
@@ -535,7 +535,9 @@ export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []
     await db.extraPhotos.bulkPut(s.extras ?? [])
     await db.partMachines.where('partId').anyOf([...s.parts.map((p) => p.id), ...alsoRemove]).delete()
     await db.partMachines.bulkPut(s.links ?? [])
-    await db.parts.bulkPut(s.parts)
+    // Undone parts count as changed, so an MC file sent in between gets corrected by the next changes-only file.
+    const at = Date.now()
+    await db.parts.bulkPut(s.parts.map((p) => ({ ...p, updatedAt: at })))
     await db.photos.bulkPut(s.photos)
     await db.counts.bulkPut(s.counts)
     await db.todos.bulkPut(s.todos)
@@ -629,7 +631,7 @@ export async function addPhoto(partId: string, full: Blob, thumb: Blob): Promise
     const part = await db.parts.get(partId)
     if (!part?.hasPhoto) {
       await db.photos.put({ partId, full, thumb })
-      await db.parts.update(partId, { hasPhoto: true })
+      await db.parts.update(partId, { hasPhoto: true, updatedAt: Date.now() })
       return 'main'
     }
     await db.extraPhotos.add({ partId, full, thumb, createdAt: Date.now() })
@@ -646,7 +648,7 @@ export async function makeMainPhoto(extraId: number): Promise<void> {
     await db.photos.put({ partId: extra.partId, full: extra.full, thumb: extra.thumb })
     if (main) await db.extraPhotos.put({ ...extra, full: main.full, thumb: main.thumb })
     else await db.extraPhotos.delete(extraId)
-    await db.parts.update(extra.partId, { hasPhoto: true })
+    await db.parts.update(extra.partId, { hasPhoto: true, updatedAt: Date.now() }) // new main photo: goes in the next MC changes
   })
 }
 
@@ -658,6 +660,7 @@ export async function removeMainPhoto(partId: string): Promise<{ main?: Photo; p
     if (promoted) {
       await db.photos.put({ partId, full: promoted.full, thumb: promoted.thumb })
       await db.extraPhotos.delete(promoted.id!)
+      await db.parts.update(partId, { updatedAt: Date.now() })
     } else {
       await db.photos.delete(partId)
       await db.parts.update(partId, { hasPhoto: false, updatedAt: Date.now() })
@@ -671,7 +674,7 @@ export async function undoRemoveMainPhoto(partId: string, r: { main?: Photo; pro
     if (r.promoted) await db.extraPhotos.put(r.promoted)
     if (r.main) {
       await db.photos.put(r.main)
-      await db.parts.update(partId, { hasPhoto: true })
+      await db.parts.update(partId, { hasPhoto: true, updatedAt: Date.now() })
     }
   })
 }

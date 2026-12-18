@@ -22,7 +22,7 @@ export function FoundSheet({ cage, loc, onClose }: { cage: Cage; loc: string; on
   const moveHere = async (p: Part) => {
     const before = { cage: p.cage, location: p.location, obsolete: p.obsolete }
     await withReason('Found on shelf', () => db.parts.update(p.id, { cage, location: loc === NO_LOCATION ? '' : loc, obsolete: false, updatedAt: Date.now() }))
-    toast(`Moved here. Count it in the list.`, { label: 'Undo', run: () => withReason('Undone', () => db.parts.update(p.id, before)).then(() => {}) }, 7000)
+    toast(`Moved here. Count it in the list.`, { label: 'Undo', run: () => withReason('Undone', () => db.parts.update(p.id, { ...before, updatedAt: Date.now() })).then(() => {}) }, 7000)
     onClose()
   }
   const putBack = async (p: Part) => {

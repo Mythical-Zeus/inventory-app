@@ -505,11 +505,11 @@ export async function requestPersistentStorage(): Promise<boolean> {
 
 export const splitAlts = (s: string | undefined) => (s ?? '').split(/[;,\n]+/).map((x) => x.trim()).filter(Boolean)
 
-export interface PartSnapshot { parts: Part[]; photos: Photo[]; counts: CountEntry[]; todos: Todo[]; links: PartMachine[]; extras: ExtraPhoto[]; history?: HistoryEntry[] }
+export interface PartSnapshot { parts: Part[]; photos: Photo[]; counts: CountEntry[]; todos: Todo[]; links: PartMachine[]; extras: ExtraPhoto[]; history?: HistoryEntry[]; lube?: LubePoint[] }
 
 /** Everything about these parts, so a merge or bulk change can be undone. */
 export async function snapshot(ids: string[]): Promise<PartSnapshot> {
-  const [parts, photos, counts, todos, links, extras, history] = await Promise.all([
+  const [parts, photos, counts, todos, links, extras, history, lube] = await Promise.all([
     db.parts.bulkGet(ids),
     db.photos.bulkGet(ids),
     db.counts.where('partId').anyOf(ids).toArray(),
@@ -517,12 +517,13 @@ export async function snapshot(ids: string[]): Promise<PartSnapshot> {
     db.partMachines.where('partId').anyOf(ids).toArray(),
     db.extraPhotos.where('partId').anyOf(ids).toArray(),
     db.history.where('partId').anyOf(ids).toArray(),
+    db.lube.where('partId').anyOf(ids).toArray(),
   ])
-  return { parts: parts.filter((p): p is Part => !!p), photos: photos.filter((p): p is Photo => !!p), counts, todos, links, extras, history }
+  return { parts: parts.filter((p): p is Part => !!p), photos: photos.filter((p): p is Photo => !!p), counts, todos, links, extras, history, lube }
 }
 
 export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []): Promise<void> {
-  await withReason('Undone', () => db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.extraPhotos, db.history], async () => {
+  await withReason('Undone', () => db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.extraPhotos, db.history, db.lube], async () => {
     if (s.history) {
       await db.history.where('partId').anyOf([...s.parts.map((p) => p.id), ...alsoRemove]).delete()
       await db.history.bulkPut(s.history)
@@ -536,6 +537,7 @@ export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []
     await db.photos.bulkPut(s.photos)
     await db.counts.bulkPut(s.counts)
     await db.todos.bulkPut(s.todos)
+    if (s.lube?.length) await db.lube.bulkPut(s.lube)
   }))
 }
 
@@ -549,7 +551,7 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
     const keep = (await db.parts.get(keepId))!
     const rest = (await db.parts.bulkGet(others)).filter((p): p is Part => !!p)
     const merged: Part = { ...keep }
-    const textFields = ['partNumber', 'description', 'manufacturer', 'mfrPartNumber', 'location', 'uom', 'vendor', 'vendorPn', 'leadTime', 'specUrl'] as const
+    const textFields = ['partNumber', 'description', 'manufacturer', 'mfrPartNumber', 'location', 'uom', 'vendor', 'vendorPn', 'leadTime', 'specUrl', 'category'] as const
     for (const o of rest) {
       merged.quantity += o.quantity
       for (const f of textFields) if (!merged[f]?.trim() && o[f]?.trim()) merged[f] = o[f]
@@ -575,7 +577,20 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
     }
     merged.updatedAt = Date.now()
     await db.parts.put(merged)
-    await db.counts.where('partId').anyOf(others).modify({ partId: keepId })
+    // Count entries move over; two in the same count become one (their numbers add up, like the quantities).
+    const byRun = new Map((await db.counts.where('partId').equals(keepId).toArray()).map((c) => [c.runId, c]))
+    for (const c of await db.counts.where('partId').anyOf(others).toArray()) {
+      const k = byRun.get(c.runId)
+      if (k) {
+        k.expected += c.expected
+        k.counted += c.counted
+        await db.counts.update(k.id!, { expected: k.expected, counted: k.counted })
+        await db.counts.delete(c.id!)
+      } else {
+        await db.counts.update(c.id!, { partId: keepId })
+        byRun.set(c.runId, { ...c, partId: keepId })
+      }
+    }
     await db.todos.filter((t) => !!t.partId && others.includes(t.partId)).modify({ partId: keepId })
     // Machine links move to the kept part (once per machine).
     const kept = new Set((await db.partMachines.where('partId').equals(keepId).toArray()).map((l) => l.machineId))

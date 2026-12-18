@@ -38,7 +38,9 @@ export type Route =
 function parse(hash: string): Route {
   const [path, query = ''] = hash.replace(/^#/, '').split('?')
   const q = new URLSearchParams(query)
-  const [, a, b, c, d] = path.split('/').map(decodeURIComponent)
+  // A bad % in a typed or scanned link must not take the whole app down.
+  const dec = (x: string) => { try { return decodeURIComponent(x) } catch { return x } }
+  const [, a, b, c, d] = path.split('/').map(dec)
   if (a === 'part' && b) return { name: 'part', id: b }
   if (a === 'edit' && b) return { name: 'edit', id: b }
   if (a === 'new') return { name: 'new', cage: q.get('cage') ?? undefined, loc: q.get('loc') ?? undefined, fill: q.get('fill') === '1', machine: q.get('machine') ?? undefined }

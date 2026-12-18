@@ -110,7 +110,9 @@ export async function planMcImport(rows: string[][], cage: Cage, prefer: McPrefe
     if (!after.mc) delete after.mc
     for (const [k, v] of Object.entries(fields) as [keyof typeof fields, string][]) {
       const empty = !String(cur[k] ?? '').trim()
-      if (v && (empty || (prefer === 'mc' && k !== 'category'))) (after as unknown as Record<string, unknown>)[k] = v
+      // ItemName only stands in for an empty description; it never replaces one.
+      const mcWins = prefer === 'mc' && k !== 'category' && !(k === 'description' && !get('Description'))
+      if (v && (empty || mcWins)) (after as unknown as Record<string, unknown>)[k] = v
     }
     if (JSON.stringify(after) === JSON.stringify(cur)) plan.same++
     else plan.update.push({ before: cur, after })
@@ -226,7 +228,7 @@ export async function exportMc(s: Settings, since?: number): Promise<McExport> {
       const counted = Math.max(0, ...xs.map((x) => last.get(x.id) ?? 0))
       const r: Record<string, Cell> = {
         ItemID: p.partNumber.trim(), StockRoomID: stockroomId(s, cage),
-        Bin: [...new Set(xs.map((x) => x.location.trim()).filter(Boolean))].join(', '),
+        Bin: [...new Map(xs.map((x) => x.location.trim().replace(/\s+/g, ' ')).filter(Boolean).map((l) => [l.toUpperCase(), l] as const)).values()].join(', '),
         OrderUnits: uom, ConversionToIssueUnits: 1, IssueUnits: uom,
         MinimumPointIssueUnits: 0, MaximumPointIssueUnits: 0, 'ReorderQty OrderUnits': 0,
         OnHand: qty, Reserved: 0, Available: qty,
@@ -363,7 +365,7 @@ function twoShelves(live: Part[], s: Settings): Part[][] {
     const k = `${key(p.partNumber)}|${stockroomId(s, p.cage).toUpperCase()}`
     by.set(k, [...(by.get(k) ?? []), p])
   }
-  return [...by.values()].filter((g) => new Set(g.map((p) => p.location.trim().toUpperCase()).filter(Boolean)).size > 1)
+  return [...by.values()].filter((g) => new Set(g.map((p) => p.location.trim().replace(/\s+/g, ' ').toUpperCase()).filter(Boolean)).size > 1)
 }
 
 // ---------- Retire in MC: items MC has that this phone no longer does ----------

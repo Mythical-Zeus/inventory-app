@@ -1,0 +1,21 @@
+const { chromium } = require('playwright')
+const S = require('path').join(__dirname, '..', '.work') + '/'
+const U = 'http://localhost:4173/inventory-app/'
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+;(async () => {
+  const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 384, height: 832 } })).newPage()
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message))
+  await p.goto(U); await wait(500)
+  await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts'], 'readwrite')
+    t.objectStore('parts').put({ id: 'F1', partNumber: 'PHOTO-ME', description: 'd', manufacturer: '', mfrPartNumber: '', notes: '', whereUsed: '', vendor: 'V', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1, uom: 'EA', quantity: 2, cage: '1', location: 'A' })
+    t.oncomplete = () => { q.result.close(); res() } } }))
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('inv.settings') ?? '{}'); localStorage.setItem('inv.settings', JSON.stringify({ ...s, lastMcExportAt: Date.now() })) })
+  await p.goto(U + '#/data'); await p.reload(); await wait(700)
+  console.log('before:', await p.locator('button:has-text("changes")').innerText())
+  await p.goto(U + '#/edit/F1'); await p.waitForSelector('#part-form')
+  await p.setInputFiles('.photo-pick input[type=file] >> nth=1', S + 'bp1-putaway.png'); await wait(1500)
+  await p.click('button:has-text("Save")'); await wait(800)
+  await p.goto(U + '#/data'); await wait(700)
+  console.log('after photo:', await p.locator('button:has-text("changes")').innerText())
+  console.log('errors:', errs); await b.close()
+})()

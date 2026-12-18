@@ -1,0 +1,45 @@
+# Inventory App
+
+A personal, offline-first Android PWA (Samsung S24, Chrome) for one person: the parts and inventory manager in a plant's engineering/maintenance department. It helps count stock, identify parts and keep a clean parts list that will be loaded into Accruent Maintenance Connection (MC). Live at https://mythical-zeus.github.io/inventory-app/ (GitHub Pages, deployed by `.github/workflows/deploy.yml` on every push to `main`).
+
+## Ground rules
+
+- **One user, one phone.** No accounts, no server, no team workflow (no approvals, no `counted_by`).
+- **No paid APIs or services.** Everything runs on the phone (OCR, image matching, PDF, QR). The only network services are Google Drive (sync) and Google sign-in.
+- **No bloat.** Add only what the user asked for. Out of scope (declined): check-in/out, low-stock alerts, reorder lists, POs, receiving, cost, reports, work orders, cage map, PM kits, multiple users.
+- **This repo is public.** Never commit company data: no real MC exports or templates, part lists, photos from the plant, names or hosts. Test fixtures are made up (`tests/fixtures/`).
+- Plain, short wording in the UI; large tap targets; works in gloves (glove mode, text size).
+
+## Stack
+
+Vite 8, React 19, TypeScript, vite-plugin-pwa, Dexie 4 (IndexedDB, schema in `src/lib/db.ts`), a small hash router (`src/lib/router.ts`), settings in localStorage (`src/lib/settings.ts`, key `inv.settings`). jsPDF for labels and count sheets. fflate for .xlsx/.zip.
+
+## Data model (do not rename: the CSV, Drive sync, MC files and backups depend on these)
+
+`Part` in `src/lib/db.ts`: `id` (short upper-case code, the CSV `ID` column), `partNumber`, `description`, `manufacturer`, `mfrPartNumber`, `cage` ('1' | '2' | '3', renamable in Settings), `location` (shelf/bin), `quantity` (on hand), `uom`, `notes`, `whereUsed`, `vendor`, `vendorPn`, `leadTime`, `altNumbers`, `critical`, `specUrl`, `obsolete`, `category`, plus app-only fields (photos, label info, `mc` extra MC columns, timestamps).
+
+- **CSV** (`src/lib/transfer.ts`, writer in `src/lib/csv.ts`): `ID` first, then the columns in `COLUMNS`; header aliases are accepted on import. Column order and names are a contract with the user's PC and Drive.
+- **Google Drive sync** (`src/lib/drive.ts`, `src/lib/sync.ts`, screen `src/screens/Sync.tsx`): two-way sync of `Inventory App/parts_master.csv`, matched by `ID`, three-way against the last synced copy (`db.kv` `syncBase`). Changes in both places, mass deletions and Excel-mangled values become conflicts the user picks. Scope `drive.file` only.
+- **Maintenance Connection** (`src/lib/mc.ts`): Inventory tab `ItemID` = Part #, `ManufacturerID` = Vendor (else Manufacturer); InventoryStockrooms: one row per cage, `StockRoomID` from `settings.mcStockrooms`, `Bin` = location, `OnHand` = quantity. Import, refresh, stockroom import, retire list and readiness checks live here. A future MC REST API would be a new adapter beside these, not a change to screens.
+
+## Counting
+
+`recordCount()` in `src/lib/db.ts` logs a `CountEntry` (`expected` = on-hand before the first count of that part in the run, `counted`, `at`) and sets the part's `quantity` to what was counted: the phone is the on-hand record. Variance = `counted - expected`, per entry. A part not counted in a run has no entry (0 counted is different from not counted). Large differences get a recount prompt; blind count hides the expected number.
+
+## Code layout
+
+- `src/lib/` holds logic, file formats and storage; `src/screens/` holds UI. Keep parsing/export/sync out of screens.
+- Every user-visible change to parts goes through Dexie with `withReason(why, fn)` so Part history records it.
+- Edits set `updatedAt`; Dexie hooks mark local changes for Drive sync.
+
+## Tests
+
+`npm test` (see the header of `tests/run.mjs`): unit snapshot tests for `src/lib` (`tests/unit/`) and browser suites that drive the built app in Chromium (`tests/e2e/`, fake Google in `gdrive-mock.cjs`). Needs Playwright with Chromium. Run the relevant suites before every release; run everything before a big one. Add a suite for each new feature. `docs/PHONE-CHECKLIST.md` lists what can only be checked on the real phone.
+
+## Releasing
+
+The user has approved pushing each finished, tested stage straight to `main`.
+1. Bump `version` in `package.json`, then `npm install --package-lock-only`.
+2. Add a what's-new entry in `src/lib/whatsnew.ts` for user-facing features, a README row and numbered items in `docs/PHONE-CHECKLIST.md`.
+3. `npm test`, then commit and push to `main`.
+4. Check the Pages deploy succeeded and the live JS has the new version. If `deploy-pages` fails, re-run the workflow a minute later.

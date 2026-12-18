@@ -24,3 +24,6 @@ dist-ssr
 *.sw?
 public/ocr/
 public/embed/
+
+# test runner scratch (copied fixtures, downloads, logs)
+tests/.work/

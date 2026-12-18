@@ -1,0 +1,27 @@
+const { chromium } = require('playwright')
+const S = require('path').join(__dirname, '..', '.work') + '/'
+const U = 'http://localhost:4173/inventory-app/'
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+const get = (p, store) => p.evaluate((store) => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const g = q.result.transaction(store).objectStore(store).getAll(); g.onsuccess = () => { q.result.close(); res(g.result) } } }), store)
+;(async () => {
+  const b = await chromium.launch()
+  const p = await (await b.newContext({ viewport: { width: 384, height: 832 }, acceptDownloads: true })).newPage()
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { errs.push('dialog: ' + d.message()); d.accept() })
+  await p.goto(U); await wait(500)
+  await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts'], 'readwrite'); const st = t.objectStore('parts')
+    const base = { manufacturer: '', mfrPartNumber: '', notes: '', whereUsed: '', vendor: 'V', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1, uom: 'EA', quantity: 1, cage: '1' }
+    st.put({ ...base, id: 'K', partNumber: 'KEEP-1', description: 'Bearing, ball, 25x52x15, sealed', location: 'A' })
+    st.put({ ...base, id: 'C1', partNumber: 'CASE-1', description: 'x', location: 'c-1' })
+    st.put({ ...base, id: 'C2', partNumber: 'CASE-1', description: 'x', location: 'C-1 ' })
+    t.oncomplete = () => { q.result.close(); res() } } }))
+  await p.goto(U + '#/mccheck'); await p.reload(); await wait(800)
+  console.log('two-shelf count:', (await p.locator('.check-card', { hasText: 'Two shelves' }).locator('.count-pill').innerText()))
+  await p.goto(U + '#/data'); await wait(700)
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("Export MC file")')]); await dl.saveAs(S + 'mc/q3-out.xlsx'); await wait(300)
+  await p.setInputFiles('input[aria-label="MC Inventory file"]', S + 'mc/q2.xlsx'); await p.waitForSelector('[aria-label="Maintenance Connection import"]')
+  await p.click('.mc-prefer button:has-text("Use MC")'); await wait(400)
+  await p.click('.sheet-card button.primary:has-text("Import")'); await p.waitForSelector('.ok-note')
+  const k = (await get(p, 'parts')).find((x) => x.id === 'K')
+  console.log('KEEP-1:', JSON.stringify({ d: k.description, m: k.mfrPartNumber, v: k.vendor }))
+  console.log('errors:', errs); await b.close()
+})()

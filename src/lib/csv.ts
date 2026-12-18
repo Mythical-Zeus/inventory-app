@@ -21,11 +21,19 @@ export function parseCsv(text: string): string[][] {
   }
   if (field !== '' || row.length) { row.push(field); rows.push(row) }
   // Drop fully blank lines (Excel often leaves some at the end).
-  return rows.filter((r) => r.some((c) => c.trim() !== ''))
+  return rows.filter((r) => r.some((c) => c.trim() !== '')).map((r) => r.map(unguard))
 }
 
+/**
+ * Spreadsheet safety: Excel runs a cell starting with = or @ as a formula, so such text goes out as '=… (Excel shows
+ * it as text). parseCsv takes the ' off again, so files round-trip (and Drive sync sees the same value).
+ * + and - are left alone: part numbers and sizes often start with them (-8 JIC).
+ */
+const FORMULA = /^'*[=@]/ // (a value that already starts '= gets one more ', so it comes back exactly)
+const unguard = (c: string) => (/^'+[=@]/.test(c) ? c.slice(1) : c)
+
 function cell(v: string | number): string {
-  const s = String(v)
+  const s = typeof v === 'string' && FORMULA.test(v) ? "'" + v : String(v)
   return /[",\r\n]/.test(s) || /^\s|\s$/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
 }
 

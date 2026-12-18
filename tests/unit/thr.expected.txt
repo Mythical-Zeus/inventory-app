@@ -1,0 +1,31 @@
+1/4-20       UNC thread 1/4-20 | Series: UNC (coarse) ; Outside dia.: 0.25″ (6.35 mm) ; Threads per inch: 20 ; Tap drill: #7 ; Hex head wrench: 7/16″ ; Socket head hex key: 3/16″ ; Fine thread: 1/4-28
+3/8-16 UNC   UNC thread 3/8-16 | Series: UNC (coarse) ; Outside dia.: 0.375″ (9.52 mm) ; Threads per inch: 16 ; Tap drill: 5/16 ; Hex head wrench: 9/16″ ; Socket head hex key: 5/16″ ; Fine thread: 3/8-24
+#10-32       UNF thread #10-32 | Series: UNF (fine) ; Outside dia.: 0.19″ (4.83 mm) ; Threads per inch: 32 ; Tap drill: #21 ; Hex head wrench: 3/8″ ; Socket head hex key: 5/32″ ; Coarse thread: #10-24
+9/16-18      UNF thread 9/16-18 | Series: UNF (fine) ; Outside dia.: 0.5625″ (14.29 mm) ; Threads per inch: 18 ; Tap drill: 33/64 ; Hex head wrench: 13/16″ ; Socket head hex key: 7/16″ ; Coarse thread: 9/16-12 ; Fitting ends: JIC -6, ORB -6, ORFS -4
+M8           Metric thread M8 x 1.25 | Pitch: 1.25 mm (coarse) ; Outside dia.: 8 mm (0.31″) ; Tap drill: 6.75 mm ; Hex head wrench: 13 mm ; Socket head hex key: 6 mm ; Fine pitch: M8 x 1
+M10x1.25     Metric thread M10 x 1.25 | Pitch: 1.25 mm (fine) ; Outside dia.: 10 mm (0.39″) ; Tap drill: 8.75 mm
+M12 X 1.5    Metric thread M12 x 1.5 | Pitch: 1.5 mm (fine) ; Outside dia.: 12 mm (0.47″) ; Tap drill: 10.5 mm ; Fitting ends: DIN 24° L6
+1/2 NPT      1/2″ NPT pipe thread | Outside dia.: 0.84″ (21.34 mm) ; Threads per inch: 14 ; Tap drill: 23/32 ; Seal: Tapered thread, seals on the threads (tape or paste). 60° thread. ; Not the same as: 1/2 BSPT: 55° thread, same TPI, so it can start and then leak
+1/2-14 NPT   1/2″ NPT pipe thread | Outside dia.: 0.84″ (21.34 mm) ; Threads per inch: 14 ; Tap drill: 23/32 ; Seal: Tapered thread, seals on the threads (tape or paste). 60° thread. ; Not the same as: 1/2 BSPT: 55° thread, same TPI, so it can start and then leak
+G1/4         1/4″ BSPP (parallel) pipe thread | Outside dia.: 13.16 mm (0.52″) ; Threads per inch: 19 ; Thread angle: 55° (Whitworth) ; Seal: British parallel (G): straight 55° thread, seals with a bonded washer or a 30° cone.
+R 3/8        3/8″ BSPT (tapered) pipe thread | Outside dia.: 16.66 mm (0.66″) ; Threads per inch: 19 ; Thread angle: 55° (Whitworth) ; Seal: British tapered (R): tapered 55° thread, seals on the threads. Close to NPT but not the same.
+1/2 BSPT     1/2″ BSPT (tapered) pipe thread | Outside dia.: 20.96 mm (0.83″) ; Threads per inch: 14 ; Thread angle: 55° (Whitworth) ; Seal: British tapered (R): tapered 55° thread, seals on the threads. Close to NPT but not the same.
+-8 JIC       JIC -8 fitting end | Thread: 3/4-16 ; Tube OD: 1/2″ ; Seal: 37° flare (cone) seat, metal-to-metal. Most common US hydraulic fitting. ; Same thread as: ORB -8, SAE 45° -8 (different seal: check the seat)
+ORFS -6      ORFS -6 fitting end | Thread: 11/16-16 ; Tube OD: 3/8″ ; Seal: O-ring face seal: flat face with an O-ring in a groove on the male. No cone.
+JIC-6        JIC -6 fitting end | Thread: 9/16-18 ; Tube OD: 3/8″ ; Seal: 37° flare (cone) seat, metal-to-metal. Most common US hydraulic fitting. ; Same thread as: ORB -6, ORFS -4 (different seal: check the seat)
+#6 ORB       ORB -6 fitting end | Thread: 9/16-18 ; Tube OD: 3/8″ ; Seal: SAE O-ring boss: straight thread, O-ring on the male under the hex, seals against a flat spot face. Same threads as JIC. ; Same thread as: JIC -6, ORFS -4 (different seal: check the seat)
+SAE45 -6     SAE 45° -6 fitting end | Thread: 5/8-18 ; Tube OD: 3/8″ ; Seal: 45° flare seat. Refrigeration, fuel, low-pressure lines. Looks like JIC: check the angle.
+L12          DIN 24° cone fitting, light series | Tube OD: 12 mm ; Thread: M18 x 1.5 ; Seal: Metric 24° cone (bite type, DIN 2353 / ISO 8434-1). L = light, S = heavy series; number = tube OD in mm.
+S16          DIN 24° cone fitting, heavy series | Tube OD: 16 mm ; Thread: M24 x 1.5 ; Seal: Metric 24° cone (bite type, DIN 2353 / ISO 8434-1). L = light, S = heavy series; number = tube OD in mm.
+1-8          UNC thread 1-8 | Series: UNC (coarse) ; Outside dia.: 1″ (25.4 mm) ; Threads per inch: 8 ; Tap drill: 7/8 ; Hex head wrench: 1-1/2″ ; Socket head hex key: 3/4″ ; Fine thread: 1-12
+1-1/16-12    Inch thread 1-1/16-12 | Series: UN special (fitting thread) ; Outside dia.: 1.0625″ (26.99 mm) ; Threads per inch: 12 ; Fitting ends: JIC -12, ORB -12
+13/16-16     Inch thread 13/16-16 | Series: UN special (fitting thread) ; Outside dia.: 0.8125″ (20.64 mm) ; Threads per inch: 16 ; Fitting ends: ORFS -8
+1/4-21       —
+M7           —
+OD 14.1mm 18tpi 9/16-18 UNF [JIC-6,ORB-6,ORFS-4] | 1/4-18 NPT
+OD 0.835in 14tpi 1/2-14 NPT | 1/2 BSP (G / R) 14 TPI
+OD 20.9mm 14tpi 1/2 BSP (G / R) 14 TPI | 1/2-14 NPT
+OD 7.9mm p1.25 M8 x 1.25
+OD 12.0mm p1.5 M12 x 1.5 [DIN 24°L6]
+OD 6.3mm none 1/4-20 UNC | 1/4-28 UNF | M6 x 1 | M6 x 0.75
+OD 13.3 19tpi 1/4 BSP (G / R) 19 TPI

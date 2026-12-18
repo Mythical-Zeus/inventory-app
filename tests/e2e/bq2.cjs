@@ -1,0 +1,22 @@
+const { chromium } = require('playwright')
+const S = require('path').join(__dirname, '..', '.work') + '/'
+const U = 'http://localhost:4173/inventory-app/'
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+;(async () => {
+  const b = await chromium.launch()
+  const p = await (await b.newContext({ viewport: { width: 384, height: 832 }, acceptDownloads: true })).newPage()
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept())
+  await p.goto(U); await wait(500)
+  await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts'], 'readwrite')
+    t.objectStore('parts').put({ id: 'A', partNumber: 'A-1', description: 'd', manufacturer: '', mfrPartNumber: '', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1, uom: 'EA', quantity: 1, cage: '1', location: 'A' })
+    t.oncomplete = () => { q.result.close(); res() } } }))
+  await p.evaluate(() => localStorage.setItem('inv.mcSent', JSON.stringify({ items: ['A-1', 'OLD-9'], rooms: ['A-1|Cage 1'] })))
+  await p.goto(U + '#/data'); await p.reload(); await wait(800)
+  console.log('retire link:', await p.locator('.mc-retire-link .row-title').innerText())
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("Make backup")')]); await dl.saveAs(S + 'bq2.zip'); await wait(300)
+  await p.evaluate(() => localStorage.setItem('inv.mcSent', JSON.stringify({ items: ['X-5'], rooms: [] })))
+  await p.setInputFiles('input[type=file][accept^=".zip"]', S + 'bq2.zip'); await p.waitForSelector('text=Replace and restore')
+  await p.click('text=Replace and restore'); await wait(1500)
+  console.log('after restore sent:', await p.evaluate(() => localStorage.getItem('inv.mcSent')))
+  console.log('errors:', errs); await b.close()
+})()

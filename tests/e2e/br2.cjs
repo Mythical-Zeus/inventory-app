@@ -1,0 +1,25 @@
+const { chromium } = require('playwright')
+const S = require('path').join(__dirname, '..', '.work') + '/'
+const U = 'http://localhost:4173/inventory-app/'
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+;(async () => {
+  const b = await chromium.launch()
+  const p = await (await b.newContext({ viewport: { width: 384, height: 832 } })).newPage()
+  const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { errs.push('dialog: ' + d.message()); d.accept() })
+  await p.goto(U); await wait(600)
+  await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts'], 'readwrite'); const st = t.objectStore('parts')
+    const base = { manufacturer: '', mfrPartNumber: '', notes: '', whereUsed: '', vendor: 'V', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1, uom: 'EA', quantity: 0, location: '', description: 'd' }
+    st.put({ ...base, id: 'O1', partNumber: 'OBS-1', cage: '1', obsolete: true }); st.put({ ...base, id: 'O1b', partNumber: 'OBS-1', cage: '2' })
+    st.put({ ...base, id: 'O2', partNumber: 'OBS-2', cage: '2', obsolete: true })
+    t.oncomplete = () => { q.result.close(); res() } } }))
+  await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('inv.settings') ?? '{}'); localStorage.setItem('inv.settings', JSON.stringify({ ...s, mcStockrooms: { '1': 'MAIN' } })) })
+  await p.goto(U + '#/data'); await p.reload(); await wait(800)
+  await p.setInputFiles('input[aria-label="MC Stockrooms file"]', S + 'mc/stk2.xlsx'); await p.waitForSelector('[aria-label="MC shelves and on-hand import"]')
+  console.log('obsolete rows:', (await p.locator('.sheet-card .stats').innerText()).replace(/\n/g, ' '), '|', (await p.locator('.sheet-card .detail-list li').allInnerTexts()).map((t) => t.replace(/\n/g, ': ')))
+  await p.click('.sheet-card button:has-text("Cancel")')
+  await p.goto(U + '#/settings'); await wait(600)
+  await p.fill('textarea[aria-label="Search shorthand"]', 'PB = pillow block')
+  await p.goBack(); await wait(500)
+  console.log('shorthand kept after back:', await p.evaluate(() => JSON.parse(localStorage.getItem('inv.settings')).shorthand))
+  console.log('errors:', errs); await b.close()
+})()

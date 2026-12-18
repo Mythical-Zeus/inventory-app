@@ -1,0 +1,4 @@
+"﻿'=SUM(A1:A3),'@cmd,-8 JIC,+24V,''=already,\"a,b\",\"say \"\"hi\"\"\",\" lead\",\"line\nbreak\",'plain,,BRG 6205\r\n1,-2,3.5,0,0042,'=1+1,'@,'=,',x,y,z\r\n"
+row 1 round trip: same
+row 2: ["1","-2","3.5","0","0042","=1+1","@","=","'","x","y","z"]
+[["ID","Part Number"],["A1","=X1"],["A2","@Y"],["A3","'-Z"]]

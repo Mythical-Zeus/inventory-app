@@ -1,14 +1,15 @@
 {
   "name": "inventory-app",
   "private": true,
-  "version": "0.28.1",
+  "version": "0.28.2",
   "type": "module",
   "scripts": {
     "dev": "npm run assets && vite",
     "build": "npm run assets && tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "assets": "node scripts/copy-ocr.mjs && node scripts/copy-embed.mjs"
+    "assets": "node scripts/copy-ocr.mjs && node scripts/copy-embed.mjs",
+    "test": "node tests/run.mjs"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.4.0",

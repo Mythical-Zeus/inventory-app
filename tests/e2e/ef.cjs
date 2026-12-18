@@ -1,0 +1,96 @@
+const { chromium } = require('playwright')
+const fs = require('fs')
+const S = require('path').join(__dirname, '..', '.work') + '/'
+const U = 'http://localhost:4173/inventory-app/'
+const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+const idb = (p, s) => p.evaluate((s) => new Promise((r) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const g = q.result.transaction(s).objectStore(s).getAll(); g.onsuccess = () => { q.result.close(); r(g.result) } } }), s)
+const hist = async (p, id) => (await idb(p, 'history')).filter((h) => h.partId === id).map((h) => h.reason + ':' + h.changes.map((c) => `${c.field} ${c.from}>${c.to}`).join(','))
+;(async () => {
+  const b = await chromium.launch()
+  const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 384, height: 832 }, deviceScaleFactor: 2, acceptDownloads: true })
+  await ctx.addInitScript(() => {
+    window.SpeechRecognition = window.webkitSpeechRecognition = class { start() { window.__rec = this } abort() { this.onend?.() } stop() { this.onend?.() } }
+    window.__say = (t) => window.__rec.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: true })] })
+  })
+  const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message))
+  await p.goto(U); await wait(600)
+  await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts'], 'readwrite')
+    const mk = (id, pn, loc, qty) => t.objectStore('parts').put({ id, partNumber: pn, description: 'Desc ' + pn, manufacturer: '', mfrPartNumber: '', cage: '1', location: loc, quantity: qty, uom: 'EA', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: Date.now() - 86400000 * 3, updatedAt: 1 })
+    mk('P1', 'BRG-1', 'A-01', 10); mk('P2', 'BELT-1', 'A-01', 4); mk('P3', 'SEAL-1', 'A-01', 2); mk('P4', 'BRG-1', 'B-01', 1)
+    t.oncomplete = () => { q.result.close(); res() } } }))
+  await p.reload(); await wait(400)
+
+  // 1 history
+  await p.goto(U + '#/part/P2'); await p.click('[aria-label=Increase]'); await wait(200); await p.click('[aria-label=Increase]'); await wait(300)
+  await p.goto(U + '#/edit/P2'); await p.waitForSelector('#part-form')
+  await p.fill('#part-form input[name=location], input[aria-label="Location"]', 'A-05').catch(async () => { const l = p.locator('label:has-text("Location") input').first(); await l.fill('A-05') })
+  await p.click('button:has-text("Save")'); await wait(500)
+  await p.goto(U + '#/part/P2'); await p.click('.move-link'); await p.waitForSelector('form.sheet-card'); await p.click('form.sheet-card .seg button:has-text("Cage 2")'); await p.fill('form.sheet-card input', 'C-09'); await p.click('form.sheet-card button[type=submit]'); await wait(500)
+  console.log('1 history P2:', JSON.stringify(await hist(p, 'P2')))
+  await p.goto(U + '#/part/P2'); await p.waitForSelector('.history'); await p.evaluate(() => document.querySelector('.history').scrollIntoView())
+  console.log('   UI:', await p.$$eval('.history li', (l) => l.map((x) => x.innerText.replace(/\n/g, ' | '))))
+  await p.screenshot({ path: S + 'f1-history.png' })
+
+  // 2 pin
+  await p.click('[aria-label="Pin to top of Parts"]'); await wait(300)
+  await p.goto(U + '#/part/P3'); await p.click('[aria-label="Pin to top of Parts"]'); await wait(300)
+  await p.goto(U); await wait(400); console.log('2 pinned strip:', await p.$$eval('.pin-chip', (c) => c.map((x) => x.textContent)), 'history untouched:', (await hist(p, 'P3')).length)
+  await p.screenshot({ path: S + 'f2-pins.png' })
+  await p.click('.pin-chip:has-text("SEAL-1")'); await p.click('[aria-label=Unpin]'); await wait(200); await p.goto(U); await wait(300)
+  console.log('   after unpin:', await p.$$eval('.pin-chip', (c) => c.map((x) => x.textContent)))
+
+  // 3 recount prompt (default 10%) on normal count
+  await p.goto(U + '#/count'); await wait(300)
+  const run = await p.evaluate(async () => { const m = await import('/inventory-app/assets/' + [...document.scripts].map((s) => s.src).find((s) => s.includes('index-')).split('/').pop()); return null }).catch(() => null)
+  await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['runs'], 'readwrite'); t.objectStore('runs').put({ id: 'R1', cage: '1', startedAt: Date.now() }); t.oncomplete = () => { q.result.close(); res() } } }))
+  await p.goto(U + '#/count/R1/loc/A-01'); await p.waitForSelector('.count-row')
+  const row = p.locator('.count-row:has-text("BRG-1")')
+  await row.locator('input').fill('7'); await row.locator('button.confirm').click(); await wait(300)
+  console.log('3 first off count:', await row.locator('.row-meta').innerText(), '| saved?', (await idb(p, 'counts')).length)
+  await p.screenshot({ path: S + 'f3-recount.png' })
+  await row.locator('input').fill('8'); await row.locator('button.confirm').click(); await wait(300)
+  let cs = await idb(p, 'counts'); console.log('   second saved:', JSON.stringify(cs.map((c) => [c.partId, c.expected, c.counted])))
+  const row3 = p.locator('.count-row:has-text("SEAL-1")'); await row3.locator('button.confirm').click(); await wait(300)
+  console.log('   confirm match no prompt:', (await idb(p, 'counts')).length)
+  // 4 blind count + voice recount
+  await p.goto(U + '#/settings'); await p.click('[aria-label="Blind count"]'); await p.selectOption('[aria-label="Recount when off by"]', '0')
+  await p.screenshot({ path: S + 'f4-settings.png', fullPage: true })
+  await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['runs', 'parts'], 'readwrite'); t.objectStore('runs').put({ id: 'R2', cage: '1', startedAt: Date.now() }); const g = t.objectStore('parts').get('P3'); g.onsuccess = () => t.objectStore('parts').put({ ...g.result, location: 'A-07', quantity: 6 }); t.oncomplete = () => { q.result.close(); res() } } }))
+  await p.goto(U + '#/count/R2/loc/A-07'); await p.waitForSelector('.count-row')
+  const r4 = p.locator('.count-row').first()
+  console.log('4 blind meta:', await r4.locator('.row-meta').innerText(), '| placeholder:', await r4.locator('input').getAttribute('placeholder'), '| confirm disabled:', await r4.locator('button.confirm').isDisabled(), '| shows 6?', (await r4.innerText()).includes('6'))
+  await p.screenshot({ path: S + 'f4-blind.png' })
+  await p.click('button[aria-label="Count by voice"]'); await wait(200)
+  await p.evaluate(() => window.__say('same')); await wait(200); console.log('   voice same in blind:', await p.textContent('.voice-bar .muted'))
+  await p.evaluate(() => window.__say('five')); await wait(300); console.log('   voice 5:', await p.textContent('.voice-bar .muted'), '| meta:', await r4.locator('.row-meta').innerText(), '| saved', (await idb(p, 'counts')).filter((c) => c.runId === 'R2').length)
+  await p.evaluate(() => window.__say('five')); await wait(300); console.log('   voice 5 again saved:', JSON.stringify((await idb(p, 'counts')).filter((c) => c.runId === 'R2').map((c) => [c.expected, c.counted])))
+  await p.evaluate(() => window.__say('stop'))
+  console.log('   count not in history:', JSON.stringify(await hist(p, 'P3')))
+
+  // 5 merge + delete/undo + import keep history
+  await p.goto(U + '#/dupes'); await wait(400); await p.click('button:has-text("Merge")').catch(() => console.log('   (no dupes found)')); await wait(500)
+  const left = (await idb(p, 'parts')).filter((x) => x.partNumber === 'BRG-1').map((x) => x.id)
+  console.log('5 merged into', left, 'history:', JSON.stringify(await hist(p, left[0])))
+  await p.goto(U + '#/data'); const [dl] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("Export CSV")')]); await dl.saveAs(S + 'f.csv')
+  const csv = fs.readFileSync(S + 'f.csv', 'utf8').replace(/^\ufeff/, '').trim().split('\r\n'); const h = csv[0].split(','); const qi = h.indexOf('Quantity')
+  fs.writeFileSync(S + 'f2.csv', csv.map((l) => (l.startsWith('P2,') ? l.split(',').map((v, i) => (i === qi ? '99' : v)).join(',') : l)).join('\n'))
+  await p.setInputFiles('input[accept^=".csv"]', S + 'f2.csv'); await p.waitForSelector('.sheet-card'); await wait(300); await p.click('.sheet-card button:has-text("Import")'); await p.waitForSelector('.ok-note')
+  console.log('   import:', (await hist(p, 'P2')).slice(-1))
+  const nHist = (await idb(p, 'history')).length
+  const [bk] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("Make backup")')]); await bk.saveAs(S + 'fb.zip')
+  await p.setInputFiles('input[accept^=".zip"]', S + 'fb.zip'); await p.click('button:has-text("Replace and restore")'); await p.waitForSelector('.ok-note')
+  console.log('   backup history kept:', nHist, '→', (await idb(p, 'history')).length)
+  await p.goto(U + '#/edit/P2'); await p.click('button:has-text("Delete part")'); await p.click('.danger-zone button.danger'); await wait(500)
+  console.log('   after delete:', (await hist(p, 'P2')).length); const t = await p.$('.toast button'); if (t) { await t.click(); await wait(400) }
+  console.log('   after undo:', (await hist(p, 'P2')).length)
+
+  // 6 converter
+  await p.goto(U + '#/more'); await p.click('text=Converter'); await p.waitForSelector('.conv-in input')
+  await p.fill('.conv-in input', '3/8'); console.log('6 3/8 in:', await p.$$eval('.conv-out li', (l) => l.map((x) => x.innerText.replace(/\n/g, ' '))))
+  await p.click('.conv-units button:has-text("mm")'); await p.fill('.conv-in input', '25'); console.log('   25mm:', await p.$$eval('.conv-out li', (l) => l.map((x) => x.innerText.replace(/\n/g, ' '))).then((a) => a[0]))
+  await p.screenshot({ path: S + 'f6-conv.png' })
+  await p.click('.conv-cats button:has-text("Pressure")'); await p.fill('.conv-in input', '100'); console.log('   100 psi:', (await p.$$eval('.conv-out li', (l) => l.map((x) => x.innerText.replace(/\n/g, ' '))))[0])
+  await p.reload(); await wait(300); console.log('   remembers:', await p.$eval('.conv-cats .on', (e) => e.textContent))
+  console.log('errors:', errs)
+  await b.close()
+})()

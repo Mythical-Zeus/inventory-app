@@ -157,3 +157,4 @@ Things that can only be tested on the real phone. Note anything that fails and s
 102. [ ] **Both changed:** change the same part on the phone and in the PC's CSV before syncing. The app asks you to pick, side by side. Pick one and **Apply and sync**.
 103. [ ] **Deleted on PC:** delete a row in the PC's CSV and upload it. The phone removes that part and shows **Undo**.
 104. [ ] **Reconnect:** after an hour or more, make a change. The Parts tab shows **Drive sync paused** with **Reconnect**; tapping it signs you back in and syncs.
+105. [ ] **Excel-safe CSV:** give a part a description starting with `=` (like `=2 x 4`). Export the CSV and open it in Excel: it shows as text, not a formula. Import it back: the description is unchanged.

@@ -50,6 +50,7 @@ Real-phone test list: [docs/PHONE-CHECKLIST.md](docs/PHONE-CHECKLIST.md).
 - Each part has an app-generated `ID` that never changes. It is the first CSV column; don't edit it on the PC.
   Rows added on the PC with a blank `ID` are treated as new parts.
 - The same part number may exist in several cages/locations — each is its own row.
+- A cell starting with `=` or `@` is written as `'=…` so Excel shows it as text instead of running it as a formula; the app removes the `'` again when it reads the file.
 
 ## Development
 
@@ -57,6 +58,10 @@ Real-phone test list: [docs/PHONE-CHECKLIST.md](docs/PHONE-CHECKLIST.md).
 npm install
 npm run dev      # local dev server
 npm run build    # production build into dist/
+npm test         # unit snapshots + browser suites (needs Playwright with Chromium); see tests/run.mjs
+npm test -- unit # just the fast unit tests
 ```
+
+`CLAUDE.md` describes the project for Claude Code (scope, data model, release steps), and `.claude/agents/` holds three helpers: MC schema mapper, reliability tester and bug fixer.
 
 Pushing to `main` deploys to GitHub Pages via `.github/workflows/deploy.yml`.

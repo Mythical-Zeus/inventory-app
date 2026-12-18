@@ -23,6 +23,10 @@ export interface Settings {
   lockAfterMin: number
   /** Hide the expected quantity while counting. */
   blindCount: boolean
+  /** Search shorthand of the user's own, one group per line: "BRG = bearing, bearings". */
+  shorthand?: string
+  /** Bigger text everywhere: 1 normal, 1.15 large, 1.3 larger. */
+  textScale?: number
   /** Ask for a second count when off by more than this % (0 = any difference, -1 = never). */
   recountOver: number
   /** Count every shelf in these cages by a date (see lib/plan). */
@@ -94,6 +98,8 @@ export function cageName(s: Settings, c: Cage): string {
 export function applyTheme(): void {
   document.documentElement.dataset.theme = current.theme
   document.documentElement.dataset.glove = current.glove ? '1' : ''
+  // Text size and glove mode multiply: the whole page scales, so tap targets grow with the text.
+  document.documentElement.style.setProperty('--zoom', String((current.textScale || 1) * (current.glove ? 1.18 : 1)))
   document
     .querySelector('meta[name="theme-color"]')
     ?.setAttribute('content', current.theme === 'dark' ? '#0f1115' : '#f5f6f8')

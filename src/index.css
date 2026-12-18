@@ -409,7 +409,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .qty-btn.small { width: 44px; height: 44px; border-radius: 12px; }
 
 /* Glove mode: scale the whole UI up; counting inputs get extra size */
-:root[data-glove='1'] body { zoom: 1.18; }
+body { zoom: var(--zoom, 1); }
 :root[data-glove='1'] .count-entry input { width: 84px; height: 64px; font-size: 26px; }
 :root[data-glove='1'] .confirm { width: 64px; height: 64px; }
 
@@ -866,3 +866,15 @@ body { overflow-wrap: break-word; }
 .fields > .btn.small.ghost { margin: 10px 0; }
 /* Retire in MC list */
 .retire-list li { display: flex; flex-direction: column; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.link.inline { font-size: inherit; padding: 8px 0; }
+.no-hits { gap: 10px; }
+.near-pns { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; align-items: center; }
+.shorthand { width: 100%; font: inherit; font-family: ui-monospace, monospace; padding: 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--text); resize: vertical; }
+.whats-new { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; border-color: var(--accent); }
+.whats-new-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.whats-new ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 0.93em; }
+.whats-new .btn { align-self: flex-start; }
+.pn-copy { font: inherit; color: inherit; background: none; border: 0; padding: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: copy; }
+.shelf-step { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; }
+.shelf-step .flip svg { transform: scaleX(-1); }
+.shelf-step .icon-btn:disabled { opacity: 0.3; }

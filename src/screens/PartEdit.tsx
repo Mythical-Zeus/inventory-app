@@ -1,3 +1,4 @@
+import { mcLosesOnDelete } from '../lib/mc'
 import { addMonths, daysLeft, isoDate, lifeStatus, lifeText, parseCure } from '../lib/shelflife'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -27,6 +28,7 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
   const [photo, setPhotoState] = useState<PhotoState>({ kind: 'keep' })
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const mcLoses = useLiveQuery(async () => (confirmDelete && id ? mcLosesOnDelete([id]) : []), [confirmDelete, id], [] as string[])
   const fileRef = useRef<HTMLInputElement>(null)
   const fillRef = useRef<HTMLInputElement>(null)
   const [fill, setFill] = useState<{ kind: 'idle' } | { kind: 'reading' } | { kind: 'review'; result: FillResult; full: Blob; thumb: Blob }>({ kind: 'idle' })
@@ -359,6 +361,7 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
             {confirmDelete ? (
               <>
                 <span>Delete this part permanently?</span>
+                {mcLoses.length > 0 && <p className="warn static small mc-delete-warn">Maintenance Connection has {mcLoses[0]}: it will go on the <strong>Retire in MC</strong> list. To keep its history here, switch on <strong>Obsolete</strong> above instead of deleting.</p>}
                 <div className="row-btns">
                   <button type="button" className="btn ghost" onClick={() => setConfirmDelete(false)}>Keep</button>
                   <button type="button" className="btn danger" onClick={onDelete}>Delete</button>

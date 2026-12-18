@@ -1,0 +1,45 @@
+/** Shown once on the Parts tab after an update. Newest first; keep each line short and plain. */
+export const NOTES: { v: string; items: string[] }[] = [
+  {
+    v: '0.27.0',
+    items: [
+      'Import & export → Import MC shelves & on-hand: fills shelves and quantities from MC’s InventoryStockrooms tab',
+      'Deleting a part MC has now warns you first',
+      'Count tab → Paper count sheet: a printable PDF per cage, shelf by shelf',
+      'Search finds BRG for bearing, SS for stainless and more; add your own in Settings → Search shorthand',
+      'No search match? It suggests the spelling or Part # you probably meant',
+      'Part page: ‹ › (or swipe) steps through the parts on the same shelf',
+      'Settings → Text size, on top of glove mode',
+      'Tap a Part # on a part’s page to copy it',
+    ],
+  },
+  {
+    v: '0.26.0',
+    items: [
+      'Import & export → Retire in MC: items MC has that this phone no longer does',
+      'MC import can take MC’s values over yours (Use MC’s)',
+      'Ready for MC? warns when one Part # is on two shelves in a stockroom',
+      'Long-press the app icon → Put away',
+      'Settings → Storage → What’s using space?',
+    ],
+  },
+]
+
+const KEY = 'inv.seenVersion'
+const parse = (v: string) => v.split('.').map((n) => Number(n) || 0)
+export const newer = (a: string, b: string) => {
+  const [x, y] = [parse(a), parse(b)]
+  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0)
+  return false
+}
+
+/** Notes for versions after the one last seen. First run on a phone with no parts: nothing (it's all new). */
+export function unseenNotes(current: string, hasParts: boolean): { v: string; items: string[] }[] {
+  const seen = localStorage.getItem(KEY)
+  if (!seen) return hasParts ? NOTES.filter((n) => !newer(n.v, current)).slice(0, 1) : []
+  return NOTES.filter((n) => newer(n.v, seen) && !newer(n.v, current))
+}
+
+export function markSeen(current: string): void {
+  localStorage.setItem(KEY, current)
+}

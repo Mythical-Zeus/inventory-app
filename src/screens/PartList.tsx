@@ -6,7 +6,8 @@ import { Icon, Thumb } from '../components/Thumb'
 import { byLocation, CAGES, db, locKey, natural, type Cage, type Part } from '../lib/db'
 import { recentIds } from '../lib/recent'
 import { go } from '../lib/router'
-import { searchParts } from '../lib/search'
+import { searchParts, suggest } from '../lib/search'
+import { markSeen, unseenNotes } from '../lib/whatsnew'
 import { SCAN_EVENT } from '../lib/scanner'
 import { listenOnce, spokenQuery, voiceSupported } from '../lib/voice'
 import { toast } from '../lib/toast'
@@ -61,7 +62,23 @@ export function PartList() {
     return searching ? searchParts(inCage, deferred) : sortParts(inCage.filter((p) => !p.obsolete), settings.listSort)
   }, [parts, cage, deferred, searching, settings.listSort, showObsolete, catFilter])
 
+  // Nothing found: say so, offer other cages, a corrected spelling and look-alike Part #s.
+  const noHits = useMemo(() => {
+    if (!parts || !searching || results.length || showObsolete) return undefined
+    return { everywhere: searchParts(parts, deferred).length, ...suggest(parts, deferred) }
+  }, [parts, searching, results.length, showObsolete, deferred])
+
   const pinned = useMemo(() => (parts && !searching ? sortParts(parts.filter((p) => p.pinned), 'pn') : []), [parts, searching])
+
+  // What's new since this phone last opened the app (once per update).
+  const [notes, setNotes] = useState<ReturnType<typeof unseenNotes>>()
+  useEffect(() => {
+    if (!parts || notes) return
+    const n = unseenNotes(__APP_VERSION__, parts.length > 0)
+    if (!n.length) markSeen(__APP_VERSION__)
+    setNotes(n)
+  }, [parts, notes])
+  const closeNotes = () => { markSeen(__APP_VERSION__); setNotes([]) }
 
   const recent = useMemo(() => {
     if (!parts || searching) return []
@@ -189,6 +206,13 @@ export function PartList() {
         </div>
       )}
 
+      {!!notes?.length && !searching && (
+        <div className="card whats-new" role="note" aria-label="What's new">
+          <div className="whats-new-head"><strong>Updated to {__APP_VERSION__}: what’s new</strong><button className="icon-btn small" aria-label="Close what's new" onClick={closeNotes}><Icon name="x" size={18} /></button></div>
+          <ul>{notes.flatMap((n) => n.items).slice(0, 10).map((t) => <li key={t}>{t}</li>)}</ul>
+          <button className="btn small" onClick={closeNotes}>Got it</button>
+        </div>
+      )}
       {recent.length > 0 && (
         <div className="recent">
           <span className="recent-label">Recent</span>
@@ -229,6 +253,22 @@ export function PartList() {
           <Icon name="box" size={44} />
           <p>No parts yet.</p>
           <p className="muted">Tap + to add your first part.</p>
+        </div>
+      )}
+
+      {noHits && (
+        <div className="empty no-hits">
+          <p>No match for “{deferred.trim()}”{cage !== 'all' || catFilter ? ' here' : ''}.</p>
+          {noHits.everywhere > 0 && (cage !== 'all' || catFilter) && (
+            <button className="btn small" onClick={() => { setCage('all'); setCatFilter('') }}>Show {noHits.everywhere} in all cages</button>
+          )}
+          {noHits.query && <p className="did-you-mean">Did you mean <button className="link inline" onClick={() => setQ(noHits.query!)}>{noHits.query}</button>?</p>}
+          {noHits.parts.length > 0 && (
+            <div className="near-pns">
+              <span className="muted small">Close Part #s:</span>
+              {noHits.parts.map((p) => <button key={p.id} className="chip" onClick={() => go(`/part/${p.id}`)}>{p.partNumber || p.mfrPartNumber}</button>)}
+            </div>
+          )}
         </div>
       )}
 

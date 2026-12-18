@@ -15,7 +15,8 @@ import { partUrl } from '../lib/labels'
 import { linkParts, unlink } from '../lib/machines'
 import { noteViewed } from '../lib/recent'
 import { Icon } from '../components/Thumb'
-import { db, labelOutOfDate, savePart, splitAlts, withReason, isActive } from '../lib/db'
+import { db, labelOutOfDate, savePart, splitAlts, withReason, isActive, locKey, natural } from '../lib/db'
+import { useRef } from 'react'
 import { sharePart } from '../lib/sharePart'
 import { lookupQuery, supplierUrl } from '../lib/suppliers'
 import { back, go } from '../lib/router'
@@ -29,6 +30,20 @@ export function PartDetail({ id }: { id: string }) {
   }, [part?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [pickMachines, setPickMachines] = useState(false)
   const [moving, setMoving] = useState(false)
+  // The other parts on the same shelf, in Part # order, to step through while standing at it.
+  const shelf = useLiveQuery(async () => {
+    const p = await db.parts.get(id)
+    if (!p) return undefined
+    const here = (await db.parts.where('cage').equals(p.cage).toArray()).filter((x) => (isActive(x) || x.id === id) && locKey(x) === locKey(p))
+    here.sort((a, b) => natural(a.partNumber, b.partNumber) || a.id.localeCompare(b.id))
+    const i = here.findIndex((x) => x.id === id)
+    return { n: here.length, i, prev: here[i - 1]?.id, next: here[i + 1]?.id }
+  }, [id])
+  const step = (to?: string) => { if (to) go(`/part/${to}`, true) }
+  const touch = useRef<{ x: number; y: number } | undefined>(undefined)
+  const copyPn = async (pn: string) => {
+    try { await navigator.clipboard.writeText(pn); toast(`Copied ${pn}`) } catch { toast("Couldn't copy on this device") }
+  }
   const machines = useLiveQuery(async () => {
     const links = await db.partMachines.where('partId').equals(id).toArray()
     const ms = await db.machines.bulkGet(links.map((l) => l.machineId))
@@ -70,7 +85,7 @@ export function PartDetail({ id }: { id: string }) {
     <div className="screen">
       <header className="topbar">
         <button className="icon-btn" onClick={() => back()} aria-label="Back"><Icon name="back" /></button>
-        <h1 className="truncate">{part.partNumber || 'Part'}</h1>
+        <h1 className="truncate">{part.partNumber ? <button className="pn-copy" onClick={() => copyPn(part.partNumber)} aria-label={`Copy ${part.partNumber}`}>{part.partNumber}</button> : 'Part'}</h1>
         <button className={`icon-btn ${part.pinned ? 'pinned' : ''}`} onClick={() => { db.parts.update(part.id, { pinned: !part.pinned }); toast(part.pinned ? 'Unpinned' : 'Pinned to the top of Parts') }} aria-label={part.pinned ? 'Unpin' : 'Pin to top of Parts'} aria-pressed={!!part.pinned}><Icon name="pushpin" /></button>
         <button className="icon-btn" onClick={() => sharePart(part, cageName(settings, part.cage))} aria-label="Share"><Icon name="share" /></button>
         <button className="icon-btn" onClick={() => go(`/edit/${part.id}`)} aria-label="Edit"><Icon name="edit" /></button>
@@ -78,7 +93,15 @@ export function PartDetail({ id }: { id: string }) {
 
       <Gallery part={part} />
 
-      <section className="card hero">
+      <section className="card hero"
+        onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
+        onTouchEnd={(e) => {
+          const t = touch.current
+          touch.current = undefined
+          if (!t || !shelf) return
+          const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y
+          if (Math.abs(dx) > 70 && Math.abs(dy) < 45) step(dx < 0 ? shelf.next : shelf.prev)
+        }}>
         {part.critical && <span className="crit-badge">Critical</span>}
         {part.obsolete && <span className="obs-badge">Obsolete</span>}
         {part.shopStock && <span className="obs-badge stock-badge">Shop stock</span>}
@@ -89,6 +112,13 @@ export function PartDetail({ id }: { id: string }) {
           {part.location && <><span className="dot">·</span><span>{part.location}</span></>}
           <button className="link move-link" onClick={() => setMoving(true)}>Move</button>
         </div>
+        {shelf && shelf.n > 1 && (
+          <div className="shelf-step">
+            <button className="icon-btn small" onClick={() => step(shelf.prev)} disabled={!shelf.prev} aria-label="Previous part on this shelf"><Icon name="back" size={18} /></button>
+            <span className="muted small">{shelf.i + 1} of {shelf.n} on this shelf</span>
+            <button className="icon-btn small flip" onClick={() => step(shelf.next)} disabled={!shelf.next} aria-label="Next part on this shelf"><Icon name="back" size={18} /></button>
+          </div>
+        )}
         <div className="machine-chips">
           {(machines ?? []).map((m) => (
             <button key={m.id} className="machine-chip" onClick={() => go(`/machine/${m.id}`)}><Icon name="wrench" size={14} /> {m.name}{m.qty ? ` · uses ${m.qty}` : ''}</button>

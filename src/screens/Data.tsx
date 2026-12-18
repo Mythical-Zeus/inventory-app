@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Thumb'
 import { inspectBackup, makeBackup, restoreBackup } from '../lib/backup'
 import { CAGES, db, type Cage } from '../lib/db'
-import { applyMcImport, changedItems, compareOnHand, type OnHandCheck, exportMc, exportMcPhotos, markRetired, mcIssues, noteSent, planMcImport, readSheet, retireText, toRetire, undoMcImport, type McPlan, type McPrefer, type RetireRow } from '../lib/mc'
+import { applyMcImport, changedItems, compareOnHand, type OnHandCheck, exportMc, exportMcPhotos, markRetired, mcIssues, noteSent, planMcImport, readSheet, retireText, toRetire, undoMcImport, planStockroomImport, applyStockroomImport, undoStockroomImport, type StkPlan, type McPlan, type McPrefer, type RetireRow } from '../lib/mc'
 import { toast } from '../lib/toast'
 import { shareOrDownload, stamp } from '../lib/files'
 import { back, go } from '../lib/router'
@@ -38,6 +38,8 @@ export function Data() {
   }, [])
   const retire = useLiveQuery(async () => toRetire(await db.parts.toArray(), s), [s, sentVer])
   const [showRetire, setShowRetire] = useState<RetireRow[]>()
+  const stkInput = useRef<HTMLInputElement>(null)
+  const [stk, setStk] = useState<{ rows: string[][]; file: string; prefer: McPrefer; plan: StkPlan }>()
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label)
@@ -98,6 +100,23 @@ export function Data() {
     setMc(undefined)
     toast(`Imported ${done.add.length + done.update.length} from MC`, { label: 'Undo', run: async () => { await undoMcImport(done); setMsg('MC import undone.') } }, 10000)
     setMsg(`Imported: ${mc.plan.add.length} new part${mc.plan.add.length === 1 ? '' : 's'} in ${cageName(s, mc.cage)}${mc.plan.update.length ? `, ${mc.plan.update.length} ${mc.prefer === 'mc' ? 'updated' : 'filled in'}` : ''}.${mc.plan.add.length ? ' New parts have no shelf yet: More → Put away places them.' : ''}`)
+  })
+
+  const pickStk = (file?: File) => file && run('Reading workbook…', async () => {
+    const rows = await readSheet(file, 'InventoryStockrooms')
+    if (!rows) throw new Error('This workbook has no "InventoryStockrooms" tab.')
+    if (!rows.slice(1).some((r) => r.some(Boolean))) throw new Error('The InventoryStockrooms tab is empty.')
+    setStk({ rows, file: file.name, prefer: 'phone', plan: await planStockroomImport(rows, s) })
+  })
+  const stkReplan = (prefer: McPrefer) => stk && run('', async () => setStk({ ...stk, prefer, plan: await planStockroomImport(stk.rows, s, prefer) }))
+  const doStkImport = () => stk && run('Importing…', async () => {
+    const done = stk.plan
+    await applyStockroomImport(done)
+    setStk(undefined)
+    const bins = done.set.filter((c) => c.bin).length
+    const qtys = done.set.filter((c) => c.qty).length
+    toast(`Imported shelves and on-hand from MC`, { label: 'Undo', run: async () => { await undoStockroomImport(done); setMsg('MC shelves & on-hand import undone.') } }, 10000)
+    setMsg(`From MC: ${bins} shel${bins === 1 ? 'f' : 'ves'} set, ${qtys} on-hand set${done.add.length ? `, ${done.add.length} added to another cage` : ''}.`)
   })
 
   const pickCsv = (file?: File) => file && run('Reading file…', async () => {
@@ -186,9 +205,13 @@ export function Data() {
         <button className="btn ghost wide" onClick={() => mcInput.current?.click()} disabled={!!busy}>
           Import MC Inventory tab…
         </button>
+        <button className="btn ghost wide" onClick={() => stkInput.current?.click()} disabled={!!busy || !counts?.parts}>
+          Import MC shelves &amp; on-hand…
+        </button>
         <button className="btn ghost wide" onClick={() => ohInput.current?.click()} disabled={!!busy || !counts?.parts}>
           Compare with MC on-hand…
         </button>
+        <input ref={stkInput} aria-label="MC Stockrooms file" type="file" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" hidden onChange={(e) => { pickStk(e.target.files?.[0]); e.target.value = '' }} />
         <input ref={ohInput} aria-label="MC on-hand file" type="file" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" hidden onChange={(e) => { pickOnHand(e.target.files?.[0]); e.target.value = '' }} />
         <input ref={mcInput} aria-label="MC Inventory file" type="file" accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" hidden onChange={(e) => { pickMc(e.target.files?.[0]); e.target.value = '' }} />
       </div>
@@ -310,6 +333,40 @@ export function Data() {
           </div>
         </div>
       )}
+
+      {stk && (() => {
+        const bins = stk.plan.set.filter((c) => c.bin).length
+        const qtys = stk.plan.set.filter((c) => c.qty).length
+        const n = stk.plan.set.length + stk.plan.add.length
+        return (
+          <div className="sheet-modal" role="dialog" aria-label="MC shelves and on-hand import">
+            <div className="sheet-card scroll">
+              <h2>Shelves &amp; on-hand from MC</h2>
+              <p className="muted small truncate">{stk.file} · InventoryStockrooms tab</p>
+              <div className="stats four">
+                <div className="stat off-bg"><strong>{bins}</strong><span>Shelves</span></div>
+                <div className="stat off-bg"><strong>{qtys}</strong><span>On-hand</span></div>
+                <div className="stat ok-bg"><strong>{stk.plan.add.length}</strong><span>New in cage</span></div>
+                <div className={`stat ${stk.plan.skipped.length ? 'err-bg' : ''}`}><strong>{stk.plan.skipped.length}</strong><span>Skipped</span></div>
+              </div>
+              <div className="seg mc-prefer">
+                <button className={stk.prefer === 'phone' ? 'on' : ''} onClick={() => stkReplan('phone')}>Keep mine</button>
+                <button className={stk.prefer === 'mc' ? 'on' : ''} onClick={() => stkReplan('mc')}>Use MC’s</button>
+              </div>
+              <p className="muted small">{stk.prefer === 'mc' ? 'MC’s Bin and OnHand replace the phone’s wherever MC has them.' : 'Only parts with no shelf get MC’s Bin, and only never-counted parts at 0 get MC’s OnHand.'} Stockrooms match cages by the IDs in Settings. {stk.plan.same ? `${stk.plan.same} already match.` : ''}</p>
+              {stk.plan.add.length > 0 && <p className="muted small">“New in cage”: MC stocks a Part # in a cage where the phone doesn’t have it yet; a copy is made there.</p>}
+              {stk.plan.skipped.length > 0 && (
+                <details className="detail-list" open>
+                  <summary className="err-text">Rows that will be skipped ({stk.plan.skipped.length})</summary>
+                  <ul>{stk.plan.skipped.slice(0, 50).map((e) => <li key={e.line}><strong>Row {e.line}</strong><span className="muted">{e.why}</span></li>)}</ul>
+                </details>
+              )}
+              <button className="btn primary wide" onClick={doStkImport} disabled={!!busy || n === 0}>{n === 0 ? 'Nothing to change' : 'Import'}</button>
+              <button className="link center" onClick={() => setStk(undefined)}>Cancel</button>
+            </div>
+          </div>
+        )
+      })()}
 
       {showRetire && (
         <div className="sheet-modal" role="dialog" aria-label="Retire in MC">

@@ -65,6 +65,22 @@ export function Settings() {
         <button className={`switch ${s.glove ? 'on' : ''}`} role="switch" aria-checked={s.glove} aria-label="Glove mode" onClick={() => updateSettings({ glove: !s.glove })}><span /></button>
       </div>
 
+      <div className="card stack">
+        <strong>Text size</strong>
+        <div className="seg text-size">
+          {([[1, 'Normal'], [1.12, 'Large'], [1.25, 'Larger']] as const).map(([v, label]) => (
+            <button key={v} className={(s.textScale || 1) === v ? 'on' : ''} onClick={() => updateSettings({ textScale: v })}>{label}</button>
+          ))}
+        </div>
+        <span className="muted small">Works with glove mode: both on makes everything bigger still.</span>
+      </div>
+
+      <h2 className="section-title">Search shorthand</h2>
+      <div className="card stack">
+        <p className="muted small">Search already knows common ones (BRG = bearing, SS = stainless, ASSY, CPLG, VLV…). Add your own, one per line: <span className="mono">PB = pillow block</span>. Either side finds the other.</p>
+        <textarea className="shorthand" aria-label="Search shorthand" rows={4} defaultValue={s.shorthand ?? ''} placeholder={'PB = pillow block\nGM = gearmotor, gear motor'} onBlur={(e) => updateSettings({ shorthand: e.target.value })} />
+      </div>
+
       <h2 className="section-title">Counting</h2>
       <div className="card toggle-row">
         <div>

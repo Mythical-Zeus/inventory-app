@@ -441,3 +441,95 @@ export function markRetired(rows: RetireRow[]): void {
 }
 
 export const retireText = (rows: RetireRow[]) => rows.map((r) => (r.room ? `${r.itemId} — remove from stockroom ${r.room}` : `${r.itemId} — set inactive`)).join('\n')
+
+// ---------- Importing the InventoryStockrooms tab: shelves (Bin) and on-hand per cage ----------
+
+export interface StkChange { before: Part; after: Part; bin: boolean; qty: boolean }
+export interface StkPlan { set: StkChange[]; add: Part[]; same: number; skipped: { line: number; why: string }[] }
+
+/**
+ * 'phone': a shelf is set only where the part has none, on-hand only where the part was never counted and shows 0.
+ * 'mc': MC's Bin and OnHand win wherever MC has them.
+ * A Part # that MC stocks in a cage where the phone doesn't have it yet becomes a copy in that cage.
+ */
+export async function planStockroomImport(rows: string[][], s: Settings, prefer: McPrefer = 'phone'): Promise<StkPlan> {
+  const header = (rows[0] ?? []).map((h) => h.trim().toLowerCase())
+  const col = (n: string) => header.indexOf(n.toLowerCase())
+  const [ci, cr, cb, co] = [col('ItemID'), col('StockRoomID'), col('Bin'), col('OnHand')]
+  if (ci < 0 || cr < 0) throw new Error('This InventoryStockrooms tab needs ItemID and StockRoomID columns.')
+  const cagesFor = new Map<string, Cage[]>()
+  for (const c of ['1', '2', '3'] as Cage[]) cagesFor.set(stockroomId(s, c).toUpperCase(), [...(cagesFor.get(stockroomId(s, c).toUpperCase()) ?? []), c])
+  const all = await db.parts.toArray()
+  const byPn = new Map<string, Part[]>()
+  for (const p of all) if (p.partNumber.trim() && !p.obsolete) byPn.set(key(p.partNumber), [...(byPn.get(key(p.partNumber)) ?? []), p])
+  const counted = new Set<string>()
+  await db.counts.each((c) => { counted.add(c.partId) })
+  const plan: StkPlan = { set: [], add: [], same: 0, skipped: [] }
+  const seen = new Set<string>()
+  rows.slice(1).forEach((cells, i) => {
+    const line = i + 2
+    if (!cells.some(Boolean)) return
+    const id = (cells[ci] ?? '').trim()
+    const room = (cells[cr] ?? '').trim()
+    if (!id) return plan.skipped.push({ line, why: 'No ItemID' })
+    const cages = cagesFor.get(room.toUpperCase())
+    if (!cages) return plan.skipped.push({ line, why: `Stockroom “${room || '(blank)'}” isn’t one of your cages (Settings → Maintenance Connection)` })
+    if (seen.has(`${key(id)}|${room.toUpperCase()}`)) return plan.skipped.push({ line, why: `${id} in ${room} appears twice` })
+    seen.add(`${key(id)}|${room.toUpperCase()}`)
+    const bin = cb < 0 ? '' : (cells[cb] ?? '').trim().replace(/\s+/g, ' ')
+    const raw = co < 0 ? '' : (cells[co] ?? '').replace(/,/g, '').trim()
+    const qty = raw !== '' && Number.isFinite(Number(raw)) && Number(raw) >= 0 ? Number(raw) : undefined
+    const copies = byPn.get(key(id))
+    if (!copies) return plan.skipped.push({ line, why: `${id} isn’t on this phone: import the Inventory tab first` })
+    const here = copies.filter((p) => cages.includes(p.cage))
+    if (here.length > 1) return plan.skipped.push({ line, why: `${id} is on ${here.length} shelves in ${room}: set it by hand` })
+    if (!here.length) {
+      const src = copies[0]
+      plan.add.push({
+        ...emptyPart(cages[0]), id: newId(),
+        partNumber: src.partNumber, description: src.description, manufacturer: src.manufacturer, mfrPartNumber: src.mfrPartNumber,
+        vendor: src.vendor, vendorPn: src.vendorPn, leadTime: src.leadTime, altNumbers: src.altNumbers, critical: src.critical, specUrl: src.specUrl,
+        uom: src.uom, category: src.category, mc: src.mc ? { ...src.mc } : undefined, location: bin, quantity: qty ?? 0,
+      })
+      if (!plan.add[plan.add.length - 1].mc) delete plan.add[plan.add.length - 1].mc
+      return
+    }
+    const cur = here[0]
+    const after: Part = { ...cur }
+    const setBin = !!bin && cur.location.trim().toUpperCase() !== bin.toUpperCase() && (prefer === 'mc' || !cur.location.trim())
+    const setQty = qty !== undefined && cur.quantity !== qty && (prefer === 'mc' || (!counted.has(cur.id) && cur.quantity === 0))
+    if (setBin) after.location = bin
+    if (setQty) after.quantity = qty!
+    if (setBin || setQty) plan.set.push({ before: cur, after, bin: setBin, qty: setQty })
+    else plan.same++
+  })
+  return plan
+}
+
+export async function applyStockroomImport(plan: StkPlan): Promise<void> {
+  const now = Date.now()
+  await withReason('MC import', () => db.transaction('rw', db.parts, async () => {
+    if (plan.add.length) await db.parts.bulkAdd(plan.add.map((p) => ({ ...p, createdAt: now, updatedAt: now })))
+    if (plan.set.length) await db.parts.bulkPut(plan.set.map((c) => ({ ...c.after, updatedAt: now })))
+  }))
+}
+
+export async function undoStockroomImport(plan: StkPlan): Promise<void> {
+  const now = Date.now()
+  await withReason('Undone', () => db.transaction('rw', db.parts, db.history, async () => {
+    const ids = plan.add.map((p) => p.id)
+    await db.parts.bulkDelete(ids)
+    await db.history.where('partId').anyOf(ids).delete()
+    if (plan.set.length) await db.parts.bulkPut(plan.set.map((c) => ({ ...c.before, updatedAt: now })))
+  }))
+}
+
+/** Part #s MC has that would be left with no live copy on the phone if these parts were deleted. */
+export async function mcLosesOnDelete(ids: string[]): Promise<string[]> {
+  const sent = new Set(mcSent().items.map(sentKey))
+  if (!sent.size) return []
+  const gone = new Set(ids)
+  const all = await db.parts.toArray()
+  const kept = new Set(all.filter((p) => !gone.has(p.id) && !p.obsolete && p.partNumber.trim()).map((p) => key(p.partNumber)))
+  return [...new Set(all.filter((p) => gone.has(p.id) && p.partNumber.trim() && sent.has(key(p.partNumber)) && !kept.has(key(p.partNumber))).map((p) => p.partNumber.trim()))]
+}

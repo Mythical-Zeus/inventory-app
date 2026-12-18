@@ -140,3 +140,14 @@ Things that can only be tested on the real phone. Note anything that fails and s
 87. [ ] **Two shelves in one stockroom:** Ready for MC? lists a Part # kept on two shelves in the same stockroom. MC has one Bin per item per stockroom.
 88. [ ] **Put away shortcut:** long-press the app icon: **Put away** is under Scan, Add part and Due. (Android may need the app reopened once after the update to show it.)
 89. [ ] **Storage:** Settings → Storage → **What’s using space?** shows part photos, shelf photos and machine files, and a bar for how full Chrome's space is.
+
+## Added in 0.27.0
+90. [ ] **MC shelves & on-hand:** once MC's InventoryStockrooms tab has rows, Import & export → **Import MC shelves & on-hand…**. **Keep mine** only fills parts with no shelf, and on-hand only for never-counted parts at 0. **Use MC’s** takes MC's Bin and OnHand everywhere. Undo on the message.
+91. [ ] **Delete warning:** edit a part that's been in an MC file → Delete part. It says MC has it, and suggests Obsolete instead.
+92. [ ] **Paper count sheet:** Count tab → under a cage, **Paper count sheet**. Print the PDF and check it lists each shelf with a line to write the count. With blind count on, the On hand column is left off.
+93. [ ] **Shorthand:** search **brg** and see bearings (and the other way round). Settings → **Search shorthand** to add your own, like `PB = pillow block`.
+94. [ ] **Did you mean:** search a misspelling (beraing) or a Part # with O for 0. It offers the fix and close Part #s. In one cage with no match, it offers to show the hits in all cages.
+95. [ ] **What's new:** after this update, the Parts tab shows a short list of what changed. **Got it** hides it until the next update.
+96. [ ] **Shelf stepping:** open a part on a shelf with others. **‹ ›** under the location (or swipe the info card left/right) goes to the next part on that shelf.
+97. [ ] **Text size:** Settings → **Text size** Large / Larger. Works with glove mode.
+98. [ ] **Copy Part #:** on a part's page, tap the Part # at the top. Paste it somewhere to check.

@@ -1,3 +1,4 @@
+import { mcLosesOnDelete } from '../lib/mc'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { linkParts, machineByName } from '../lib/machines'
@@ -21,6 +22,7 @@ export function BulkEdit({ ids, onClose }: { ids: string[]; onClose: (changed: b
   const [critical, setCritical] = useState<Tri>('same')
   const [obsolete, setObsolete] = useState<Tri>('same')
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const mcLoses = useLiveQuery(async () => (confirmDelete ? mcLosesOnDelete(ids) : []), [confirmDelete, ids.join()], [] as string[])
   const [busy, setBusy] = useState(false)
 
   const changes: Partial<Part> = {
@@ -96,6 +98,7 @@ export function BulkEdit({ ids, onClose }: { ids: string[]; onClose: (changed: b
           {n ? `Apply ${n} change${n === 1 ? '' : 's'} to ${ids.length} parts` : 'Nothing to change yet'}
         </button>
 
+        {confirmDelete && mcLoses.length > 0 && <p className="warn static small mc-delete-warn">{mcLoses.length} of these Part #s {mcLoses.length === 1 ? 'is' : 'are'} in Maintenance Connection and will go on the <strong>Retire in MC</strong> list. To keep their history here, set Obsolete above instead of deleting.</p>}
         {confirmDelete ? (
           <div className="row-btns">
             <button className="btn ghost" onClick={() => setConfirmDelete(false)}>Keep them</button>

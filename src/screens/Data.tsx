@@ -3,7 +3,8 @@ import { useRef, useState } from 'react'
 import { Icon } from '../components/Thumb'
 import { inspectBackup, makeBackup, restoreBackup } from '../lib/backup'
 import { CAGES, db, type Cage } from '../lib/db'
-import { applyMcImport, exportMc, planMcImport, readSheet, type McPlan } from '../lib/mc'
+import { applyMcImport, exportMc, planMcImport, readSheet, undoMcImport, type McPlan } from '../lib/mc'
+import { toast } from '../lib/toast'
 import { shareOrDownload, stamp } from '../lib/files'
 import { back } from '../lib/router'
 import { cageName, updateSettings, useSettings } from '../lib/settings'
@@ -64,8 +65,10 @@ export function Data() {
   })
   const mcCage = (cage: Cage) => mc && run('', async () => setMc({ ...mc, cage, plan: await planMcImport(mc.rows, cage) }))
   const doMcImport = () => mc && run('Importing…', async () => {
-    await applyMcImport(mc.plan)
+    const done = mc.plan
+    await applyMcImport(done)
     setMc(undefined)
+    toast(`Imported ${done.add.length + done.update.length} from MC`, { label: 'Undo', run: async () => { await undoMcImport(done); setMsg('MC import undone.') } }, 10000)
     setMsg(`Imported: ${mc.plan.add.length} new part${mc.plan.add.length === 1 ? '' : 's'} in ${cageName(s, mc.cage)}${mc.plan.update.length ? `, ${mc.plan.update.length} filled in` : ''}.${mc.plan.add.length ? ' New parts have no shelf yet: find them under Clean-up → No location.' : ''}`)
   })
 

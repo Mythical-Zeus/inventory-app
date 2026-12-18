@@ -108,6 +108,16 @@ export async function planMcImport(rows: string[][], cage: Cage): Promise<McPlan
   return plan
 }
 
+/** Takes an MC import back: new parts removed, filled-in parts restored. */
+export async function undoMcImport(plan: McPlan): Promise<void> {
+  await withReason('Undone', () => db.transaction('rw', db.parts, db.history, async () => {
+    const ids = plan.add.map((p) => p.id)
+    await db.parts.bulkDelete(ids)
+    await db.history.where('partId').anyOf(ids).delete()
+    if (plan.update.length) await db.parts.bulkPut(plan.update.map((u) => u.before))
+  }))
+}
+
 export async function applyMcImport(plan: McPlan): Promise<void> {
   const now = Date.now()
   await withReason('MC import', () => db.transaction('rw', db.parts, async () => {

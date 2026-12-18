@@ -47,9 +47,26 @@ export interface Nudge { dx: number; dy: number }
 type JsPdf = import('jspdf').jsPDF
 type QrLib = typeof import('qrcode')
 
+const PDF_SWAP: [RegExp, string][] = [
+  [/[″“”„]/g, '"'], [/[′‘’‚]/g, "'"], [/[–—−‐‑]/g, '-'], [/…/g, '...'], [/≤/g, '<='], [/≥/g, '>='], [/≈/g, '~'], [/→/g, '->'], [/[\u00a0\u2009\u202f]/g, ' '], [/⅛/g, '1/8'], [/⅜/g, '3/8'], [/⅝/g, '5/8'], [/⅞/g, '7/8'],
+]
+/** The PDF's built-in fonts only print Latin-1: anything else turns the whole line into garbage. */
+export function pdfSafe(text: string): string {
+  let t = text.normalize('NFC')
+  for (const [re, to] of PDF_SWAP) t = t.replace(re, to)
+  return t.replace(/[^\x20-\x7e\xa0-\xff]/g, '?')
+}
+
 async function newDoc(title: string) {
   const [{ jsPDF }, QR] = await Promise.all([import('jspdf'), import('qrcode')])
   const doc = new jsPDF({ unit: 'in', format: 'letter', orientation: 'portrait', compress: true })
+  // Every string drawn or measured goes through pdfSafe, so widths match what prints.
+  const d = doc as unknown as Record<string, (...a: unknown[]) => unknown>
+  const clean = (t: unknown) => (typeof t === 'string' ? pdfSafe(t) : Array.isArray(t) ? t.map((x) => (typeof x === 'string' ? pdfSafe(x) : x)) : t)
+  for (const name of ['text', 'getTextWidth', 'splitTextToSize']) {
+    const orig = d[name].bind(doc)
+    d[name] = (t: unknown, ...rest: unknown[]) => orig(clean(t), ...rest)
+  }
   doc.setProperties({ title })
   return { doc, QR }
 }

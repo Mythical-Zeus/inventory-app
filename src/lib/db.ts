@@ -282,12 +282,19 @@ export const labelSig = (p: Pick<Part, (typeof LABEL_FIELDS)[number]>) => LABEL_
 /** Its label no longer matches the part (moved, renamed). Labels printed before this was tracked count as current. */
 export const labelOutOfDate = (p: Part) => !!p.labelAt && p.labelSig !== undefined && p.labelSig !== labelSig(p)
 
+/**
+ * Reasons in force, newest last. Each withReason call removes only its own entry when it ends, so
+ * overlapping calls (two counts saved at once) can't leave logging switched off or mislabelled.
+ */
+const reasons: { why: string | null }[] = []
 let reason: string | null = 'Edited'
+const refresh = () => { reason = reasons.length ? reasons[reasons.length - 1].why : 'Edited' }
 /** Runs `fn` with changes logged under `why` (null = not logged: restores, counts, undo of counts). */
 export async function withReason<T>(why: string | null, fn: () => Promise<T>): Promise<T> {
-  const prev = reason
-  reason = why
-  try { return await fn() } finally { reason = prev }
+  const mine = { why }
+  reasons.push(mine)
+  refresh()
+  try { return await fn() } finally { reasons.splice(reasons.indexOf(mine), 1); refresh() }
 }
 
 const pending = new WeakMap<object, HistoryEntry[]>()

@@ -116,3 +116,6 @@ Things that can only be tested on the real phone. Note anything that fails and s
 71. [ ] **Lube points:** open a machine, under **Lubrication** tap **Add point**. Enter where (gearbox), the oil or grease (pick your stocked one from the list to link it), amount and how often. Tap a point to change or delete it.
 72. [ ] **Lube chart:** More → **Lube chart** lists each oil and grease with every machine and point that takes it, and how much you have. Search by lubricant, machine or point.
 73. [ ] **Voice search:** on the Parts tab, tap the microphone next to the camera and say a part # or what it is: “six two oh five”, “half inch NPT elbow”, “five sixteenths washer”. Check what it typed; tap the mic again to stop. Chrome may need a connection for speech on some phones.
+
+## Added in 0.23.2
+74. [ ] **Excel check on import:** export the CSV, open it in Excel, save, and import it back. If Excel changed any part numbers (1-8 became 8-Jan, 0042 became 42), the preview lists them before you tap Import.

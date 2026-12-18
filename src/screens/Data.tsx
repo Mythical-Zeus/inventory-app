@@ -140,6 +140,13 @@ export function Data() {
               </details>
             )}
 
+            {plan.plan.excel.length > 0 && (
+              <div className="warn static excel-warn">
+                <strong>{plan.plan.excel.length} value{plan.plan.excel.length === 1 ? '' : 's'} look{plan.plan.excel.length === 1 ? 's' : ''} changed by Excel</strong>
+                <span className="small block">Excel turns some part numbers into dates (1-8 → 8-Jan), drops leading zeros (0042 → 42) and shortens long numbers (1.23E+11). Check these before importing; to keep them safe in Excel, format those columns as Text.</span>
+                <ul className="mini-list">{plan.plan.excel.slice(0, 30).map((w, i) => <li key={i}><span><strong>Row {w.line}</strong> · {w.field}: <span className="mono">{w.value}</span>{w.was ? <> (was <span className="mono">{w.was}</span>)</> : null}</span></li>)}</ul>
+              </div>
+            )}
             {plan.plan.errors.length > 0 && (
               <details className="detail-list" open>
                 <summary className="err-text">Rows that will be skipped ({plan.plan.errors.length})</summary>

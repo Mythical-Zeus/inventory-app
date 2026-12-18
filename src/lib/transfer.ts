@@ -48,7 +48,8 @@ export interface RowError { line: number; message: string }
 export interface ParsedCsv {
   /** Fields that have a column in the file. Fields without one keep their current value. */
   present: Field[]
-  rows: { line: number; part: CsvPart; hadId: boolean }[]
+  /** `keep`: columns left blank on this row that should not overwrite an existing part (quantity, unit). */
+  rows: { line: number; part: CsvPart; hadId: boolean; keep?: Field[] }[]
   errors: RowError[]
   missingColumns: string[]
 }
@@ -110,7 +111,9 @@ export function parsePartsCsv(text: string, s: Settings): ParsedCsv {
     if (!Number.isFinite(quantity) || quantity < 0) return errors.push({ line, message: `Quantity "${get('quantity')}" is not a number` })
     if (id && seen.has(id)) return errors.push({ line, message: `ID ${id} appears twice in the file` })
     seen.add(part.id)
-    rows.push({ line, part, hadId: !!id })
+    // A blank quantity or unit means "not filled in", not 0 / EA, for a part that already exists.
+    const keep = ([['quantity', qtyText], ['uom', get('uom')]] as [Field, string][]).filter(([, v]) => v === '').map(([f]) => f)
+    rows.push({ line, part, hadId: !!id, keep })
   })
   return { present: [...has] as Field[], rows, errors, missingColumns }
 }
@@ -119,7 +122,14 @@ const FIELDS: Exclude<Field, 'id'>[] = ['partNumber', 'description', 'manufactur
 export const sameCsvFields = (a: CsvPart, b: CsvPart) => FIELDS.every((f) => a[f] === b[f])
 export const csvFieldsOf = (p: Part): CsvPart => ({ id: p.id, partNumber: p.partNumber, description: p.description, manufacturer: p.manufacturer, mfrPartNumber: p.mfrPartNumber, cage: p.cage, location: p.location, quantity: p.quantity, uom: p.uom, notes: p.notes, whereUsed: p.whereUsed ?? '', vendor: p.vendor ?? '', vendorPn: p.vendorPn ?? '', leadTime: p.leadTime ?? '', altNumbers: p.altNumbers ?? '', critical: !!p.critical, specUrl: p.specUrl ?? '', obsolete: !!p.obsolete, category: p.category ?? '' })
 
+/** Values Excel tends to change when it opens and re-saves a CSV. */
+const EXCEL_DATE = /^\d{1,2}-(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)(-\d{2,4})?$|^(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)-\d{2,4}$/i
+const EXCEL_SCI = /^\d+(\.\d+)?e\+\d+$/i
+export interface ExcelWarning { line: number; field: string; value: string; was?: string }
+
 export interface ImportPlan {
+  /** Changes that look like Excel rewrote a value (dates, 1.2E+11, dropped leading zeros). */
+  excel: ExcelWarning[]
   add: CsvPart[]
   update: { before: Part; after: CsvPart }[]
   unchanged: number
@@ -129,9 +139,20 @@ export interface ImportPlan {
 
 export async function planImport(parsed: ParsedCsv): Promise<ImportPlan> {
   const existing = new Map((await db.parts.toArray()).map((p) => [p.id, p]))
-  const plan: ImportPlan = { add: [], update: [], unchanged: 0, notInFile: [], errors: parsed.errors }
+  const plan: ImportPlan = { excel: [], add: [], update: [], unchanged: 0, notInFile: [], errors: parsed.errors }
+  const NUMS: [Field, string][] = [['partNumber', 'Part #'], ['mfrPartNumber', 'Mfr part #'], ['vendorPn', 'Vendor part #'], ['location', 'Location']]
+  for (const { line, part } of parsed.rows) {
+    const cur = existing.get(part.id)
+    for (const [f, name] of NUMS) {
+      if (!parsed.present.includes(f)) continue
+      const v = String(part[f] ?? '')
+      const was = cur ? String(cur[f as keyof Part] ?? '') : undefined
+      const zeros = was !== undefined && /^0+\d/.test(was) && was.replace(/^0+/, '') === v
+      if (EXCEL_DATE.test(v) || EXCEL_SCI.test(v) || zeros) plan.excel.push({ line, field: name, value: v, was: was && was !== v ? was : undefined })
+    }
+  }
   const inFile = new Set<string>()
-  for (const { part } of parsed.rows) {
+  for (const { part, keep } of parsed.rows) {
     inFile.add(part.id)
     const cur = existing.get(part.id)
     if (!cur) {
@@ -139,7 +160,7 @@ export async function planImport(parsed: ParsedCsv): Promise<ImportPlan> {
       continue
     }
     const after = { ...csvFieldsOf(cur) }
-    for (const f of parsed.present) (after as Record<Field, unknown>)[f] = part[f]
+    for (const f of parsed.present) if (!keep?.includes(f)) (after as Record<Field, unknown>)[f] = part[f]
     if (sameCsvFields(csvFieldsOf(cur), after)) plan.unchanged++
     else plan.update.push({ before: cur, after })
   }

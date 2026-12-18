@@ -411,3 +411,28 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 :root[data-glove='1'] body { zoom: 1.18; }
 :root[data-glove='1'] .count-entry input { width: 84px; height: 64px; font-size: 26px; }
 :root[data-glove='1'] .confirm { width: 64px; height: 64px; }
+
+/* Batch 3 */
+.tabbar { gap: 4px; padding-left: 8px; padding-right: 8px; }
+.tabbar button { flex-direction: column; gap: 2px; height: 56px; font-size: 12px; max-width: 120px; }
+.used-on { display: flex; align-items: center; gap: 6px; margin-top: 8px; color: var(--muted); font-weight: 500; font-size: 15px; }
+.link-row { width: 100%; text-align: left; }
+.accent { color: var(--accent); font-weight: 600; }
+.more-fields { border: 1px solid var(--border); border-radius: 12px; padding: 2px 14px 6px; }
+.more-fields summary { padding: 12px 0; font-weight: 600; color: var(--muted); font-size: 14px; cursor: pointer; }
+.more-fields .form { padding: 0 0 8px; }
+.todo-add { margin-top: 4px; }
+.todo-for { font-size: 14px; color: var(--muted); margin: 0 2px 8px; }
+.todo-add-row { display: flex; gap: 8px; margin-top: 4px; }
+.todo-add-row input { flex: 1; min-width: 0; height: 56px; padding: 0 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); outline: 0; font-size: 17px; }
+.todo-add-row input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.todo-add + .list, .todo-add-row + .list { margin-top: 14px; }
+.todo { display: flex; align-items: center; gap: 12px; padding: 10px 6px 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+.todo-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; overflow-wrap: anywhere; }
+.todo.done .todo-main > span { text-decoration: line-through; color: var(--muted); }
+.checkbox.big { width: 30px; height: 30px; }
+.todo.done .checkbox { background: var(--ok); border-color: var(--ok); }
+.todo-part { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 3px 8px; border-radius: 7px; }
+.small-empty { padding: 28px 0; }
+.contact-btns { margin-top: 4px; }
+.contact-btns .btn { text-decoration: none; }

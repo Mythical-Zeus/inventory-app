@@ -13,6 +13,10 @@ export type Route =
   | { name: 'labels'; ids?: string[] }
   | { name: 'data' }
   | { name: 'scan' }
+  | { name: 'more' }
+  | { name: 'todo'; partId?: string }
+  | { name: 'vendors' }
+  | { name: 'vendor'; name2: string }
   | { name: 'shelf'; cage: string; loc: string }
 
 function parse(hash: string): Route {
@@ -25,6 +29,10 @@ function parse(hash: string): Route {
   if (a === 'settings') return { name: 'settings' }
   if (a === 'data') return { name: 'data' }
   if (a === 'scan') return { name: 'scan' }
+  if (a === 'more') return { name: 'more' }
+  if (a === 'todo') return { name: 'todo', partId: q.get('part') ?? undefined }
+  if (a === 'vendors') return { name: 'vendors' }
+  if (a === 'vendor' && b) return { name: 'vendor', name2: b }
   if (a === 'shelf' && b && c !== undefined) return { name: 'shelf', cage: b, loc: c }
   if (a === 'count' && b && c === 'done') return { name: 'runSummary', id: b }
   if (a === 'count' && b && c === 'loc' && d !== undefined) return { name: 'loc', id: b, loc: d }

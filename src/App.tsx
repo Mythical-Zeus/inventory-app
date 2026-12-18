@@ -9,6 +9,9 @@ import { CountRun } from './screens/CountRun'
 import { RunSummary } from './screens/RunSummary'
 import { Data } from './screens/Data'
 import { Labels } from './screens/Labels'
+import { More } from './screens/More'
+import { Todo } from './screens/Todo'
+import { VendorDetail, Vendors } from './screens/Vendors'
 import { PartDetail } from './screens/PartDetail'
 import { PartEdit } from './screens/PartEdit'
 import { PartList } from './screens/PartList'
@@ -50,6 +53,14 @@ function Screen() {
       return <CountRun id={route.id} />
     case 'loc':
       return <CountLocation key={route.id + route.loc} runId={route.id} loc={route.loc} />
+    case 'more':
+      return <More />
+    case 'todo':
+      return <Todo key={route.partId ?? ''} partId={route.partId} />
+    case 'vendors':
+      return <Vendors />
+    case 'vendor':
+      return <VendorDetail key={route.name2} name={route.name2} />
     case 'shelf':
       return <Shelf cage={route.cage} loc={route.loc} />
     case 'scan':

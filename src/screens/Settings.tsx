@@ -29,7 +29,7 @@ export function Settings() {
   return (
     <div className="screen">
       <header className="topbar">
-        <button className="icon-btn" onClick={() => back()} aria-label="Back"><Icon name="back" /></button>
+        <button className="icon-btn" onClick={() => back('/more')} aria-label="Back"><Icon name="back" /></button>
         <h1>Settings</h1>
       </header>
 

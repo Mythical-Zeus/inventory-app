@@ -33,6 +33,8 @@ export function PartDetail({ id }: { id: string }) {
     ['Mfr part #', part.mfrPartNumber],
     ['Unit', part.uom],
     ['Notes', part.notes],
+    ['Vendor part #', part.vendorPn ?? ''],
+    ['Lead time', part.leadTime ?? ''],
     ['ID', part.id],
   ]
 
@@ -53,6 +55,7 @@ export function PartDetail({ id }: { id: string }) {
           <span>{cageName(settings, part.cage)}</span>
           {part.location && <><span className="dot">·</span><span>{part.location}</span></>}
         </div>
+        {part.whereUsed && <div className="used-on"><Icon name="wrench" size={16} /> Used on: {part.whereUsed}</div>}
       </section>
 
       <section className="card qty-card">
@@ -65,6 +68,12 @@ export function PartDetail({ id }: { id: string }) {
       </section>
 
       <section className="card fields">
+        {part.vendor && (
+          <button className="field-row link-row" onClick={() => go(`/vendor/${encodeURIComponent(part.vendor)}`)}>
+            <span className="muted">Vendor</span>
+            <span className="accent">{part.vendor} ›</span>
+          </button>
+        )}
         {fields.filter(([, v]) => v).map(([k, v]) => (
           <div key={k} className="field-row">
             <span className="muted">{k}</span>
@@ -77,9 +86,14 @@ export function PartDetail({ id }: { id: string }) {
         </div>
       </section>
 
-      <button className="btn wide" onClick={() => go(`/labels?ids=${part.id}`)}>
-        <Icon name="qr" size={18} /> {part.labelAt ? 'Reprint label' : 'Make label'}
-      </button>
+      <div className="row-btns stack-top">
+        <button className="btn" onClick={() => go(`/labels?ids=${part.id}`)}>
+          <Icon name="qr" size={18} /> {part.labelAt ? 'Reprint label' : 'Make label'}
+        </button>
+        <button className="btn" onClick={() => go(`/todo?part=${part.id}`)}>
+          <Icon name="list" size={18} /> Add to-do
+        </button>
+      </div>
 
       {history.length > 0 && (
         <>

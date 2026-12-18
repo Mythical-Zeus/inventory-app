@@ -1,0 +1,36 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { TabBar } from '../components/TabBar'
+import { Icon } from '../components/Thumb'
+import { db } from '../lib/db'
+import { go } from '../lib/router'
+
+export function More() {
+  const open = useLiveQuery(() => db.todos.filter((t) => !t.done).count(), [])
+  const vendors = useLiveQuery(async () => new Set([...(await db.vendors.toCollection().primaryKeys()), ...(await db.parts.toArray()).map((p) => p.vendor).filter(Boolean)]).size, [])
+  const rows: { icon: string; title: string; sub: string; to: string }[] = [
+    { icon: 'list', title: 'To-do', sub: open ? `${open} open` : 'Nothing open', to: '/todo' },
+    { icon: 'truck', title: 'Vendors', sub: vendors ? `${vendors} vendor${vendors === 1 ? '' : 's'}` : 'None yet', to: '/vendors' },
+    { icon: 'file', title: 'Import & export', sub: 'CSV, full backup with photos', to: '/data' },
+    { icon: 'gear', title: 'Settings', sub: 'Theme, glove mode, cages, label printing', to: '/settings' },
+  ]
+  return (
+    <div className="screen with-tabs">
+      <header className="topbar"><h1>More</h1></header>
+      <ul className="list">
+        {rows.map((r) => (
+          <li key={r.to}>
+            <button className="row simple" onClick={() => go(r.to)}>
+              <Icon name={r.icon} />
+              <div className="row-main">
+                <div className="row-title">{r.title}</div>
+                <div className="row-sub">{r.sub}</div>
+              </div>
+              <Icon name="chevron" />
+            </button>
+          </li>
+        ))}
+      </ul>
+      <TabBar active="more" />
+    </div>
+  )
+}

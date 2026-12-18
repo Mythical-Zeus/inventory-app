@@ -57,6 +57,12 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
     [part?.partNumber, part?.cage, part?.location, part?.id],
   )
 
+  const vendorNames = useLiveQuery(
+    async () => [...new Set([...(await db.vendors.toCollection().primaryKeys()), ...(await db.parts.toArray()).map((p) => p.vendor).filter(Boolean)])].sort(),
+    [],
+    [],
+  )
+
   const title = useMemo(() => (id ? 'Edit part' : 'New part'), [id])
 
   if (existing === null && id) return <div className="screen" />
@@ -93,6 +99,10 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
       location: part.location.trim(),
       uom: part.uom.trim().toUpperCase(),
       notes: part.notes.trim(),
+      whereUsed: (part.whereUsed ?? '').trim(),
+      vendor: (part.vendor ?? '').trim(),
+      vendorPn: (part.vendorPn ?? '').trim(),
+      leadTime: (part.leadTime ?? '').trim(),
       quantity: Number.isFinite(part.quantity) ? Math.max(0, part.quantity) : 0,
     }
     await savePart(clean)
@@ -172,6 +182,10 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
           <datalist id="loc-list">{locations.map((l) => <option key={l} value={l} />)}</datalist>
         </label>
 
+        <label>Where used (machine / line)
+          <input value={part.whereUsed ?? ''} onChange={(e) => set('whereUsed', e.target.value)} placeholder="e.g. Line 3 mixer gearbox" />
+        </label>
+
         {duplicate && (
           <button type="button" className="warn" onClick={() => go(`/part/${duplicate.id}`)}>
             This part number already exists at this location. Tap to view it.
@@ -192,6 +206,24 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
         <label>Notes
           <textarea rows={3} value={part.notes} onChange={(e) => set('notes', e.target.value)} />
         </label>
+
+        <details className="more-fields" open={!!(part.vendor || part.vendorPn || part.leadTime)}>
+          <summary>Vendor (optional)</summary>
+          <div className="form">
+            <label>Vendor
+              <input value={part.vendor ?? ''} onChange={(e) => set('vendor', e.target.value)} list="vendor-list" />
+              <datalist id="vendor-list">{vendorNames.map((v) => <option key={v} value={v} />)}</datalist>
+            </label>
+            <div className="two">
+              <label>Vendor part #
+                <input value={part.vendorPn ?? ''} onChange={(e) => set('vendorPn', e.target.value)} autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+              </label>
+              <label>Lead time
+                <input value={part.leadTime ?? ''} onChange={(e) => set('leadTime', e.target.value)} placeholder="e.g. 2 weeks" />
+              </label>
+            </div>
+          </div>
+        </details>
 
         {!id && (
           <button type="submit" className="btn wide" disabled={busy} onClick={() => (addAnother.current = true)}>

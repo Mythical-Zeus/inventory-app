@@ -6,7 +6,7 @@ function norm(s: string): string {
 
 /** Haystack per part: fields joined, also a punctuation-free version so "ab-12/3" matches "ab123". */
 export function haystack(p: Part): string {
-  const raw = [p.partNumber, p.description, p.manufacturer, p.mfrPartNumber, p.location, p.notes, p.id]
+  const raw = [p.partNumber, p.description, p.manufacturer, p.mfrPartNumber, p.location, p.notes, p.whereUsed, p.vendor, p.vendorPn, p.id]
     .join(' ')
     .toLowerCase()
   return raw + ' ' + norm(raw)

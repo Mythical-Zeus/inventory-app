@@ -14,6 +14,11 @@ export interface Part {
   quantity: number
   uom: string
   notes: string
+  /** Free text: what machine / line this part fits. */
+  whereUsed: string
+  vendor: string
+  vendorPn: string
+  leadTime: string
   hasPhoto: boolean
   /** When a label was last made for this part. */
   labelAt?: number
@@ -46,11 +51,31 @@ export interface CountEntry {
   at: number
 }
 
+export interface Vendor {
+  name: string
+  contact: string
+  phone: string
+  email: string
+  website: string
+  notes: string
+}
+
+export interface Todo {
+  id?: number
+  text: string
+  done: boolean
+  partId?: string
+  createdAt: number
+  doneAt?: number
+}
+
 export const db = new Dexie('inventory') as Dexie & {
   parts: EntityTable<Part, 'id'>
   photos: EntityTable<Photo, 'partId'>
   runs: EntityTable<CountRun, 'id'>
   counts: EntityTable<CountEntry, 'id'>
+  vendors: EntityTable<Vendor, 'name'>
+  todos: EntityTable<Todo, 'id'>
 }
 
 db.version(1).stores({
@@ -61,6 +86,16 @@ db.version(2).stores({
   runs: 'id, cage, startedAt',
   counts: '++id, runId, partId, [runId+partId], at',
 })
+db.version(3)
+  .stores({ vendors: 'name', todos: '++id, done, createdAt' })
+  .upgrade((tx) =>
+    tx.table('parts').toCollection().modify((p: Part) => {
+      p.whereUsed ??= ''
+      p.vendor ??= ''
+      p.vendorPn ??= ''
+      p.leadTime ??= ''
+    }),
+  )
 
 export function newId(): string {
   // Short, URL/QR friendly, collision-safe for a single user's dataset.
@@ -81,6 +116,10 @@ export function emptyPart(cage: Cage = '1'): Part {
     quantity: 0,
     uom: 'EA',
     notes: '',
+    whereUsed: '',
+    vendor: '',
+    vendorPn: '',
+    leadTime: '',
     hasPhoto: false,
     createdAt: now,
     updatedAt: now,

@@ -3,11 +3,12 @@ import { parseCsv, toCsv } from './csv'
 import { cageName, type Settings } from './settings'
 
 /** Column order agreed for V1 (Maintenance Connection mapping comes later). ID must stay first. */
-export const COLUMNS = ['ID', 'Part Number', 'Description', 'Manufacturer', 'Mfr Part Number', 'Cage', 'Location', 'Quantity', 'Unit', 'Notes'] as const
-type Field = 'id' | 'partNumber' | 'description' | 'manufacturer' | 'mfrPartNumber' | 'cage' | 'location' | 'quantity' | 'uom' | 'notes'
+export const COLUMNS = ['ID', 'Part Number', 'Description', 'Manufacturer', 'Mfr Part Number', 'Cage', 'Location', 'Quantity', 'Unit', 'Notes', 'Where Used', 'Vendor', 'Vendor Part Number', 'Lead Time'] as const
+type Field = 'id' | 'partNumber' | 'description' | 'manufacturer' | 'mfrPartNumber' | 'cage' | 'location' | 'quantity' | 'uom' | 'notes' | 'whereUsed' | 'vendor' | 'vendorPn' | 'leadTime'
 const FIELD_OF: Record<(typeof COLUMNS)[number], Field> = {
   ID: 'id', 'Part Number': 'partNumber', Description: 'description', Manufacturer: 'manufacturer',
   'Mfr Part Number': 'mfrPartNumber', Cage: 'cage', Location: 'location', Quantity: 'quantity', Unit: 'uom', Notes: 'notes',
+  'Where Used': 'whereUsed', Vendor: 'vendor', 'Vendor Part Number': 'vendorPn', 'Lead Time': 'leadTime',
 }
 /** Loose header matching so small edits on the PC ("Part #", "Qty", "UOM") still import. */
 const ALIASES: Record<string, Field> = {
@@ -16,11 +17,13 @@ const ALIASES: Record<string, Field> = {
   mfrpartnumber: 'mfrPartNumber', mfrpart: 'mfrPartNumber', mfrpartno: 'mfrPartNumber', mfrpn: 'mfrPartNumber', manufacturerpartnumber: 'mfrPartNumber',
   cage: 'cage', location: 'location', loc: 'location', bin: 'location', quantity: 'quantity', qty: 'quantity', onhand: 'quantity',
   unit: 'uom', uom: 'uom', units: 'uom', notes: 'notes', note: 'notes', comments: 'notes',
+  whereused: 'whereUsed', usedon: 'whereUsed', equipment: 'whereUsed', vendor: 'vendor', supplier: 'vendor',
+  vendorpartnumber: 'vendorPn', vendorpart: 'vendorPn', vendorpn: 'vendorPn', supplierpartnumber: 'vendorPn', leadtime: 'leadTime', lead: 'leadTime',
 }
 const headerKey = (h: string) => h.toLowerCase().replace(/[^a-z]/g, '')
 
 export function partToRow(p: Part, s: Settings): (string | number)[] {
-  return [p.id, p.partNumber, p.description, p.manufacturer, p.mfrPartNumber, cageName(s, p.cage), p.location, p.quantity, p.uom, p.notes]
+  return [p.id, p.partNumber, p.description, p.manufacturer, p.mfrPartNumber, cageName(s, p.cage), p.location, p.quantity, p.uom, p.notes, p.whereUsed ?? '', p.vendor ?? '', p.vendorPn ?? '', p.leadTime ?? '']
 }
 
 export function partsToCsv(parts: Part[], s: Settings): string {
@@ -87,6 +90,10 @@ export function parsePartsCsv(text: string, s: Settings): ParsedCsv {
       quantity,
       uom: get('uom').toUpperCase() || 'EA',
       notes: get('notes'),
+      whereUsed: get('whereUsed'),
+      vendor: get('vendor'),
+      vendorPn: get('vendorPn'),
+      leadTime: get('leadTime'),
     }
     if (!part.partNumber && !part.description) return errors.push({ line, message: 'No part number or description' })
     if (!cage) return errors.push({ line, message: `Unknown cage "${get('cage')}"` })
@@ -98,9 +105,9 @@ export function parsePartsCsv(text: string, s: Settings): ParsedCsv {
   return { present: [...has] as Field[], rows, errors, missingColumns }
 }
 
-const FIELDS: Exclude<Field, 'id'>[] = ['partNumber', 'description', 'manufacturer', 'mfrPartNumber', 'cage', 'location', 'quantity', 'uom', 'notes']
+const FIELDS: Exclude<Field, 'id'>[] = ['partNumber', 'description', 'manufacturer', 'mfrPartNumber', 'cage', 'location', 'quantity', 'uom', 'notes', 'whereUsed', 'vendor', 'vendorPn', 'leadTime']
 export const sameCsvFields = (a: CsvPart, b: CsvPart) => FIELDS.every((f) => a[f] === b[f])
-export const csvFieldsOf = (p: Part): CsvPart => ({ id: p.id, partNumber: p.partNumber, description: p.description, manufacturer: p.manufacturer, mfrPartNumber: p.mfrPartNumber, cage: p.cage, location: p.location, quantity: p.quantity, uom: p.uom, notes: p.notes })
+export const csvFieldsOf = (p: Part): CsvPart => ({ id: p.id, partNumber: p.partNumber, description: p.description, manufacturer: p.manufacturer, mfrPartNumber: p.mfrPartNumber, cage: p.cage, location: p.location, quantity: p.quantity, uom: p.uom, notes: p.notes, whereUsed: p.whereUsed ?? '', vendor: p.vendor ?? '', vendorPn: p.vendorPn ?? '', leadTime: p.leadTime ?? '' })
 
 export interface ImportPlan {
   add: CsvPart[]

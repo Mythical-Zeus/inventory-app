@@ -69,9 +69,6 @@ export function PartList() {
     <div className="screen with-tabs">
       <header className="topbar">
         <h1>Parts</h1>
-        <button className="icon-btn" onClick={() => go('/settings')} aria-label="Settings">
-          <Icon name="gear" />
-        </button>
       </header>
 
       {nag && (

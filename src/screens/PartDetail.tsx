@@ -2,7 +2,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect } from 'react'
 import { noteViewed } from '../lib/recent'
 import { Icon, Thumb } from '../components/Thumb'
-import { db, savePart } from '../lib/db'
+import { db, savePart, splitAlts } from '../lib/db'
+import { sharePart } from '../lib/sharePart'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 
@@ -43,12 +44,14 @@ export function PartDetail({ id }: { id: string }) {
       <header className="topbar">
         <button className="icon-btn" onClick={() => back()} aria-label="Back"><Icon name="back" /></button>
         <h1 className="truncate">{part.partNumber || 'Part'}</h1>
+        <button className="icon-btn" onClick={() => sharePart(part, cageName(settings, part.cage))} aria-label="Share"><Icon name="share" /></button>
         <button className="icon-btn" onClick={() => go(`/edit/${part.id}`)} aria-label="Edit"><Icon name="edit" /></button>
       </header>
 
       {part.hasPhoto && <Thumb partId={part.id} hasPhoto size="lg" />}
 
       <section className="card hero">
+        {part.critical && <span className="crit-badge">Critical</span>}
         <div className="hero-desc">{part.description || <span className="muted">No description</span>}</div>
         <div className="loc">
           <Icon name="pin" size={18} />
@@ -56,6 +59,12 @@ export function PartDetail({ id }: { id: string }) {
           {part.location && <><span className="dot">·</span><span>{part.location}</span></>}
         </div>
         {part.whereUsed && <div className="used-on"><Icon name="wrench" size={16} /> Used on: {part.whereUsed}</div>}
+        {splitAlts(part.altNumbers).length > 0 && (
+          <div className="alts">
+            <span className="muted small">Also known as</span>
+            {splitAlts(part.altNumbers).map((a) => <span key={a} className="alt-chip">{a}</span>)}
+          </div>
+        )}
       </section>
 
       <section className="card qty-card">
@@ -85,6 +94,12 @@ export function PartDetail({ id }: { id: string }) {
           <span>{new Date(part.updatedAt).toLocaleString()}</span>
         </div>
       </section>
+
+      {part.specUrl && (
+        <a className="btn wide spec-btn" href={/^https?:/i.test(part.specUrl) ? part.specUrl : `https://${part.specUrl}`} target="_blank" rel="noreferrer">
+          <Icon name="file" size={18} /> Spec sheet / manual
+        </a>
+      )}
 
       <div className="row-btns stack-top">
         <button className="btn" onClick={() => go(`/labels?ids=${part.id}`)}>

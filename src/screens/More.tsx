@@ -9,6 +9,7 @@ export function More() {
   const vendors = useLiveQuery(async () => new Set([...(await db.vendors.toCollection().primaryKeys()), ...(await db.parts.toArray()).map((p) => p.vendor).filter(Boolean)]).size, [])
   const rows: { icon: string; title: string; sub: string; to: string }[] = [
     { icon: 'list', title: 'To-do', sub: open ? `${open} open` : 'Nothing open', to: '/todo' },
+    { icon: 'broom', title: 'Clean-up', sub: 'Missing photos, locations, labels · duplicates', to: '/cleanup' },
     { icon: 'truck', title: 'Vendors', sub: vendors ? `${vendors} vendor${vendors === 1 ? '' : 's'}` : 'None yet', to: '/vendors' },
     { icon: 'file', title: 'Import & export', sub: 'CSV, full backup with photos', to: '/data' },
     { icon: 'gear', title: 'Settings', sub: 'Theme, glove mode, cages, label printing', to: '/settings' },

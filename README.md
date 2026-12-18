@@ -18,10 +18,12 @@ No paid services. All data lives on the phone; the master CSV syncs with Google 
 | Save & add another, shelf view + sort, recently viewed, backup reminder, undo delete | ✅ |
 | Shelf (bin) QR labels + shelf screen, label print nudge + alignment sheet, variance CSV export, glove mode | ✅ |
 | More tab: to-do list (optionally linked to a part), vendors (call/email, parts per vendor), where-used per part | ✅ |
+| Cross-reference numbers (search + camera match them), critical flag, spec-sheet link, share a part | ✅ |
+| Clean-up checklist, duplicate finder with merge (undo), multi-select bulk edit / labels / delete | ✅ |
 
 Out of scope: check-in/out, low-stock alerts, reorder lists, POs, receiving, cost, reports, work orders, multiple users.
 
-CSV columns 11–14 (Where Used, Vendor, Vendor Part Number, Lead Time) were added after the original ten; files with only the first ten still import and leave those fields alone.
+CSV columns 11–17 (Where Used, Vendor, Vendor Part Number, Lead Time, Alt Part Numbers, Critical, Spec Link) were added after the original ten; files with only the first ten still import and leave those fields alone. `Critical` is `Yes` or blank; alternate numbers are separated with `;`.
 
 Real-phone test list: [docs/PHONE-CHECKLIST.md](docs/PHONE-CHECKLIST.md).
 

@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Fragment, useDeferredValue, useMemo, useState } from 'react'
+import { BulkEdit } from '../components/BulkEdit'
 import { TabBar } from '../components/TabBar'
 import { Icon, Thumb } from '../components/Thumb'
 import { byLocation, CAGES, db, locKey, natural, type Cage, type Part } from '../lib/db'
@@ -31,6 +32,11 @@ export function PartList() {
   const cage = settings.lastCage
   const [query, setQuery] = useState(() => sessionStorage.getItem('inv.q') ?? '')
   const [limit, setLimit] = useState(PAGE)
+  const [selecting, setSelecting] = useState(false)
+  const [sel, setSel] = useState<Set<string>>(new Set())
+  const [bulk, setBulk] = useState(false)
+  const toggleSel = (id: string) => setSel((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const endSelect = () => { setSelecting(false); setSel(new Set()) }
   const deferred = useDeferredValue(query)
   const parts = useLiveQuery(() => db.parts.toArray(), [])
   const searching = deferred.trim() !== ''
@@ -125,7 +131,11 @@ export function PartList() {
 
       <div className="count-line">
         <span>{parts === undefined ? 'Loading…' : `${results.length.toLocaleString()} ${results.length === 1 ? 'part' : 'parts'}`}</span>
-        {!searching && (
+        <span className="count-actions-right">
+        {parts && parts.length > 0 && (
+          <button className="link" onClick={() => (selecting ? endSelect() : setSelecting(true))}>{selecting ? 'Done' : 'Select'}</button>
+        )}
+        {!searching && !selecting && (
           <label className="sort">
             <span className="muted">Sort</span>
             <select value={settings.listSort} onChange={(e) => { updateSettings({ listSort: e.target.value as Settings['listSort'] }); setLimit(PAGE) }}>
@@ -133,6 +143,7 @@ export function PartList() {
             </select>
           </label>
         )}
+        </span>
       </div>
 
       {parts && parts.length === 0 && (
@@ -156,7 +167,8 @@ export function PartList() {
                 </li>
               )}
               <li>
-                <button className="row" onClick={() => go(`/part/${p.id}`)}>
+                <button className={`row ${selecting && sel.has(p.id) ? 'picked' : ''}`} onClick={() => (selecting ? toggleSel(p.id) : go(`/part/${p.id}`))}>
+                  {selecting && <span className="checkbox">{sel.has(p.id) && <Icon name="check" size={18} />}</span>}
                   <Thumb partId={p.id} hasPhoto={p.hasPhoto} />
                   <div className="row-main">
                     <div className="row-title">{p.partNumber || <span className="muted">No part #</span>}</div>
@@ -184,9 +196,27 @@ export function PartList() {
         </button>
       )}
 
-      <button className="fab" onClick={() => go(cage === 'all' ? '/new' : `/new?cage=${cage}`)} aria-label="Add part">
-        <Icon name="plus" size={28} />
-      </button>
+      {!selecting && (
+        <button className="fab" onClick={() => go(cage === 'all' ? '/new' : `/new?cage=${cage}`)} aria-label="Add part">
+          <Icon name="plus" size={28} />
+        </button>
+      )}
+
+      {selecting && (
+        <div className="label-dock select-dock">
+          <div className="select-bar tight">
+            <strong>{sel.size.toLocaleString()} selected</strong>
+            <button className="link" onClick={() => setSel(results.every((p) => sel.has(p.id)) ? new Set() : new Set(results.map((p) => p.id)))}>
+              {results.length > 0 && results.every((p) => sel.has(p.id)) ? 'Select none' : `Select all ${results.length.toLocaleString()}`}
+            </button>
+          </div>
+          <div className="row-btns">
+            <button className="btn" disabled={!sel.size} onClick={() => go(`/labels?ids=${[...sel].join(',')}`)}><Icon name="qr" size={18} /> Labels</button>
+            <button className="btn primary" disabled={!sel.size} onClick={() => setBulk(true)}><Icon name="edit" size={18} /> Edit</button>
+          </div>
+        </div>
+      )}
+      {bulk && <BulkEdit ids={[...sel]} onClose={(changed) => { setBulk(false); if (changed) endSelect() }} />}
       <TabBar active="parts" />
     </div>
   )

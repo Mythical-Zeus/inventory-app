@@ -19,6 +19,10 @@ export interface Part {
   vendor: string
   vendorPn: string
   leadTime: string
+  /** Other makers' numbers for the same part, separated by ; or , or new lines. */
+  altNumbers: string
+  critical: boolean
+  specUrl: string
   hasPhoto: boolean
   /** When a label was last made for this part. */
   labelAt?: number
@@ -96,6 +100,13 @@ db.version(3)
       p.leadTime ??= ''
     }),
   )
+db.version(4).stores({}).upgrade((tx) =>
+  tx.table('parts').toCollection().modify((p: Part) => {
+    p.altNumbers ??= ''
+    p.critical ??= false
+    p.specUrl ??= ''
+  }),
+)
 
 export function newId(): string {
   // Short, URL/QR friendly, collision-safe for a single user's dataset.
@@ -120,6 +131,9 @@ export function emptyPart(cage: Cage = '1'): Part {
     vendor: '',
     vendorPn: '',
     leadTime: '',
+    altNumbers: '',
+    critical: false,
+    specUrl: '',
     hasPhoto: false,
     createdAt: now,
     updatedAt: now,
@@ -222,4 +236,67 @@ export async function requestPersistentStorage(): Promise<boolean> {
   if (!navigator.storage?.persist) return false
   if (await navigator.storage.persisted()) return true
   return navigator.storage.persist()
+}
+
+export const splitAlts = (s: string | undefined) => (s ?? '').split(/[;,\n]+/).map((x) => x.trim()).filter(Boolean)
+
+export interface PartSnapshot { parts: Part[]; photos: Photo[]; counts: CountEntry[]; todos: Todo[] }
+
+/** Everything about these parts, so a merge or bulk change can be undone. */
+export async function snapshot(ids: string[]): Promise<PartSnapshot> {
+  const [parts, photos, counts, todos] = await Promise.all([
+    db.parts.bulkGet(ids),
+    db.photos.bulkGet(ids),
+    db.counts.where('partId').anyOf(ids).toArray(),
+    db.todos.filter((t) => !!t.partId && ids.includes(t.partId)).toArray(),
+  ])
+  return { parts: parts.filter((p): p is Part => !!p), photos: photos.filter((p): p is Photo => !!p), counts, todos }
+}
+
+export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []): Promise<void> {
+  await db.transaction('rw', [db.parts, db.photos, db.counts, db.todos], async () => {
+    for (const id of alsoRemove) await db.photos.delete(id)
+    await db.parts.bulkPut(s.parts)
+    await db.photos.bulkPut(s.photos)
+    await db.counts.bulkPut(s.counts)
+    await db.todos.bulkPut(s.todos)
+  })
+}
+
+/**
+ * Merges `others` into `keepId`: quantities add up, empty fields are filled from the others,
+ * count history and to-dos move over, the others are deleted.
+ */
+export async function mergeParts(keepId: string, others: string[]): Promise<PartSnapshot> {
+  const snap = await snapshot([keepId, ...others])
+  await db.transaction('rw', [db.parts, db.photos, db.counts, db.todos], async () => {
+    const keep = (await db.parts.get(keepId))!
+    const rest = (await db.parts.bulkGet(others)).filter((p): p is Part => !!p)
+    const merged: Part = { ...keep }
+    const textFields = ['partNumber', 'description', 'manufacturer', 'mfrPartNumber', 'location', 'uom', 'whereUsed', 'vendor', 'vendorPn', 'leadTime', 'specUrl'] as const
+    for (const o of rest) {
+      merged.quantity += o.quantity
+      for (const f of textFields) if (!merged[f]?.trim() && o[f]?.trim()) merged[f] = o[f]
+      if (o.notes.trim() && !merged.notes.includes(o.notes.trim())) merged.notes = [merged.notes, o.notes].filter(Boolean).join('\n')
+      const alts = new Set([...splitAlts(merged.altNumbers), ...splitAlts(o.altNumbers)])
+      if (o.partNumber && o.partNumber !== merged.partNumber) alts.add(o.partNumber)
+      merged.altNumbers = [...alts].join('; ')
+      merged.critical ||= !!o.critical
+      merged.labelAt ??= o.labelAt
+      if (!merged.hasPhoto && o.hasPhoto) {
+        const ph = await db.photos.get(o.id)
+        if (ph) {
+          await db.photos.put({ ...ph, partId: keepId })
+          merged.hasPhoto = true
+        }
+      }
+    }
+    merged.updatedAt = Date.now()
+    await db.parts.put(merged)
+    await db.counts.where('partId').anyOf(others).modify({ partId: keepId })
+    await db.todos.filter((t) => !!t.partId && others.includes(t.partId)).modify({ partId: keepId })
+    await db.parts.bulkDelete(others)
+    await db.photos.bulkDelete(others)
+  })
+  return snap
 }

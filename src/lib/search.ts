@@ -6,7 +6,7 @@ function norm(s: string): string {
 
 /** Haystack per part: fields joined, also a punctuation-free version so "ab-12/3" matches "ab123". */
 export function haystack(p: Part): string {
-  const raw = [p.partNumber, p.description, p.manufacturer, p.mfrPartNumber, p.location, p.notes, p.whereUsed, p.vendor, p.vendorPn, p.id]
+  const raw = [p.partNumber, p.description, p.manufacturer, p.mfrPartNumber, p.location, p.notes, p.whereUsed, p.vendor, p.vendorPn, p.altNumbers, p.id]
     .join(' ')
     .toLowerCase()
   return raw + ' ' + norm(raw)
@@ -25,7 +25,9 @@ export function searchParts(parts: Part[], query: string): Part[] {
     let score = 0
     const pn = norm(p.partNumber)
     const mpn = norm(p.mfrPartNumber)
+    const alts = (p.altNumbers ?? '').split(/[;,\n]+/).map(norm).filter(Boolean)
     if (pn === q || mpn === q || p.id.toLowerCase() === q) score += 100
+    else if (alts.includes(q)) score += 90
     else if (pn.startsWith(q) || mpn.startsWith(q)) score += 50
     else if (pn.includes(q) || mpn.includes(q)) score += 20
     scored.push({ p, score })

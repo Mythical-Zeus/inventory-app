@@ -9,6 +9,8 @@ import { CountRun } from './screens/CountRun'
 import { RunSummary } from './screens/RunSummary'
 import { Data } from './screens/Data'
 import { Labels } from './screens/Labels'
+import { Cleanup } from './screens/Cleanup'
+import { Dupes } from './screens/Dupes'
 import { More } from './screens/More'
 import { Todo } from './screens/Todo'
 import { VendorDetail, Vendors } from './screens/Vendors'
@@ -53,6 +55,10 @@ function Screen() {
       return <CountRun id={route.id} />
     case 'loc':
       return <CountLocation key={route.id + route.loc} runId={route.id} loc={route.loc} />
+    case 'cleanup':
+      return <Cleanup />
+    case 'dupes':
+      return <Dupes />
     case 'more':
       return <More />
     case 'todo':

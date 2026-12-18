@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, useBlobUrl } from '../components/Thumb'
-import { CAGES, db, deletePart, emptyPart, removePhoto, restorePart, savePart, setPhoto, type Cage, type Part } from '../lib/db'
+import { CAGES, db, deletePart, splitAlts, emptyPart, removePhoto, restorePart, savePart, setPhoto, type Cage, type Part } from '../lib/db'
 import { toast } from '../lib/toast'
 import { processPhoto } from '../lib/image'
 import { back, go } from '../lib/router'
@@ -103,6 +103,8 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
       vendor: (part.vendor ?? '').trim(),
       vendorPn: (part.vendorPn ?? '').trim(),
       leadTime: (part.leadTime ?? '').trim(),
+      altNumbers: splitAlts(part.altNumbers).join('; '),
+      specUrl: (part.specUrl ?? '').trim(),
       quantity: Number.isFinite(part.quantity) ? Math.max(0, part.quantity) : 0,
     }
     await savePart(clean)
@@ -182,6 +184,19 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
           <datalist id="loc-list">{locations.map((l) => <option key={l} value={l} />)}</datalist>
         </label>
 
+        <label>Cross-reference / other makers' numbers
+          <textarea rows={2} value={part.altNumbers ?? ''} onChange={(e) => set('altNumbers', e.target.value)} placeholder="e.g. NSK 6205DDU; FAG 6205-2RSR" autoCapitalize="characters" autoCorrect="off" spellCheck={false} />
+          <span className="hint">Separate with ; or new lines. Search and the camera find the part by any of these.</span>
+        </label>
+
+        <div className="toggle-row inline">
+          <div>
+            <strong>Critical part</strong>
+            <span className="muted small block">Must never run out; reminded to count it more often</span>
+          </div>
+          <button type="button" className={`switch ${part.critical ? 'on' : ''}`} role="switch" aria-checked={!!part.critical} aria-label="Critical part" onClick={() => set('critical', !part.critical)}><span /></button>
+        </div>
+
         <label>Where used (machine / line)
           <input value={part.whereUsed ?? ''} onChange={(e) => set('whereUsed', e.target.value)} placeholder="e.g. Line 3 mixer gearbox" />
         </label>
@@ -207,8 +222,8 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
           <textarea rows={3} value={part.notes} onChange={(e) => set('notes', e.target.value)} />
         </label>
 
-        <details className="more-fields" open={!!(part.vendor || part.vendorPn || part.leadTime)}>
-          <summary>Vendor (optional)</summary>
+        <details className="more-fields" open={!!(part.vendor || part.vendorPn || part.leadTime || part.specUrl)}>
+          <summary>Vendor &amp; spec sheet (optional)</summary>
           <div className="form">
             <label>Vendor
               <input value={part.vendor ?? ''} onChange={(e) => set('vendor', e.target.value)} list="vendor-list" />
@@ -222,6 +237,9 @@ export function PartEdit({ id, cage, loc }: { id?: string; cage?: string; loc?: 
                 <input value={part.leadTime ?? ''} onChange={(e) => set('leadTime', e.target.value)} placeholder="e.g. 2 weeks" />
               </label>
             </div>
+            <label>Spec sheet / manual link
+              <input type="url" inputMode="url" value={part.specUrl ?? ''} onChange={(e) => set('specUrl', e.target.value)} placeholder="https://…" autoCapitalize="off" autoCorrect="off" />
+            </label>
           </div>
         </details>
 

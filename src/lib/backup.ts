@@ -49,7 +49,7 @@ export async function inspectBackup(file: Blob): Promise<{ info: BackupInfo; ent
 export async function restoreBackup(entries: Map<string, Blob>, manifest: Manifest, onProgress?: (done: number, total: number) => void): Promise<void> {
   await db.transaction('rw', [db.parts, db.photos, db.runs, db.counts, db.vendors, db.todos], async () => {
     await Promise.all([db.parts.clear(), db.photos.clear(), db.runs.clear(), db.counts.clear(), db.vendors.clear(), db.todos.clear()])
-    await db.parts.bulkAdd(manifest.parts.map((p) => ({ ...p, whereUsed: p.whereUsed ?? '', vendor: p.vendor ?? '', vendorPn: p.vendorPn ?? '', leadTime: p.leadTime ?? '' })))
+    await db.parts.bulkAdd(manifest.parts.map((p) => ({ ...p, whereUsed: p.whereUsed ?? '', vendor: p.vendor ?? '', vendorPn: p.vendorPn ?? '', leadTime: p.leadTime ?? '', altNumbers: p.altNumbers ?? '', critical: !!p.critical, specUrl: p.specUrl ?? '' })))
     await db.vendors.bulkAdd(manifest.vendors ?? [])
     await db.todos.bulkAdd(manifest.todos ?? [])
     await db.runs.bulkAdd(manifest.runs)

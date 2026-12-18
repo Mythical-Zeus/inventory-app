@@ -1,5 +1,5 @@
 import type { Worker } from 'tesseract.js'
-import type { Part } from './db'
+import { splitAlts, type Part } from './db'
 
 const BASE = import.meta.env.BASE_URL + 'ocr/'
 let workerPromise: Promise<Worker> | undefined
@@ -70,7 +70,10 @@ export function matchParts(parts: Part[], cands: string[]): { part: Part; via: s
   const results: { part: Part; via: string; score: number }[] = []
   for (const p of parts) {
     let best = { score: 0, via: '' }
-    for (const field of [p.partNumber, p.mfrPartNumber]) {
+    const alts = splitAlts(p.altNumbers)
+    // "Turck BI4-M12" -> also try "BI4-M12" alone, since the plate rarely shows the maker next to it
+    const altWords = alts.flatMap((a) => a.split(/\s+/).filter((w) => w.length >= 4 && /\d/.test(w) && w !== a))
+    for (const field of [p.partNumber, p.mfrPartNumber, ...alts, ...altWords]) {
       const n = norm(field)
       if (n.length < 3) continue
       const l = loose(field)

@@ -1,0 +1,91 @@
+import { useState } from 'react'
+import { CAGES, db, restoreSnapshot, snapshot, type Cage, type Part } from '../lib/db'
+import { cageName, useSettings } from '../lib/settings'
+import { toast } from '../lib/toast'
+
+type Tri = 'same' | 'yes' | 'no'
+
+/** Change several parts at once. Blank fields are left alone. Undo restores everything. */
+export function BulkEdit({ ids, onClose }: { ids: string[]; onClose: (changed: boolean) => void }) {
+  const settings = useSettings()
+  const [cage, setCage] = useState<Cage | ''>('')
+  const [location, setLocation] = useState('')
+  const [vendor, setVendor] = useState('')
+  const [uom, setUom] = useState('')
+  const [whereUsed, setWhereUsed] = useState('')
+  const [critical, setCritical] = useState<Tri>('same')
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [busy, setBusy] = useState(false)
+
+  const changes: Partial<Part> = {
+    ...(cage ? { cage } : {}),
+    ...(location.trim() ? { location: location.trim() } : {}),
+    ...(vendor.trim() ? { vendor: vendor.trim() } : {}),
+    ...(uom.trim() ? { uom: uom.trim().toUpperCase() } : {}),
+    ...(whereUsed.trim() ? { whereUsed: whereUsed.trim() } : {}),
+    ...(critical !== 'same' ? { critical: critical === 'yes' } : {}),
+  }
+  const n = Object.keys(changes).length
+
+  const apply = async () => {
+    setBusy(true)
+    const snap = await snapshot(ids)
+    const at = Date.now()
+    await db.parts.bulkUpdate(ids.map((key) => ({ key, changes: { ...changes, updatedAt: at } })))
+    toast(`Updated ${ids.length} parts`, { label: 'Undo', run: () => restoreSnapshot(snap) }, 8000)
+    onClose(true)
+  }
+
+  const del = async () => {
+    setBusy(true)
+    const snap = await snapshot(ids)
+    await db.transaction('rw', [db.parts, db.photos, db.counts], async () => {
+      await db.parts.bulkDelete(ids)
+      await db.photos.bulkDelete(ids)
+      await db.counts.where('partId').anyOf(ids).delete()
+    })
+    toast(`Deleted ${ids.length} parts`, { label: 'Undo', run: () => restoreSnapshot(snap) }, 10000)
+    onClose(true)
+  }
+
+  return (
+    <div className="sheet-modal" role="dialog" aria-label="Edit selected parts" onClick={(e) => e.target === e.currentTarget && onClose(false)}>
+      <div className="sheet-card scroll form">
+        <h2>Edit {ids.length} part{ids.length === 1 ? '' : 's'}</h2>
+        <p className="muted small">Only what you fill in changes. Blank = leave as is.</p>
+
+        <span className="label">Move to cage</span>
+        <div className="seg">
+          <button className={cage === '' ? 'on' : ''} onClick={() => setCage('')}>No change</button>
+          {CAGES.map((c) => <button key={c} className={cage === c ? 'on' : ''} onClick={() => setCage(c)}>{cageName(settings, c)}</button>)}
+        </div>
+        <label>Move to location<input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Leave as is" autoCapitalize="characters" autoCorrect="off" /></label>
+        <div className="two">
+          <label>Vendor<input value={vendor} onChange={(e) => setVendor(e.target.value)} placeholder="Leave as is" /></label>
+          <label>Unit<input value={uom} onChange={(e) => setUom(e.target.value)} placeholder="Leave as is" autoCapitalize="characters" /></label>
+        </div>
+        <label>Where used<input value={whereUsed} onChange={(e) => setWhereUsed(e.target.value)} placeholder="Leave as is" /></label>
+        <span className="label">Critical</span>
+        <div className="seg">
+          {(['same', 'yes', 'no'] as Tri[]).map((t) => (
+            <button key={t} className={critical === t ? 'on' : ''} onClick={() => setCritical(t)}>{t === 'same' ? 'No change' : t === 'yes' ? 'Mark critical' : 'Not critical'}</button>
+          ))}
+        </div>
+
+        <button className="btn primary wide" onClick={apply} disabled={!n || busy}>
+          {n ? `Apply ${n} change${n === 1 ? '' : 's'} to ${ids.length} parts` : 'Nothing to change yet'}
+        </button>
+
+        {confirmDelete ? (
+          <div className="row-btns">
+            <button className="btn ghost" onClick={() => setConfirmDelete(false)}>Keep them</button>
+            <button className="btn danger" onClick={del} disabled={busy}>Delete {ids.length}</button>
+          </div>
+        ) : (
+          <button className="btn ghost wide danger-text" onClick={() => setConfirmDelete(true)}>Delete {ids.length} selected…</button>
+        )}
+        <button className="link center" onClick={() => onClose(false)}>Cancel</button>
+      </div>
+    </div>
+  )
+}

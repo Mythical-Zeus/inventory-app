@@ -1,0 +1,147 @@
+import { CAGES, db, newId, type Cage, type Part } from './db'
+import { parseCsv, toCsv } from './csv'
+import { cageName, type Settings } from './settings'
+
+/** Column order agreed for V1 (Maintenance Connection mapping comes later). ID must stay first. */
+export const COLUMNS = ['ID', 'Part Number', 'Description', 'Manufacturer', 'Mfr Part Number', 'Cage', 'Location', 'Quantity', 'Unit', 'Notes'] as const
+type Field = 'id' | 'partNumber' | 'description' | 'manufacturer' | 'mfrPartNumber' | 'cage' | 'location' | 'quantity' | 'uom' | 'notes'
+const FIELD_OF: Record<(typeof COLUMNS)[number], Field> = {
+  ID: 'id', 'Part Number': 'partNumber', Description: 'description', Manufacturer: 'manufacturer',
+  'Mfr Part Number': 'mfrPartNumber', Cage: 'cage', Location: 'location', Quantity: 'quantity', Unit: 'uom', Notes: 'notes',
+}
+/** Loose header matching so small edits on the PC ("Part #", "Qty", "UOM") still import. */
+const ALIASES: Record<string, Field> = {
+  id: 'id', partnumber: 'partNumber', part: 'partNumber', partno: 'partNumber', pn: 'partNumber',
+  description: 'description', desc: 'description', manufacturer: 'manufacturer', mfr: 'manufacturer', mfg: 'manufacturer',
+  mfrpartnumber: 'mfrPartNumber', mfrpart: 'mfrPartNumber', mfrpartno: 'mfrPartNumber', mfrpn: 'mfrPartNumber', manufacturerpartnumber: 'mfrPartNumber',
+  cage: 'cage', location: 'location', loc: 'location', bin: 'location', quantity: 'quantity', qty: 'quantity', onhand: 'quantity',
+  unit: 'uom', uom: 'uom', units: 'uom', notes: 'notes', note: 'notes', comments: 'notes',
+}
+const headerKey = (h: string) => h.toLowerCase().replace(/[^a-z]/g, '')
+
+export function partToRow(p: Part, s: Settings): (string | number)[] {
+  return [p.id, p.partNumber, p.description, p.manufacturer, p.mfrPartNumber, cageName(s, p.cage), p.location, p.quantity, p.uom, p.notes]
+}
+
+export function partsToCsv(parts: Part[], s: Settings): string {
+  const sorted = [...parts].sort((a, b) => a.cage.localeCompare(b.cage) || a.location.localeCompare(b.location, undefined, { numeric: true }) || a.partNumber.localeCompare(b.partNumber, undefined, { numeric: true }))
+  return toCsv([[...COLUMNS], ...sorted.map((p) => partToRow(p, s))])
+}
+
+export async function exportCsvBlob(s: Settings): Promise<Blob> {
+  return new Blob([partsToCsv(await db.parts.toArray(), s)], { type: 'text/csv;charset=utf-8' })
+}
+
+/** A part as read from the CSV: only the fields the CSV carries. */
+export type CsvPart = Pick<Part, Field>
+
+export interface RowError { line: number; message: string }
+
+export interface ParsedCsv {
+  /** Fields that have a column in the file. Fields without one keep their current value. */
+  present: Field[]
+  rows: { line: number; part: CsvPart; hadId: boolean }[]
+  errors: RowError[]
+  missingColumns: string[]
+}
+
+function parseCage(v: string, s: Settings): Cage | undefined {
+  const t = v.trim().toLowerCase()
+  if (!t) return undefined
+  for (const c of CAGES) {
+    if (t === c || t === `cage ${c}` || t === `cage${c}` || t === cageName(s, c).toLowerCase()) return c
+  }
+  return undefined
+}
+
+export function parsePartsCsv(text: string, s: Settings): ParsedCsv {
+  const table = parseCsv(text)
+  const errors: RowError[] = []
+  if (table.length === 0) return { present: [], rows: [], errors: [{ line: 1, message: 'The file is empty.' }], missingColumns: [] }
+
+  const header = table[0].map((h) => ALIASES[headerKey(h)])
+  const has = new Set(header.filter(Boolean))
+  const missingColumns = (['partNumber', 'cage'] as Field[]).filter((f) => !has.has(f)).map((f) => COLUMNS.find((c) => FIELD_OF[c] === f)!)
+  if (missingColumns.length) return { present: [], rows: [], errors: [], missingColumns }
+
+  const seen = new Set<string>()
+  const rows: ParsedCsv['rows'] = []
+  table.slice(1).forEach((cells, i) => {
+    const line = i + 2
+    const get = (f: Field) => {
+      const idx = header.indexOf(f)
+      return idx === -1 ? '' : (cells[idx] ?? '').trim()
+    }
+    const id = get('id').toUpperCase()
+    const cage = parseCage(get('cage'), s)
+    const qtyText = get('quantity').replace(/,/g, '')
+    const quantity = qtyText === '' ? 0 : Number(qtyText)
+    const part: CsvPart = {
+      id: id || newId(),
+      partNumber: get('partNumber'),
+      description: get('description'),
+      manufacturer: get('manufacturer'),
+      mfrPartNumber: get('mfrPartNumber'),
+      cage: cage ?? '1',
+      location: get('location'),
+      quantity,
+      uom: get('uom').toUpperCase() || 'EA',
+      notes: get('notes'),
+    }
+    if (!part.partNumber && !part.description) return errors.push({ line, message: 'No part number or description' })
+    if (!cage) return errors.push({ line, message: `Unknown cage "${get('cage')}"` })
+    if (!Number.isFinite(quantity) || quantity < 0) return errors.push({ line, message: `Quantity "${get('quantity')}" is not a number` })
+    if (id && seen.has(id)) return errors.push({ line, message: `ID ${id} appears twice in the file` })
+    seen.add(part.id)
+    rows.push({ line, part, hadId: !!id })
+  })
+  return { present: [...has] as Field[], rows, errors, missingColumns }
+}
+
+const FIELDS: Exclude<Field, 'id'>[] = ['partNumber', 'description', 'manufacturer', 'mfrPartNumber', 'cage', 'location', 'quantity', 'uom', 'notes']
+export const sameCsvFields = (a: CsvPart, b: CsvPart) => FIELDS.every((f) => a[f] === b[f])
+export const csvFieldsOf = (p: Part): CsvPart => ({ id: p.id, partNumber: p.partNumber, description: p.description, manufacturer: p.manufacturer, mfrPartNumber: p.mfrPartNumber, cage: p.cage, location: p.location, quantity: p.quantity, uom: p.uom, notes: p.notes })
+
+export interface ImportPlan {
+  add: CsvPart[]
+  update: { before: Part; after: CsvPart }[]
+  unchanged: number
+  notInFile: Part[]
+  errors: RowError[]
+}
+
+export async function planImport(parsed: ParsedCsv): Promise<ImportPlan> {
+  const existing = new Map((await db.parts.toArray()).map((p) => [p.id, p]))
+  const plan: ImportPlan = { add: [], update: [], unchanged: 0, notInFile: [], errors: parsed.errors }
+  const inFile = new Set<string>()
+  for (const { part } of parsed.rows) {
+    inFile.add(part.id)
+    const cur = existing.get(part.id)
+    if (!cur) {
+      plan.add.push(part)
+      continue
+    }
+    const after = { ...csvFieldsOf(cur) }
+    for (const f of parsed.present) (after as Record<Field, unknown>)[f] = part[f]
+    if (sameCsvFields(csvFieldsOf(cur), after)) plan.unchanged++
+    else plan.update.push({ before: cur, after })
+  }
+  plan.notInFile = [...existing.values()].filter((p) => !inFile.has(p.id))
+  return plan
+}
+
+export async function applyImport(plan: ImportPlan, deleteMissing: boolean): Promise<void> {
+  const now = Date.now()
+  await db.transaction('rw', db.parts, db.photos, db.counts, async () => {
+    if (plan.add.length)
+      await db.parts.bulkAdd(plan.add.map((p) => ({ ...p, hasPhoto: false, createdAt: now, updatedAt: now })))
+    if (plan.update.length)
+      await db.parts.bulkPut(plan.update.map(({ before, after }) => ({ ...before, ...after, updatedAt: now })))
+    if (deleteMissing && plan.notInFile.length) {
+      const ids = plan.notInFile.map((p) => p.id)
+      await db.parts.bulkDelete(ids)
+      await db.photos.bulkDelete(ids)
+      await db.counts.where('partId').anyOf(ids).delete()
+    }
+  })
+}

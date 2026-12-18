@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { Icon } from '../components/Thumb'
 import { CAGES, db, requestPersistentStorage, type Cage } from '../lib/db'
-import { back } from '../lib/router'
+import { back, go } from '../lib/router'
 import { updateSettings, useSettings } from '../lib/settings'
 
 function mb(n: number) {
@@ -30,6 +30,16 @@ export function Settings() {
         <button className="icon-btn" onClick={() => back()} aria-label="Back"><Icon name="back" /></button>
         <h1>Settings</h1>
       </header>
+
+      <h2 className="section-title">Your data</h2>
+      <button className="row simple" onClick={() => go('/data')}>
+        <Icon name="file" />
+        <div className="row-main">
+          <div className="row-title">Import & export</div>
+          <div className="row-sub">CSV export: {s.lastExportAt ? new Date(s.lastExportAt).toLocaleDateString() : 'never'} · Backup: {s.lastBackupAt ? new Date(s.lastBackupAt).toLocaleDateString() : 'never'}</div>
+        </div>
+        <Icon name="chevron" />
+      </button>
 
       <h2 className="section-title">Appearance</h2>
       <div className="card">

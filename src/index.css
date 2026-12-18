@@ -309,3 +309,23 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .sheet-card p { margin: 0 0 8px; }
 .sheet-card .btn.wide { margin-top: 10px; height: 54px; text-decoration: none; }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } }
+
+/* Data */
+.card.stack { display: flex; flex-direction: column; gap: 10px; }
+.card.stack p { margin: 0; }
+.card.stack .btn.wide { margin-top: 0; }
+.center { text-align: center; }
+.block { display: block; }
+.note { margin-top: 10px; padding: 12px 14px; border-radius: 12px; background: var(--surface-2); font-weight: 500; }
+.ok-note { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); }
+.stats.four { grid-template-columns: repeat(4, 1fr); margin: 10px 0; }
+.stats.four .stat { padding: 10px 4px; }
+.stats.four strong { font-size: 22px; }
+.err-bg strong, .err-text { color: var(--danger); }
+.sheet-card.scroll { max-height: 88dvh; overflow-y: auto; }
+.detail-list { margin: 8px 0; border: 1px solid var(--border); border-radius: 12px; padding: 4px 12px; }
+.detail-list summary { padding: 10px 0; font-weight: 600; cursor: pointer; }
+.detail-list ul { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; }
+.detail-list li { display: flex; flex-direction: column; font-size: 14px; }
+.check-line { display: flex; gap: 12px; align-items: flex-start; margin: 12px 0 4px; padding: 12px; border-radius: 12px; background: var(--surface-2); }
+.check-line input { width: 22px; height: 22px; margin-top: 2px; accent-color: var(--danger); flex: none; }

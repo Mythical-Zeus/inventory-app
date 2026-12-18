@@ -5,6 +5,8 @@ export interface Settings {
   theme: 'dark' | 'light'
   cageNames: Record<Cage, string>
   lastCage: Cage | 'all'
+  lastExportAt?: number
+  lastBackupAt?: number
 }
 
 const KEY = 'inv.settings'

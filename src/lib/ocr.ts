@@ -1,12 +1,12 @@
 import type { Worker } from 'tesseract.js'
 import { splitAlts, type Part } from './db'
 
-const BASE = import.meta.env.BASE_URL + 'ocr/'
 let workerPromise: Promise<Worker> | undefined
 
 export function getOcrWorker(): Promise<Worker> {
   workerPromise ??= (async () => {
     const { createWorker, PSM } = await import('tesseract.js')
+    const BASE = import.meta.env.BASE_URL + 'ocr/'
     const w = await createWorker('eng', 1, {
       workerPath: BASE + 'worker.min.js',
       corePath: BASE,

@@ -4,10 +4,10 @@ import { TabBar } from '../components/TabBar'
 import { Icon } from '../components/Thumb'
 import { byLocation, CAGES, db, locKey, markLabelled, labelOutOfDate, natural, type Cage, type Part, isActive } from '../lib/db'
 import { shareOrDownload } from '../lib/files'
-import { buildLabelPdf, buildMachinePdf, buildShelfPdf, PER_SHEET, SHEET, type MachineItem, type ShelfItem } from '../lib/labels'
+import { buildLabelPdf, buildMachinePdf, buildShelfPdf, PER_SHEET, ROLLS, SHEET, type MachineItem, type ShelfItem } from '../lib/labels'
 import { back } from '../lib/router'
 import { searchParts } from '../lib/search'
-import { cageName, useSettings } from '../lib/settings'
+import { cageName, updateSettings, useSettings } from '../lib/settings'
 
 const PAGE = 80
 const shelfOrder = (a: Part, b: Part) => a.cage.localeCompare(b.cage) || byLocation(locKey(a), locKey(b)) || natural(a.partNumber, b.partNumber)
@@ -89,7 +89,9 @@ export function Labels({ initialIds, initialMachines, reprint }: { initialIds?: 
     })
 
   const count = mode === 'parts' ? selected.size : mode === 'shelves' ? shelfSel.size : machSel.size
-  const sheets = Math.ceil((count + skip) / PER_SHEET)
+  // Avery sheets (blank) or a label printer roll, one label per page.
+  const roll = ROLLS.find((r) => r.key === settings.labelRoll)
+  const sheets = roll ? count : Math.ceil((count + skip) / PER_SHEET)
   const nudge = { dx: settings.labelDx, dy: settings.labelDy }
 
   const make = async () => {
@@ -99,12 +101,12 @@ export function Labels({ initialIds, initialMachines, reprint }: { initialIds?: 
       let blob: Blob, ids: string[] = []
       if (mode === 'parts') {
         const chosen = parts.filter((p) => selected.has(p.id)).sort(shelfOrder)
-        blob = await buildLabelPdf(chosen.map((p) => ({ part: p, cageLabel: cageName(settings, p.cage) })), skip, nudge)
+        blob = await buildLabelPdf(chosen.map((p) => ({ part: p, cageLabel: cageName(settings, p.cage) })), skip, nudge, roll?.key)
         ids = chosen.map((p) => p.id)
       } else if (mode === 'shelves') {
-        blob = await buildShelfPdf(shelves.filter((sh) => shelfSel.has(shelfKey(sh))), skip, nudge)
+        blob = await buildShelfPdf(shelves.filter((sh) => shelfSel.has(shelfKey(sh))), skip, nudge, roll?.key)
       } else {
-        blob = await buildMachinePdf((machinesAll ?? []).filter((m) => machSel.has(m.id)), skip, nudge)
+        blob = await buildMachinePdf((machinesAll ?? []).filter((m) => machSel.has(m.id)), skip, nudge, roll?.key)
       }
       if (pdf) URL.revokeObjectURL(pdf.url)
       setPdf({ blob, url: URL.createObjectURL(blob), ids, count })
@@ -268,7 +270,13 @@ export function Labels({ initialIds, initialMachines, reprint }: { initialIds?: 
 
       {count > 0 && !pdf && (
         <div className="label-dock">
-          <details className="skip">
+          <label className="filter-field roll-pick"><span className="filter-label">Print on</span>
+            <select aria-label="Print on" value={roll?.key ?? ''} onChange={(e) => updateSettings({ labelRoll: e.target.value || undefined })}>
+              <option value="">Avery 5160 sheets (30 a page)</option>
+              {ROLLS.map((r) => <option key={r.key} value={r.key}>Label printer · {r.name}</option>)}
+            </select>
+          </label>
+          {!roll && <details className="skip">
             <summary>
               <span>Start at label <strong>{skip + 1}</strong></span>
               <span className="muted small">{skip ? 'part-used sheet' : 'fresh sheet'} · change</span>
@@ -279,9 +287,9 @@ export function Labels({ initialIds, initialMachines, reprint }: { initialIds?: 
                 <button key={i} className={i < skip ? 'used' : i === skip ? 'first' : ''} onClick={() => setSkip(i)}>{i + 1}</button>
               ))}
             </div>
-          </details>
+          </details>}
           <button className="btn primary wide" onClick={make} disabled={busy}>
-            {busy ? 'Making PDF…' : `Make ${count.toLocaleString()} label${count === 1 ? '' : 's'} · ${sheets} sheet${sheets === 1 ? '' : 's'}`}
+            {busy ? 'Making PDF…' : `Make ${count.toLocaleString()} label${count === 1 ? '' : 's'}${roll ? '' : ` · ${sheets} sheet${sheets === 1 ? '' : 's'}`}`}
           </button>
         </div>
       )}
@@ -290,7 +298,7 @@ export function Labels({ initialIds, initialMachines, reprint }: { initialIds?: 
         <div className="sheet-modal" role="dialog" aria-label="Labels ready">
           <div className="sheet-card">
             <h2>Labels ready</h2>
-            <p className="muted">{pdf.count} labels on {sheets} sheet{sheets === 1 ? '' : 's'}. Print at <strong>100% / Actual size</strong>, not "Fit to page".</p>
+            <p className="muted">{roll ? <>{pdf.count} label{pdf.count === 1 ? '' : 's'}, one per page, {roll.name}. Share it to your label printer’s app and pick the same label size.</> : <>{pdf.count} labels on {sheets} sheet{sheets === 1 ? '' : 's'}. Print at <strong>100% / Actual size</strong>, not "Fit to page".</>}</p>
             {canShare && <button className="btn primary wide" onClick={share}>Share / Print…</button>}
             <a className={`btn wide ${canShare ? '' : 'primary'}`} href={pdf.url} download={fileName}>Download PDF</a>
             <button className="btn ghost wide" onClick={done}>{pdf.ids.length ? 'Done — mark as labelled' : 'Done'}</button>

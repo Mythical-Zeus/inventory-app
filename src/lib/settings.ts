@@ -7,6 +7,8 @@ export interface Settings {
   theme: 'dark' | 'light' | 'auto'
   /** Which parts-list layout this phone has switched to (2 = the calmer list, grouped by shelf). */
   listV?: number
+  /** The part page's "swipe for the next part on this shelf" tip has done its job. */
+  shelfSwipeHint?: boolean
   /** The one-time "swipe a part left" hint on Parts has been dismissed. */
   swipeHint?: boolean
   /** Show ALL-CAPS descriptions in normal case (display only). */
@@ -27,6 +29,10 @@ export interface Settings {
   /** Label print nudge in inches (+ = right / down). */
   labelDx: number
   labelDy: number
+  /** Print labels for a label printer roll of this size (lib/labels ROLLS) instead of Avery sheets. */
+  labelRoll?: string
+  /** Home's search box sits at the bottom, by the thumb. */
+  searchBottom?: boolean
   glove: boolean
   lastBackupAt?: number
   /** Count critical parts at least this often (days). */

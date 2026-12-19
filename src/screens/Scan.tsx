@@ -7,7 +7,10 @@ import { loadStreak, readLabelPath, saveStreak, shelfCheck, type Shelf, type Str
 import { candidates, getOcrWorker, matchParts, readText } from '../lib/ocr'
 import { prep } from '../lib/image'
 import { handOff } from '../lib/fillPhoto'
-import { watchForQr } from '../lib/qr'
+import { appRoute, watchForCodes } from '../lib/qr'
+import { linkBarcode, noteSeen, partForCode } from '../lib/barcodes'
+import { searchParts } from '../lib/search'
+import { toast } from '../lib/toast'
 import { watchNfc } from '../lib/nfc'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
@@ -17,7 +20,7 @@ type Phase = 'starting' | 'live' | 'reading' | 'done' | 'nocamera'
 /** Region of the frame inside the on-screen guide box (fractions of width/height). */
 const BOX = { x: 0.06, y: 0.3, w: 0.88, h: 0.32 }
 
-export function Scan({ streak = false }: { streak?: boolean }) {
+export function Scan({ streak = false, link }: { streak?: boolean; link?: string }) {
   const settings = useSettings()
   // Scan streak: label after label without leaving the camera; each part found is added to the list.
   const [hits, setHits] = useState<StreakHit[]>(() => (streak ? loadStreak().hits : []))
@@ -32,9 +35,11 @@ export function Scan({ streak = false }: { streak?: boolean }) {
     ping()
     const had = hitsRef.current.some((x) => x.id === p.id)
     if (!had) setHits((h) => [{ id: p.id, at: Date.now() }, ...h])
+    noteSeen([p.id])
     setFlash(`${had ? 'Already in the list' : 'Added'} · ${p.partNumber || p.description}`)
   }
-  const onQrRef = useRef<(path: string) => void>(() => {})
+  const onCodeRef = useRef<(raw: string) => void>(() => {})
+  const [unknown, setUnknown] = useState<string>()
   const videoRef = useRef<HTMLVideoElement>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const streamRef = useRef<MediaStream>(undefined)
@@ -63,8 +68,8 @@ export function Scan({ streak = false }: { streak?: boolean }) {
         v.srcObject = stream
         await v.play()
         setPhase('live')
-        // This app's own QR labels open instantly, no button needed.
-        stopQr = await watchForQr(v, (path) => onQrRef.current(path), streak)
+        // This app's own QR labels open instantly, no button needed; makers' box barcodes too, once linked.
+        stopQr = await watchForCodes(v, (raw) => onCodeRef.current(raw), true)
       } catch {
         setPhase('nocamera')
       }
@@ -149,17 +154,47 @@ export function Scan({ streak = false }: { streak?: boolean }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [streak, phase, sure])
   useEffect(() => { if (!flash) return; const t = setTimeout(() => setFlash(undefined), 2200); return () => clearTimeout(t) }, [flash])
-  onQrRef.current = (path: string) => {
-    if (!streak) { ping(); go(path, true); return }
-    if (summary) return
+  onCodeRef.current = (raw: string) => {
     const now = Date.now()
-    if (path === lastQr.current.path && now - lastQr.current.at < 3000) return // the same label still in view
-    lastQr.current = { path, at: now }
+    if (raw === lastQr.current.path && now - lastQr.current.at < 3000) return // the same code still in view
+    lastQr.current = { path: raw, at: now }
+    const path = appRoute(raw)
+    // Linking a box barcode from a part page.
+    if (link) {
+      if (path) { setFlash('That’s one of this app’s labels. Scan the barcode on the maker’s box'); return }
+      ping()
+      linkBarcode(link, raw).then((why) => { toast(why ?? `Box barcode ${raw} linked`); if (!why) go(`/part/${link}`, true) })
+      return
+    }
+    if (!path) return onBoxCode(raw)
+    if (!streak) {
+      ping()
+      const id = readLabelPath(path).partId
+      if (id) noteSeen([id])
+      go(path, true)
+      return
+    }
+    if (summary) return
     const r = readLabelPath(path)
     if (r.shelf) { ping(); setShelf(r.shelf); setFlash(`Shelf ${cageName(settings, r.shelf.cage)} · ${r.shelf.loc || 'no location'}`); return }
     const p = r.partId ? parts?.find((x) => x.id === r.partId) : undefined
     if (p) addHit(p)
     else setFlash('That label’s part isn’t on this phone')
+  }
+  /** A maker's barcode: opens (or adds) its linked part; one not linked yet can be linked here. */
+  const onBoxCode = (raw: string) => {
+    const p = parts ? partForCode(parts, raw) : undefined
+    if (streak) {
+      if (summary) return
+      if (p) addHit(p)
+      else setFlash(`Box barcode ${raw} isn’t linked to a part`)
+      return
+    }
+    if (p) { ping(); noteSeen([p.id]); go(`/part/${p.id}`, true); return }
+    if (unknown || phase !== 'live') return
+    ping('warn')
+    videoRef.current?.pause()
+    setUnknown(raw)
   }
   const byId = useMemo(() => new Map((parts ?? []).map((p) => [p.id, p])), [parts])
   const scanned = hits.map((h) => byId.get(h.id)).filter((p): p is Part => !!p)
@@ -206,7 +241,11 @@ export function Scan({ streak = false }: { streak?: boolean }) {
 
       {streak && summary && <StreakSummary scanned={scanned} all={parts ?? []} shelf={shelf} onKeep={() => setSummary(false)} onClear={() => { setHits([]); setShelf(undefined); setSummary(false) }} />}
 
-      {phase === 'live' && !summary && (
+      {unknown && <LinkCode code={unknown} parts={parts ?? []} onDone={() => { setUnknown(undefined); videoRef.current?.play().catch(() => {}) }} />}
+
+      {link && phase === 'live' && <div className="streak-flash link-hint" role="status">Point at the barcode on the maker’s box or bag</div>}
+
+      {phase === 'live' && !summary && !unknown && (
         <div className="scan-bottom">
           <button className="shutter" onClick={capture} disabled={engine !== 'ready'} aria-label="Read text"><span /></button>
           <button className="find-link" onClick={() => go('/findphoto', true)}><Icon name="camera" size={16} /> No label? Find by photo</button>
@@ -309,6 +348,31 @@ function StreakSummary({ scanned, all, shelf, onKeep, onClear }: { scanned: Part
         <button className="btn" onClick={onClear}>Clear list</button>
         <button className="btn primary" onClick={onKeep}>Keep scanning</button>
       </div>
+    </div>
+  )
+}
+
+/** A box barcode no part has yet: pick the part it belongs to. */
+function LinkCode({ code, parts, onDone }: { code: string; parts: Part[]; onDone: () => void }) {
+  const [q, setQ] = useState('')
+  const hits = useMemo(() => (q.trim() ? searchParts(parts, q).slice(0, 8) : []), [parts, q])
+  return (
+    <div className="scan-panel results link-code">
+      <h3>Box barcode <span className="mono">{code}</span> isn’t linked yet</h3>
+      <p className="muted small">Find the part it belongs to. Next time, scanning this box opens the part.</p>
+      <div className="search">
+        <Icon name="search" size={20} />
+        <input type="search" placeholder="Find the part" aria-label="Find the part for this barcode" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" autoCorrect="off" spellCheck={false} />
+      </div>
+      <ul className="list">
+        {hits.map((p) => (
+          <li key={p.id}><button className="row" onClick={async () => { await linkBarcode(p.id, code); toast(`Linked to ${p.partNumber || p.description}`); go(`/part/${p.id}`, true) }}>
+            <div className="row-main"><div className="row-title">{p.partNumber || p.id}</div><div className="row-sub">{p.description}</div></div>
+            <span className="btn small">Link</span>
+          </button></li>
+        ))}
+      </ul>
+      <button className="btn wide" onClick={onDone}>Not now</button>
     </div>
   )
 }

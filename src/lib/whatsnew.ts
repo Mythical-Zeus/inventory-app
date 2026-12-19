@@ -1,6 +1,20 @@
 /** Shown once on the Home tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.35.0',
+    items: [
+      'Box barcodes: link a box’s own barcode to a part (part page → Details, or scan an unknown box). Scanning that box later opens the part',
+      'Scanning a part’s label marks it “Seen on shelf” on the part page',
+      'Adding a part warns if you may have it already: the same number on another shelf, or the same size',
+      'Swipe anywhere on a part page for the next part on that shelf',
+      'Settings → Search at the bottom puts Home’s search box in thumb reach',
+      'Labels → Print on: one label per page for a label printer (2×1, 2¼×1¼ or 3×2 in)',
+      'Dictate a note: the mic under Notes types what you say',
+      'More → Photo inbox: pick many label photos at once, check the matches, attach them all',
+      'Import & export → Check a backup: reads every file in a backup without restoring it',
+    ],
+  },
+  {
     v: '0.34.0',
     items: [
       'Settings → Button colour: blue, teal, forest, purple or slate. Sunlight mode for bright docks (also the sun on Home)',

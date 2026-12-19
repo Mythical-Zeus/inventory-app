@@ -1105,3 +1105,52 @@ body { overflow-wrap: break-word; }
 .streak-summary h4 { margin: 14px 0 6px; font-size: 15px; }
 .fold.plate-fold { margin: 0; border: 1px solid var(--border); border-radius: 12px; padding: 0 12px 12px; }
 .fold.plate-fold > summary { padding: 0; min-height: 48px; }
+
+/* ---------- Upgrades (0.35) ---------- */
+/* Search at the bottom: Home's box sits just above the tab bar; recent searches open upward. */
+.search-bottom .home-search-wrap { position: fixed; left: 0; right: 0; bottom: calc(68px + env(safe-area-inset-bottom)); z-index: 21; padding: 8px 16px; max-width: 720px; margin: 0 auto; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.search-bottom .home-search-wrap .search { margin-top: 0; }
+.search-bottom .recent-searches { position: absolute; left: 16px; right: 16px; bottom: 100%; height: auto; }
+.search-bottom .recent-pop { position: static; margin-bottom: 6px; }
+.with-tabs.search-bottom { padding-bottom: calc(220px + env(safe-area-inset-bottom)); }
+.search-bottom > .home-tiles { margin-top: 8px; }
+.look-alikes { display: flex; flex-direction: column; gap: 6px; }
+.look-alike { display: flex; flex-wrap: wrap; gap: 6px; align-items: baseline; text-align: left; padding: 6px 0; border-top: 1px solid color-mix(in srgb, var(--warn) 30%, transparent); }
+.dictate-btn { display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); font-weight: 600; font-size: 15px; align-self: flex-start; }
+.dictate-btn.on { color: #fff; background: var(--danger); border-color: var(--danger); }
+.note-dictate { padding: 8px 16px 0; }
+.box-codes { padding: 12px 16px 4px; display: flex; flex-direction: column; gap: 8px; }
+.box-codes-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.box-code { display: inline-flex; align-items: center; gap: 4px; }
+.box-code .x { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; color: var(--muted); }
+.box-code-add { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.box-code-add input { flex: 1; min-width: 120px; height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); }
+.seen-line { display: block; font-size: 13px; color: var(--ok); }
+.swipe-tip { text-align: center; margin: 4px 0 0; }
+.part-main.slide-next { animation: slide-from-right 0.22s ease-out; }
+.part-main.slide-prev { animation: slide-from-left 0.22s ease-out; }
+@keyframes slide-from-right { from { transform: translateX(40px); opacity: 0.4; } }
+@keyframes slide-from-left { from { transform: translateX(-40px); opacity: 0.4; } }
+@media (prefers-reduced-motion: reduce) { .part-main.slide-next, .part-main.slide-prev { animation: none; } }
+.link-code .search { margin: 8px 0; }
+.link-hint { top: auto; bottom: calc(150px + env(safe-area-inset-bottom)); }
+.roll-pick { margin-bottom: 8px; }
+
+/* Photo inbox */
+.inbox-list { margin-top: 10px; }
+.inbox-item { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.inbox-item img.thumb { object-fit: cover; flex: none; }
+.inbox-item.skipped { opacity: .45; }
+.inbox-opts, .inbox-pick { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.inbox-pick input { width: 100%; min-height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); color: var(--text); }
+.inbox-attach { position: sticky; bottom: 12px; margin-top: 12px; }
+
+/* Backup check */
+.backup-check { border-radius: 12px; padding: 12px; border: 1px solid var(--line); }
+.backup-check.good { border-color: var(--ok, #2e7d32); }
+.backup-check.bad { border-color: var(--danger, #c62828); }
+.backup-problems { margin: 8px 0; padding-left: 18px; }
+.backup-rows { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: .9em; }
+.backup-rows th, .backup-rows td { text-align: right; padding: 3px 4px; }
+.backup-rows th:first-child, .backup-rows td:first-child { text-align: left; }
+.backup-rows tr.fewer td { color: var(--warn-text, #b26a00); font-weight: 600; }

@@ -77,6 +77,14 @@ export function Settings() {
 
       <div className="card toggle-row">
         <div>
+          <strong>Search at the bottom</strong>
+          <span className="muted small block">Home’s search box sits just above the tabs, where your thumb is.</span>
+        </div>
+        <button className={`switch ${s.searchBottom ? 'on' : ''}`} role="switch" aria-checked={!!s.searchBottom} aria-label="Search at the bottom" onClick={() => updateSettings({ searchBottom: !s.searchBottom })}><span /></button>
+      </div>
+
+      <div className="card toggle-row">
+        <div>
           <strong>Sunlight mode</strong>
           <span className="muted small block">Strongest contrast and a little bigger, for bright docks and yards. Also on the sun button on Home.</span>
         </div>

@@ -67,7 +67,7 @@ export function Home() {
   }
 
   return (
-    <div className="screen with-tabs home">
+    <div className={`screen with-tabs home ${settings.searchBottom ? 'search-bottom' : ''}`}>
       <header className="topbar">
         <h1>Home</h1>
         {!online && <span className="offline-tag">Offline</span>}
@@ -77,6 +77,7 @@ export function Home() {
 
       <Notices partCount={parts?.length} />
 
+      <div className="home-search-wrap">
       <div className="search home-search">
         <Icon name="search" size={20} />
         <input type="search" inputMode="search" placeholder="Find a part" aria-label="Find a part" value={query}
@@ -88,6 +89,7 @@ export function Home() {
         <button className="scan-btn" onClick={() => go('/scan')} aria-label="Read part number with camera"><Icon name="scan" size={22} /></button>
       </div>
       <RecentSearches show={recentOpen && !query} onPick={(q) => { setQuery(q); setRecentOpen(false) }} />
+      </div>
 
       {searching ? (
         <>

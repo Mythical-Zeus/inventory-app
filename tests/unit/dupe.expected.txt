@@ -1,0 +1,6 @@
+same pn same shelf -> ["B: Same size (bearing 6205-2RS, ZZ) at 2/B-02"]
+same pn other shelf -> ["A: Same Part # at 1/A-01","B: Same size (bearing 6205-2RS, ZZ) at 2/B-02"]
+size match -> ["A: Same size (bearing 6205DDU) at 1/A-01","B: Same size (bearing 6205DDU, ZZ) at 2/B-02"]
+cross-ref -> ["C: Same number at 1/C-01"]
+nothing -> []
+empty -> []

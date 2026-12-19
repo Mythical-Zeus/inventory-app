@@ -202,3 +202,12 @@ Things that can only be tested on the real phone. Note anything that fails and s
 147. [ ] **Scan streak:** Scan → **Streak**: point at QR labels along a shelf, one after another: each beeps once and lands in the list (holding one in view doesn't add it twice). **Done** shows what on that shelf wasn't scanned.
 148. [ ] **Trash:** delete a test part: the toast says it's in Trash. More → **Trash** → **Restore**: it's back with its photo and history. A deleted photo can be restored too.
 149. [ ] **Start-up:** close the app fully and open it: Home shows at once. With airplane mode on, open Settings, Shop tables and Trash: all open (they're kept offline).
+150. [ ] **Box barcode:** a part → Details → **Scan box barcode**, point at the maker's barcode on its box: it links and goes back. Scan → that box again: the part opens. Scan a box nobody has linked: **Find the part** offers to link it.
+151. [ ] **Seen on shelf:** scan a part's QR label, open the part: "Seen on shelf today" shows by the count line.
+152. [ ] **Look-alike:** **+** new part, type a Part # you already have with a dash or space changed: "You may have this already" lists it; tap it to open.
+153. [ ] **Shelf swipe:** open a part on a shelf with several parts, swipe left or right on the page (not on photos): the next / previous part slides in. The one-time tip goes away.
+154. [ ] **Search at the bottom:** Settings → **Search at the bottom** on: Home's search box sits above the tabs, easy to reach one-handed. Turn it off if you don't like it.
+155. [ ] **Label printer:** Labels → pick parts → **Print on** → your roll size → Make: one label per page, sized to the roll; print one on the label printer and check it scans.
+156. [ ] **Dictate:** part page → Details → **Dictate**, say a short note, tap again: the note is saved ("Note added"). Also under Notes when editing.
+157. [ ] **Photo inbox:** take 3–4 label photos with the camera app, then More → **Photo inbox** → Choose photos: each is read and matched; fix any wrong match with **Other part…**, then **Attach**. The photos are on the parts.
+158. [ ] **Check a backup:** Import & export → **Check a backup…** → your latest backup .zip: "This backup is good" with its date and counts next to the phone's.

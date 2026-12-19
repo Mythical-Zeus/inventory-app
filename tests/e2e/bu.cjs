@@ -94,7 +94,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
   // 6 More is grouped; Count, Equipment, Shelf, Due use calm lists.
   await p.goto(U + '#/more'); await wait(300)
   const groups = await p.$$eval('.more-group', (g) => g.map((x) => x.querySelector('h2').textContent + ':' + x.querySelectorAll('.row').length))
-  console.log('6 more:', groups); check('three groups, 13 rows', groups.join() === 'Everyday:4,Reference:6,App:3')
+  console.log('6 more:', groups); check('three groups, 14 rows', groups.join() === 'Everyday:5,Reference:6,App:3')
   for (const r of ['count', 'equipment', 'shelf/1/A-01', 'due?days=90']) {
     await p.goto(U + '#/' + r); await wait(400)
     if (!(await p.locator('.list.calm').count())) errs.push('FAILED: calm list on ' + r)

@@ -25,6 +25,8 @@ export interface Part {
   specUrl: string
   /** No longer used (machine removed etc.): kept for records, left out of counts and browsing. */
   obsolete?: boolean
+  /** Barcodes on the maker's box or bag (UPC, EAN, Code 128…), linked so scanning the box opens the part. App only: not in the CSV. */
+  barcodes?: string[]
   /** Everything read off the part's label by Fill from photo, so search finds it. */
   labelText?: string
   hasPhoto: boolean
@@ -218,6 +220,8 @@ export const db = new Dexie('inventory') as Dexie & {
   kv: EntityTable<{ key: string; value: unknown }, 'key'>
   /** Deleted parts, photos and machines, kept 30 days (lib/trash). */
   trash: EntityTable<TrashItem, 'id'>
+  /** When a scan last saw each part on its shelf (scan streak, label scans): a light check between counts. */
+  seen: EntityTable<{ partId: string; at: number }, 'partId'>
 }
 
 /** Something deleted on the phone, kept so it can be brought back. */
@@ -278,6 +282,7 @@ db.version(11).stores({ shelfPhotos: 'key, cage' })
 db.version(12).stores({ lube: '++id, machineId, partId' })
 db.version(13).stores({ kv: 'key' })
 db.version(14).stores({ trash: '++id, at' })
+db.version(15).stores({ seen: 'partId' })
 db.version(10).stores({}).upgrade(async (tx) => {
   const hist: HistoryEntry[] = await tx.table('history').toArray()
   const byPart = new Map<string, HistoryEntry[]>()

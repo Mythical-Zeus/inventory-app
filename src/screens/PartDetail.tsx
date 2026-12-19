@@ -22,7 +22,18 @@ import { useRef } from 'react'
 import { sharePart } from '../lib/sharePart'
 import { lookupQuery, supplierUrl } from '../lib/suppliers'
 import { back, enc, go } from '../lib/router'
-import { cageName, useSettings } from '../lib/settings'
+import { cageName, updateSettings, useSettings } from '../lib/settings'
+import { addLine, DictateButton } from '../components/Dictate'
+import { BoxCodes } from '../components/BoxCodes'
+
+/** Things that scroll or slide sideways themselves: a swipe on them isn't a page swipe. */
+const SWIPE_SKIP = '.gal-strip, .gal-big, .machine-chips, .alts, .lookup-btns, input, textarea, select, .swipe-row'
+
+/** "today", "yesterday", "3 days ago". */
+function daysAgo(at: number): string {
+  const d = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(at).setHours(0, 0, 0, 0)) / 86_400_000)
+  return d <= 0 ? 'today' : d === 1 ? 'yesterday' : `${d} days ago`
+}
 
 export function PartDetail({ id }: { id: string }) {
   const settings = useSettings()
@@ -49,7 +60,16 @@ export function PartDetail({ id }: { id: string }) {
     const i = here.findIndex((x) => x.id === id)
     return { n: here.length, i, prev: here[i - 1]?.id, next: here[i + 1]?.id }
   }, [id])
-  const step = (to?: string) => { if (to) go(`/part/${to}`, true) }
+  // When a scan last saw it on the shelf (scan streak or a label scan).
+  const seenAt = useLiveQuery(async () => (await db.seen.get(id))?.at ?? null, [id])
+  const step = (to?: string, dir?: 'next' | 'prev') => {
+    if (!to) return
+    if (dir) sessionStorage.setItem('inv.slide', dir)
+    if (!settings.shelfSwipeHint) updateSettings({ shelfSwipeHint: true })
+    go(`/part/${to}`, true)
+  }
+  // Arrived by a swipe or the arrows: slide in from that side.
+  const [slide] = useState(() => { const d = sessionStorage.getItem('inv.slide'); sessionStorage.removeItem('inv.slide'); return d })
   const touch = useRef<{ x: number; y: number } | undefined>(undefined)
   const copyPn = async (pn: string) => {
     try { await navigator.clipboard.writeText(pn); toast(`Copied ${pn}`) } catch { toast("Couldn't copy on this device") }
@@ -110,7 +130,16 @@ export function PartDetail({ id }: { id: string }) {
   ]
 
   return (
-    <div className="screen">
+    <div className="screen part-screen"
+      // Swipe left or right anywhere on the page (not on things that scroll sideways) for the next part on this shelf.
+      onTouchStart={(e) => { touch.current = (e.target as Element).closest(SWIPE_SKIP) ? undefined : { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
+      onTouchEnd={(e) => {
+        const t = touch.current
+        touch.current = undefined
+        if (!t || !shelf || document.querySelector('.sheet-modal, .gal-full, .markup')) return
+        const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y
+        if (Math.abs(dx) > 70 && Math.abs(dy) < 45) step(dx < 0 ? shelf.next : shelf.prev, dx < 0 ? 'next' : 'prev')
+      }}>
       <header className="topbar">
         <button className="icon-btn" onClick={() => back()} aria-label="Back"><Icon name="back" /></button>
         <h1 className="truncate">{part.partNumber ? <button className="pn-copy" onClick={() => copyPn(part.partNumber)} aria-label={`Copy ${part.partNumber}`}>{part.partNumber}</button> : 'Part'}</h1>
@@ -121,15 +150,7 @@ export function PartDetail({ id }: { id: string }) {
 
       {hasPics && <Gallery part={part} />}
 
-      <section className="part-main"
-        onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
-        onTouchEnd={(e) => {
-          const t = touch.current
-          touch.current = undefined
-          if (!t || !shelf) return
-          const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y
-          if (Math.abs(dx) > 70 && Math.abs(dy) < 45) step(dx < 0 ? shelf.next : shelf.prev)
-        }}>
+      <section className={`part-main ${slide ? 'slide-' + slide : ''}`}>
         {(part.critical || part.obsolete || part.shopStock) && (
           <div className="badges">
             {part.critical && <span className="crit-badge">Critical</span>}
@@ -145,6 +166,7 @@ export function PartDetail({ id }: { id: string }) {
             <strong>{part.quantity}</strong>
             <span>{part.quantity === 0 ? 'Out of stock' : part.uom || 'on hand'}</span>
             <span className="last-count">{lastCount === undefined ? '' : agoText(lastCount ?? undefined).replace('Last counted', 'Counted')}</span>
+            {!!seenAt && seenAt > (lastCount ?? 0) && <span className="seen-line">Seen on shelf {daysAgo(seenAt)}</span>}
           </div>
           <button className="qty-btn" onClick={() => adjust(1)} aria-label="Increase"><Icon name="plus" size={24} /></button>
         </div>
@@ -158,11 +180,12 @@ export function PartDetail({ id }: { id: string }) {
         </div>
         {shelf && shelf.n > 1 && (
           <div className="shelf-step">
-            <button className="icon-btn small" onClick={() => step(shelf.prev)} disabled={!shelf.prev} aria-label="Previous part on this shelf"><Icon name="back" size={18} /></button>
+            <button className="icon-btn small" onClick={() => step(shelf.prev, 'prev')} disabled={!shelf.prev} aria-label="Previous part on this shelf"><Icon name="back" size={18} /></button>
             <span className="muted small">{shelf.i + 1} of {shelf.n} on this shelf</span>
-            <button className="icon-btn small flip" onClick={() => step(shelf.next)} disabled={!shelf.next} aria-label="Next part on this shelf"><Icon name="back" size={18} /></button>
+            <button className="icon-btn small flip" onClick={() => step(shelf.next, 'next')} disabled={!shelf.next} aria-label="Next part on this shelf"><Icon name="back" size={18} /></button>
           </div>
         )}
+        {shelf && shelf.n > 1 && !settings.shelfSwipeHint && <p className="muted small swipe-tip">Tip: swipe left or right anywhere here for the next part on this shelf.</p>}
         <div className="machine-chips">
           {(machines ?? []).map((m) => (
             <button key={m.id} className="machine-chip" onClick={() => go(`/machine/${m.id}`)}><Icon name="wrench" size={14} /> {m.name}{m.qty ? ` · uses ${m.qty}` : ''}</button>
@@ -257,6 +280,14 @@ export function PartDetail({ id }: { id: string }) {
             </div>
           )}
         </div>
+        <div className="note-dictate">
+          <DictateButton label="Dictate a note" onText={async (t) => {
+            const cur = await db.parts.get(part.id)
+            if (cur) await withReason('Note dictated', () => savePart({ ...cur, notes: addLine(cur.notes, t) }))
+            toast(`Note added: ${t}`)
+          }} />
+        </div>
+        <BoxCodes part={part} />
         {part.labelText && (
           <details className="label-text">
             <summary>Text read off the label</summary>

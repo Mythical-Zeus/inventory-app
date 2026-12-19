@@ -22,6 +22,7 @@ export function More() {
     { name: 'Everyday', rows: [
       { icon: 'qr', title: 'Labels', sub: 'Parts, shelves and machines · Avery 5160', to: '/labels' },
       { icon: 'list', title: 'To-do', sub: open ? `${open} open` : 'Nothing open', to: '/todo' },
+      { icon: 'camera', title: 'Photo inbox', sub: 'Many label photos at once · matched to parts', to: '/inbox' },
       { icon: 'box', title: 'Put away', sub: unplaced ? `${unplaced.toLocaleString()} part${unplaced === 1 ? '' : 's'} with no shelf` : 'Every part has a shelf', to: '/putaway' },
       { icon: 'broom', title: 'Clean-up', sub: 'Missing photos, locations, labels · duplicates', to: '/cleanup' },
     ] },

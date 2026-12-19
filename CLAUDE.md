@@ -33,6 +33,7 @@ Vite 8, React 19, TypeScript, vite-plugin-pwa, Dexie 4 (IndexedDB, schema in `sr
 - Edits set `updatedAt`; Dexie hooks mark local changes for Drive sync.
 - Deletes the user makes (parts, part photos, machines, machine files, the original of a marked-up photo) go to `db.trash` through `putInTrash` (`src/lib/trash.ts`) and are purged after 30 days at start-up. Deletes from a Drive sync don't: that screen has its own Undo. Backups leave the trash out.
 - `src/App.tsx` loads Home, Parts and the part page with the app; every other screen goes through `later(() => import(...))` (React.lazy) and is fetched once the app is idle. A new screen should be added the same way.
+- `Part.barcodes` (box barcodes, `src/lib/barcodes.ts`) is app-only: not a CSV column, but kept in backups. `linkBarcode` moves a code off any other part and does not bump `updatedAt`. `db.seen` (last time a label was scanned) is not backed up.
 
 ## Tests
 

@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Thumb'
 import { inspectBackup, makeBackup, restoreBackup } from '../lib/backup'
+import { BackupCheckButton } from '../components/BackupCheck'
 import { CAGES, db, type Cage } from '../lib/db'
 import { applyMcImport, bigCountsSince, type BigCount, changedItems, compareOnHand, type OnHandCheck, exportMc, exportMcPhotos, markRetired, mcIssues, noteSent, planMcImport, readSheet, retireText, toRetire, undoMcImport, planStockroomImport, applyStockroomImport, undoStockroomImport, type StkPlan, type McPlan, type McPrefer, type RetireRow } from '../lib/mc'
 import { toast } from '../lib/toast'
@@ -286,6 +287,7 @@ export function Data() {
         <button className="btn ghost wide" onClick={() => zipInput.current?.click()} disabled={!!busy}>
           Restore from backup…
         </button>
+        <BackupCheckButton disabled={!!busy} />
         <div className="muted small center">Last backup: {when(s.lastBackupAt)}</div>
         <input ref={zipInput} type="file" accept=".zip,application/zip" hidden onChange={(e) => { pickZip(e.target.files?.[0]); e.target.value = '' }} />
       </div>

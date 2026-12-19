@@ -120,3 +120,43 @@ export async function readZip(file: Blob): Promise<Map<string, Blob>> {
   }
   return out
 }
+
+/** Names of entries whose bytes no longer match the checksum stored when the ZIP was written. */
+export async function damagedEntries(file: Blob, onProgress?: (done: number, total: number) => void): Promise<string[]> {
+  const tailLen = Math.min(file.size, 22 + 65535)
+  const tail = new DataView(await file.slice(file.size - tailLen).arrayBuffer())
+  let eocd = -1
+  for (let i = tailLen - 22; i >= 0; i--) if (tail.getUint32(i, true) === 0x06054b50) { eocd = i; break }
+  if (eocd < 0) throw new Error('Not a backup file (no ZIP directory found).')
+  const count = tail.getUint16(eocd + 10, true)
+  const cdSize = tail.getUint32(eocd + 12, true)
+  const cdOffset = tail.getUint32(eocd + 16, true)
+  const cd = new DataView(await file.slice(cdOffset, cdOffset + cdSize).arrayBuffer())
+  const dec = new TextDecoder()
+  const bad: string[] = []
+  let p = 0
+  for (let n = 0; n < count; n++) {
+    if (cd.getUint32(p, true) !== 0x02014b50) { bad.push('(file list)'); break }
+    const method = cd.getUint16(p + 10, true)
+    const crc = cd.getUint32(p + 16, true)
+    const size = cd.getUint32(p + 20, true)
+    const nameLen = cd.getUint16(p + 28, true)
+    const extraLen = cd.getUint16(p + 30, true)
+    const commentLen = cd.getUint16(p + 32, true)
+    const localOffset = cd.getUint32(p + 42, true)
+    const name = dec.decode(new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nameLen))
+    try {
+      const lh = new DataView(await file.slice(localOffset, localOffset + 30).arrayBuffer())
+      if (lh.getUint32(0, true) !== 0x04034b50) throw new Error()
+      const dataStart = localOffset + 30 + lh.getUint16(26, true) + lh.getUint16(28, true)
+      const raw = file.slice(dataStart, dataStart + size)
+      const body = method === 0 ? raw : await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).blob()
+      if (crc32(new Uint8Array(await body.arrayBuffer())) !== crc) bad.push(name)
+    } catch {
+      bad.push(name)
+    }
+    onProgress?.(n + 1, count)
+    p += 46 + nameLen + extraLen + commentLen
+  }
+  return bad
+}

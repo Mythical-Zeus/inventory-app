@@ -55,6 +55,7 @@ const LocTidy = later(() => import('./screens/LocTidy'), 'LocTidy')
 const Scan = later(() => import('./screens/Scan'), 'Scan')
 const Settings = later(() => import('./screens/Settings'), 'Settings')
 const Trash = later(() => import('./screens/Trash'), 'Trash')
+const Inbox = later(() => import('./screens/Inbox'), 'Inbox')
 const Compare = later(() => import('./screens/Compare'), 'Compare')
 const Shelf = later(() => import('./screens/Shelf'), 'Shelf')
 
@@ -158,9 +159,11 @@ function Screen() {
     case 'shelf':
       return <Shelf cage={route.cage} loc={route.loc} />
     case 'scan':
-      return <Scan key={route.streak ? 'streak' : 'scan'} streak={route.streak} />
+      return <Scan key={route.link ? 'link' + route.link : route.streak ? 'streak' : 'scan'} streak={route.streak} link={route.link} />
     case 'trash':
       return <Trash />
+    case 'inbox':
+      return <Inbox />
     case 'compare':
       return <Compare key={`${route.a}|${route.b}`} a={route.a} b={route.b} />
     case 'data':

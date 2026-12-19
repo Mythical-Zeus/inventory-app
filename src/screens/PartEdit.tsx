@@ -1,7 +1,7 @@
 import { mcLosesOnDelete } from '../lib/mc'
 import { addMonths, daysLeft, isoDate, lifeStatus, lifeText, parseCure } from '../lib/shelflife'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, useBlobUrl } from '../components/Thumb'
 import { CAGES, db, deletePart, splitAlts, emptyPart, removePhoto, savePart, setPhoto, type Cage, type Part } from '../lib/db'
 import { toast } from '../lib/toast'
@@ -17,6 +17,8 @@ import { cageName, useSettings } from '../lib/settings'
 import { allCategories, guessCategory } from '../lib/categories'
 import { standardize } from '../lib/describe'
 import { itemName } from '../lib/mc'
+import { lookAlikes } from '../lib/dupeGuard'
+import { addLine, DictateButton } from '../components/Dictate'
 
 const UNITS = ['EA', 'PR', 'SET', 'KIT', 'BOX', 'PK', 'RL', 'FT', 'IN', 'M', 'LB', 'GAL', 'QT', 'OZ', 'TUBE', 'CAN']
 
@@ -91,6 +93,11 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
     },
     [part?.partNumber, part?.cage, part?.location, part?.id],
   )
+
+  // Adding a part: warn about ones already here with the same number or size (another shelf, a cross-ref…).
+  const allParts = useLiveQuery(() => (id ? [] : db.parts.toArray()), [id], [] as Part[])
+  const draft = useDeferredValue(part)
+  const alikes = useMemo(() => (!id && draft ? lookAlikes(draft, allParts, (p) => `${cageName(settings, p.cage)} · ${p.location || 'no shelf'}`) : []), [id, draft, allParts, settings])
 
   const vendorNames = useLiveQuery(
     async () => [...new Set([...(await db.vendors.toCollection().primaryKeys()), ...(await db.parts.toArray()).map((p) => p.vendor).filter(Boolean)])].sort(),
@@ -313,6 +320,16 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
             This part number already exists at this location. Tap to view it.
           </button>
         )}
+        {alikes.length > 0 && (
+          <div className="warn static look-alikes" role="status">
+            <strong>You may have this already:</strong>
+            {alikes.map((a) => (
+              <button key={a.part.id} type="button" className="look-alike" onClick={() => go(`/part/${a.part.id}`)}>
+                <span className="mono">{a.part.partNumber || a.part.id}</span> <span className="muted small">{a.why}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         <div className="two">
           <label>Quantity
@@ -328,6 +345,7 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
         <label>Notes
           <textarea rows={3} value={part.notes} onChange={(e) => set('notes', e.target.value)} />
         </label>
+        <DictateButton onText={(t) => setPart((cur) => cur && { ...cur, notes: addLine(cur.notes, t) })} />
 
         <UseByField value={part.useBy ?? ''} onChange={(v) => set('useBy', v || undefined)} />
 

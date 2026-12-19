@@ -1,0 +1,5 @@
+upc -> C C box barcode 12345678905
+exact pn -> A A 6205-2RS
+ambiguous -> -  
+mfr # -> D D BI4-M12-AP6X
+nothing -> -  

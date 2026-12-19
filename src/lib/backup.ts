@@ -1,6 +1,6 @@
 import { db, machinesFromText, withReason, type HistoryEntry, type MachineMedia, type ShelfPhoto, type LubePoint, type ExtraPhoto, type CountEntry, type CountRun, type Machine, type Part, type PartMachine, type Todo, type Vendor } from './db'
 import { updateSettings, type Settings } from './settings'
-import { readZip, ZipWriter } from './zip'
+import { damagedEntries, readZip, ZipWriter } from './zip'
 import { mcSent, noteSent, type Sent } from './mc'
 
 const FORMAT = 'parts-inventory-backup'
@@ -165,4 +165,50 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
   await db.kv.delete('syncBase')
   // MC's contents are the same whichever phone sent them: add the backup's to this phone's.
   if (manifest.mcSent) noteSent({ items: manifest.mcSent.items ?? [], rooms: manifest.mcSent.rooms ?? [] })
+}
+
+export interface BackupCheck {
+  createdAt: number
+  /** What the backup holds, next to what this phone holds now. */
+  rows: { what: string; backup: number; phone: number }[]
+  problems: string[]
+}
+
+async function isJpeg(b: Blob | undefined): Promise<boolean> {
+  if (!b || b.size < 4) return false
+  const h = new Uint8Array(await b.slice(0, 3).arrayBuffer())
+  return h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff
+}
+
+/** Read a backup end to end without restoring it: every file intact, every photo the list names present. */
+export async function checkBackup(file: Blob, onProgress?: (done: number, total: number) => void): Promise<BackupCheck> {
+  const { manifest, entries } = await inspectBackup(file)
+  const problems: string[] = []
+  const bad = await damagedEntries(file, onProgress)
+  if (bad.length) problems.push(`${bad.length} file${bad.length === 1 ? ' is' : 's are'} damaged: ${bad.slice(0, 5).join(', ')}${bad.length > 5 ? '…' : ''}`)
+  const ids = new Set(manifest.parts.map((p) => p.id))
+  const photoIds = [...entries.keys()].filter((k) => k.startsWith('photos/')).map((k) => k.slice(7, -4))
+  let unreadable = 0
+  for (const id of photoIds) if (!(await isJpeg(entries.get(`photos/${id}.jpg`))) || !(await isJpeg(entries.get(`thumbs/${id}.jpg`)))) unreadable++
+  if (unreadable) problems.push(`${unreadable} part photo${unreadable === 1 ? '' : 's'} can’t be opened`)
+  const orphan = photoIds.filter((id) => !ids.has(id)).length
+  if (orphan) problems.push(`${orphan} photo${orphan === 1 ? ' belongs' : 's belong'} to no part in the backup`)
+  const missExtra = (manifest.extraPhotos ?? []).filter((e) => !entries.has(`extra/${e.id}.jpg`) || !entries.has(`extra-thumbs/${e.id}.jpg`)).length
+  if (missExtra) problems.push(`${missExtra} extra photo${missExtra === 1 ? ' is' : 's are'} missing`)
+  const missMedia = (manifest.machineMedia ?? []).filter((m) => !entries.get(`machine/${m.id}`)?.size).length
+  if (missMedia) problems.push(`${missMedia} machine file${missMedia === 1 ? ' is' : 's are'} missing`)
+  const missShelf = (manifest.shelfPhotos ?? []).filter((m) => !entries.has(`shelf/${m.n}.jpg`)).length
+  if (missShelf) problems.push(`${missShelf} shelf photo${missShelf === 1 ? ' is' : 's are'} missing`)
+  const [parts, photos, extra, machines, media, counts] = await Promise.all([db.parts.count(), db.photos.count(), db.extraPhotos.count(), db.machines.count(), db.machineMedia.count(), db.counts.count()])
+  return {
+    createdAt: manifest.createdAt,
+    rows: [
+      { what: 'Parts', backup: manifest.parts.length, phone: parts },
+      { what: 'Part photos', backup: photoIds.length + (manifest.extraPhotos?.length ?? 0), phone: photos + extra },
+      { what: 'Machines', backup: manifest.machines?.length ?? 0, phone: machines },
+      { what: 'Machine files', backup: manifest.machineMedia?.length ?? 0, phone: media },
+      { what: 'Counts', backup: manifest.counts.length, phone: counts },
+    ],
+    problems,
+  }
 }

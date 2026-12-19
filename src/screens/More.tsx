@@ -14,6 +14,7 @@ export function More() {
     return { all: ds.length, expired: ds.filter((d) => d < 0).length, soon: ds.filter((d) => d >= 0 && d <= 30).length }
   }, [])
   const lubeCount = useLiveQuery(() => db.lube.count(), [])
+  const trashCount = useLiveQuery(() => db.trash.count(), [])
   const dot = driveDot(useSync())
   const unplaced = useLiveQuery(() => db.parts.filter((p) => !p.obsolete && !p.location.trim()).count(), [])
   type Row = { icon: string; title: string; sub: string; to: string }
@@ -34,7 +35,8 @@ export function More() {
     ] },
     { name: 'App', rows: [
       { icon: 'file', title: 'Import & export', sub: dot ? dot.label.replace(/^Drive sync: |^Drive: /, 'Drive: ') : 'CSV, full backup with photos', to: '/data' },
-      { icon: 'gear', title: 'Settings', sub: 'Theme, glove mode, cages, label printing', to: '/settings' },
+      { icon: 'gear', title: 'Settings', sub: 'Theme, colour, sunlight, glove mode, cages, labels', to: '/settings' },
+      { icon: 'trash', title: 'Trash', sub: trashCount ? `${trashCount} deleted item${trashCount === 1 ? '' : 's'} · kept 30 days` : 'Deleted parts and photos, kept 30 days', to: '/trash' },
     ] },
   ]
   return (

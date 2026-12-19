@@ -192,3 +192,13 @@ Things that can only be tested on the real phone. Note anything that fails and s
 137. [ ] **Continue count:** start a count, go Home: **Continue count · Cage n** with a progress bar opens it.
 138. [ ] **All caught up:** with nothing due, Home's Needs you shows only "All caught up".
 139. [ ] **Offline:** turn on airplane mode: Home and Parts show **Offline**; turn it off and the tag goes.
+140. [ ] **Button colour:** Settings → **Button colour** → Teal: buttons, links and the open tab turn teal in dark and light; Critical stays amber, Out stays red. Back to Blue.
+141. [ ] **Sunlight mode:** tap the sun on Home outside in daylight: white page, black text, heavier lines, a little bigger. Easy to read in the sun? Tap again to go back.
+142. [ ] **Search tolerance:** search a real part # with O for 0 (62O5) or a fraction for a decimal (3/8 for .375): the part is found.
+143. [ ] **Recent searches:** search for something and open a part. Tap the empty search box on Home or Parts: it's there; tap it to search again. **Clear** empties the list.
+144. [ ] **Compare:** part page → **Compare** → pick a second part: two columns with the differences marked; **Only differences** and **Swap** work.
+145. [ ] **Mark up:** a part photo → **Mark up**: draw an arrow and a circle with your finger, pick yellow, **Save**. The photo shows the marks; **Undo** in the toast puts the plain photo back.
+146. [ ] **Nameplate:** Equipment → a machine → Edit → **Fill from nameplate photo** on a real motor: HP, RPM, volts, amps, Hz and phase fill in (check them), and show on the machine page.
+147. [ ] **Scan streak:** Scan → **Streak**: point at QR labels along a shelf, one after another: each beeps once and lands in the list (holding one in view doesn't add it twice). **Done** shows what on that shelf wasn't scanned.
+148. [ ] **Trash:** delete a test part: the toast says it's in Trash. More → **Trash** → **Restore**: it's back with its photo and history. A deleted photo can be restored too.
+149. [ ] **Start-up:** close the app fully and open it: Home shows at once. With airplane mode on, open Settings, Shop tables and Trash: all open (they're kept offline).

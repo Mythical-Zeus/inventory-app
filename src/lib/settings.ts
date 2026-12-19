@@ -13,6 +13,10 @@ export interface Settings {
   normalCase?: boolean
   /** Beep and buzz on a scan match or a saved count; on unless set to false. */
   feedback?: boolean
+  /** The colour of buttons and links (one job: "tap here"). */
+  accent?: Accent
+  /** Sunlight mode: the light theme at full contrast, a little bigger, for bright docks and yards. */
+  sun?: boolean
   cageNames: Record<Cage, string>
   /** Cage names once written to a CSV (lower case → cage), so files made before a rename still read. */
   cageAliases?: Record<string, Cage>
@@ -62,6 +66,16 @@ export interface Settings {
 }
 
 import type { CountPlan } from './plan'
+
+/** Tap colours checked for contrast on both themes; none is red, amber or the OK green. */
+export const ACCENTS = [
+  { key: 'blue', label: 'Blue', dark: '#3b82f6', light: '#2563eb' },
+  { key: 'teal', label: 'Teal', dark: '#0d9488', light: '#0f766e' },
+  { key: 'green', label: 'Forest', dark: '#16a34a', light: '#15803d' },
+  { key: 'purple', label: 'Purple', dark: '#8b5cf6', light: '#7c3aed' },
+  { key: 'slate', label: 'Slate', dark: '#64748b', light: '#475569' },
+] as const
+export type Accent = (typeof ACCENTS)[number]['key']
 
 const KEY = 'inv.settings'
 const defaults: Settings = {
@@ -128,7 +142,8 @@ export function shownTheme(s: Settings = current, at = new Date()): 'dark' | 'li
 
 let themeTimer: ReturnType<typeof setInterval> | undefined
 export function applyTheme(): void {
-  const theme = shownTheme()
+  // Sunlight mode is always the light theme.
+  const theme = current.sun ? 'light' : shownTheme()
   // Auto: look again every few minutes and when the app comes back to the front.
   if (current.theme === 'auto' && !themeTimer) {
     themeTimer = setInterval(applyTheme, 5 * 60_000)
@@ -136,11 +151,13 @@ export function applyTheme(): void {
   }
   document.documentElement.dataset.theme = theme
   document.documentElement.dataset.glove = current.glove ? '1' : ''
-  // Text size and glove mode multiply: the whole page scales, so tap targets grow with the text.
-  document.documentElement.style.setProperty('--zoom', String(Math.min(1.3, (current.textScale || 1) * (current.glove ? 1.18 : 1))))
+  document.documentElement.dataset.sun = current.sun ? '1' : ''
+  document.documentElement.dataset.accent = current.accent && current.accent !== 'blue' ? current.accent : ''
+  // Text size, glove mode and sunlight mode multiply: the whole page scales, so tap targets grow with the text.
+  document.documentElement.style.setProperty('--zoom', String(Math.min(1.3, (current.textScale || 1) * (current.glove ? 1.18 : 1) * (current.sun ? 1.1 : 1))))
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', theme === 'dark' ? '#0f1115' : '#f5f6f8')
+    ?.setAttribute('content', theme === 'dark' ? '#0f1115' : current.sun ? '#ffffff' : '#f5f6f8')
 }
 
 export { CAGES }

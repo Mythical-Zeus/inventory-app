@@ -3,7 +3,11 @@ import { useRef, useState } from 'react'
 import { addPhoto, db, makeMainPhoto, MAX_PHOTOS, removeMainPhoto, undoRemoveMainPhoto, type Part } from '../lib/db'
 import { processPhoto } from '../lib/image'
 import { toast } from '../lib/toast'
+import { dropFromTrash, putInTrash } from '../lib/trash'
 import { Icon, useBlobUrl } from './Thumb'
+import { PhotoMarkup } from './PhotoMarkup'
+
+const partName = (p: Part) => p.partNumber || p.description || p.id
 
 type Item = { key: string; extraId?: number; full: Blob; thumb: Blob }
 
@@ -17,6 +21,7 @@ export function Gallery({ part, chip }: { part: Part; chip?: boolean }) {
   const [selKey, setSelKey] = useState('main')
   const [full, setFull] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [marking, setMarking] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   const list = items ?? []
@@ -43,11 +48,27 @@ export function Gallery({ part, chip }: { part: Part; chip?: boolean }) {
       const e = await db.extraPhotos.get(sel.extraId)
       await db.extraPhotos.delete(sel.extraId)
       setSelKey('main')
-      if (e) toast('Photo deleted', { label: 'Undo', run: () => db.extraPhotos.put(e) }, 7000)
+      if (!e) return
+      const tid = await putInTrash('photo', `Photo of ${partName(part)}`, { partId: part.id, full: e.full, thumb: e.thumb }, e.thumb)
+      toast('Photo deleted', { label: 'Undo', run: async () => { await db.extraPhotos.put(e); await dropFromTrash(tid) } }, 7000)
     } else {
       const r = await removeMainPhoto(part.id)
-      toast('Photo deleted', { label: 'Undo', run: () => undoRemoveMainPhoto(part.id, r) }, 7000)
+      const tid = r.main ? await putInTrash('photo', `Photo of ${partName(part)}`, { partId: part.id, full: r.main.full, thumb: r.main.thumb }, r.main.thumb) : undefined
+      toast('Photo deleted', { label: 'Undo', run: async () => { await undoRemoveMainPhoto(part.id, r); if (tid) await dropFromTrash(tid) } }, 7000)
     }
+  }
+
+  /** Swaps the photo for its marked-up copy; the original goes to the trash. */
+  const saveMarked = async (marked: Blob) => {
+    if (!sel) return
+    const { full, thumb } = await processPhoto(marked)
+    const before = { full: sel.full, thumb: sel.thumb }
+    const tid = await putInTrash('photo', `Photo of ${partName(part)} (before mark-up)`, { partId: part.id, ...before }, before.thumb)
+    const put = (x: { full: Blob; thumb: Blob }) => (sel.extraId ? db.extraPhotos.update(sel.extraId, x) : db.photos.put({ partId: part.id, ...x }))
+    await put({ full, thumb })
+    await db.parts.update(part.id, { updatedAt: Date.now() })
+    setMarking(false)
+    toast('Marked photo saved', { label: 'Undo', run: async () => { await put(before); await dropFromTrash(tid) } }, 7000)
   }
 
   const addTile = list.length < MAX_PHOTOS && (
@@ -72,11 +93,13 @@ export function Gallery({ part, chip }: { part: Part; chip?: boolean }) {
       {sel && (
         <div className="gal-actions">
           <span className="muted small">{sel.extraId ? `Photo ${idx + 1} of ${list.length}` : list.length > 1 ? `Main photo · ${list.length} photos` : 'Main photo'}</span>
+          <button className="link" onClick={() => setMarking(true)}>Mark up</button>
           {sel.extraId && <button className="link" onClick={() => { makeMainPhoto(sel.extraId!); setSelKey('main') }}>Make main</button>}
           <button className="link danger-text" onClick={remove}>Delete</button>
         </div>
       )}
       {input}
+      {marking && sel && <PhotoMarkup photo={sel.full} onSave={saveMarked} onClose={() => setMarking(false)} />}
       {full && bigUrl && (
         <div className="gal-full" role="dialog" aria-label="Photo">
           <img src={bigUrl} alt="" />

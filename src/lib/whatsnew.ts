@@ -1,6 +1,20 @@
 /** Shown once on the Home tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.34.0',
+    items: [
+      'Settings → Button colour: blue, teal, forest, purple or slate. Sunlight mode for bright docks (also the sun on Home)',
+      'Search finds the same number written another way: 62O5 = 6205, 3/8 = .375, 1/2" = 1/2 in, 06205 = 6205',
+      'Recent searches: tap the empty search box for your last 10',
+      'Part page → Compare puts two parts side by side with the differences marked',
+      'Mark up a photo: arrows, circles and drawing in red, yellow or white',
+      'Machine nameplate photo now reads HP, RPM, volts, amps, Hz, phase and service factor too',
+      'Scan → Streak: scan label after label, then see what on that shelf wasn’t scanned',
+      'Deleted parts, photos and machines wait 30 days in More → Trash',
+      'Faster start: screens you rarely use load the first time you open them',
+    ],
+  },
+  {
     v: '0.33.0',
     items: [
       'One job per colour: red only for out of stock and expired, amber for critical, blue for the main thing to tap',

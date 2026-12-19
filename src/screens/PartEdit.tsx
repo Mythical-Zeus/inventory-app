@@ -3,8 +3,9 @@ import { addMonths, daysLeft, isoDate, lifeStatus, lifeText, parseCure } from '.
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, useBlobUrl } from '../components/Thumb'
-import { CAGES, db, deletePart, splitAlts, emptyPart, removePhoto, restorePart, savePart, setPhoto, type Cage, type Part } from '../lib/db'
+import { CAGES, db, deletePart, splitAlts, emptyPart, removePhoto, savePart, setPhoto, type Cage, type Part } from '../lib/db'
 import { toast } from '../lib/toast'
+import { putInTrash, restoreFromTrash } from '../lib/trash'
 import { processPhoto } from '../lib/image'
 import { fillFromPhoto, takeHandOff } from '../lib/fillPhoto'
 import type { FillResult } from '../lib/labelFill'
@@ -184,7 +185,10 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
   const onDelete = async () => {
     const removed = await deletePart(part.id)
     go('/parts', true)
-    if (removed) toast(`Deleted ${removed.part.partNumber || removed.part.description}`, { label: 'Undo', run: () => restorePart(removed) }, 7000)
+    if (!removed) return
+    const name = removed.part.partNumber || removed.part.description || removed.part.id
+    const tid = await putInTrash('part', name, removed, removed.photo?.thumb)
+    toast(`Deleted ${name} · kept in Trash for 30 days`, { label: 'Undo', run: () => restoreFromTrash(tid) }, 7000)
   }
 
   return (

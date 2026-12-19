@@ -1,0 +1,5 @@
+A,D on A1-majority? null missing - elsewhere -
+A,B,D {"cage":"1","loc":"A1"} missing C elsewhere D
+label A1 + D,E {"cage":"1","loc":"A1"} missing A,B,C elsewhere D,E
+none null missing - elsewhere -
+{"partId":"AB12"} {"shelf":{"cage":"2","loc":"A - 3"}} {}

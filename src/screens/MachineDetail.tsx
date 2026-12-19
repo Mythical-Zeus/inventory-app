@@ -7,7 +7,7 @@ import { LubeSection } from '../components/LubeSection'
 import { findFrame } from '../lib/sizes'
 import { machineUrl } from '../lib/labels'
 import { Icon, Thumb } from '../components/Thumb'
-import { byLocation, db, locKey, natural, type Part, type PartMachine } from '../lib/db'
+import { byLocation, db, locKey, natural, PLATE_FIELDS, type Part, type PartMachine } from '../lib/db'
 import { linkParts, relink, unlink, updateLink } from '../lib/machines'
 import { back, go } from '../lib/router'
 import { cageName, useSettings, type Settings } from '../lib/settings'
@@ -41,6 +41,7 @@ export function MachineDetail({ id }: { id: string }) {
     ['Make', machine.make],
     ['Model', machine.model],
     ['Serial', machine.serial],
+    ...PLATE_FIELDS.map(([k, label]) => [label, machine.plate?.[k] ?? '']),
   ].filter(([, v]) => v)
 
   const add = async (ids: string[]) => {

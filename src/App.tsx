@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect, type ComponentType } from 'react'
 import { ToastHost } from './components/ToastHost'
 import { LockScreen } from './components/LockScreen'
 import { useLocked } from './lib/lock'
@@ -6,43 +6,64 @@ import { useScannerInput } from './lib/scanner'
 import { requestPersistentStorage } from './lib/db'
 import { warmUpOcr } from './lib/ocr'
 import { useRoute } from './lib/router'
-import { Count } from './screens/Count'
-import { CountLocation } from './screens/CountLocation'
-import { CountRun } from './screens/CountRun'
-import { RunSummary } from './screens/RunSummary'
-import { Data } from './screens/Data'
-import { Labels } from './screens/Labels'
-import { Cleanup } from './screens/Cleanup'
-import { Dupes } from './screens/Dupes'
-import { Due } from './screens/Due'
-import { Equipment } from './screens/Equipment'
-import { Converter } from './screens/Converter'
-import { Shop } from './screens/Shop'
-import { Lube } from './screens/Lube'
-import { ShelfLife } from './screens/ShelfLife'
-import { Plan } from './screens/Plan'
-import { Sizes } from './screens/Sizes'
-import { FindPhoto } from './screens/FindPhoto'
-import { Tidy } from './screens/Tidy'
-import { MachineDetail } from './screens/MachineDetail'
-import { MachineEdit } from './screens/MachineEdit'
-import { PhotoWalk } from './screens/PhotoWalk'
-import { PhotoCheck } from './screens/PhotoCheck'
-import { More } from './screens/More'
-import { Todo } from './screens/Todo'
-import { VendorDetail, Vendors } from './screens/Vendors'
 import { PartDetail } from './screens/PartDetail'
-import { PartEdit } from './screens/PartEdit'
-import { PutAway } from './screens/PutAway'
-import { McCheck } from './screens/McCheck'
-import { Sync } from './screens/Sync'
 import { startAutoSync } from './lib/sync'
-import { LocTidy } from './screens/LocTidy'
+import { purgeTrash } from './lib/trash'
 import { PartList } from './screens/PartList'
 import { Home } from './screens/Home'
-import { Scan } from './screens/Scan'
-import { Settings } from './screens/Settings'
-import { Shelf } from './screens/Shelf'
+
+// Home, Parts and the part page load with the app; every other screen loads the first time it opens
+// (all are kept offline by the service worker), so the app starts fast even with thousands of parts.
+const screens: (() => Promise<unknown>)[] = []
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function later<M, K extends keyof M>(load: () => Promise<M>, name: K) {
+  screens.push(load)
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return lazy(() => load().then((m) => ({ default: m[name] as M[K] & ComponentType<any> })))
+}
+const Count = later(() => import('./screens/Count'), 'Count')
+const CountLocation = later(() => import('./screens/CountLocation'), 'CountLocation')
+const CountRun = later(() => import('./screens/CountRun'), 'CountRun')
+const RunSummary = later(() => import('./screens/RunSummary'), 'RunSummary')
+const Data = later(() => import('./screens/Data'), 'Data')
+const Labels = later(() => import('./screens/Labels'), 'Labels')
+const Cleanup = later(() => import('./screens/Cleanup'), 'Cleanup')
+const Dupes = later(() => import('./screens/Dupes'), 'Dupes')
+const Due = later(() => import('./screens/Due'), 'Due')
+const Equipment = later(() => import('./screens/Equipment'), 'Equipment')
+const Converter = later(() => import('./screens/Converter'), 'Converter')
+const Shop = later(() => import('./screens/Shop'), 'Shop')
+const Lube = later(() => import('./screens/Lube'), 'Lube')
+const ShelfLife = later(() => import('./screens/ShelfLife'), 'ShelfLife')
+const Plan = later(() => import('./screens/Plan'), 'Plan')
+const Sizes = later(() => import('./screens/Sizes'), 'Sizes')
+const FindPhoto = later(() => import('./screens/FindPhoto'), 'FindPhoto')
+const Tidy = later(() => import('./screens/Tidy'), 'Tidy')
+const MachineDetail = later(() => import('./screens/MachineDetail'), 'MachineDetail')
+const MachineEdit = later(() => import('./screens/MachineEdit'), 'MachineEdit')
+const PhotoWalk = later(() => import('./screens/PhotoWalk'), 'PhotoWalk')
+const PhotoCheck = later(() => import('./screens/PhotoCheck'), 'PhotoCheck')
+const More = later(() => import('./screens/More'), 'More')
+const Todo = later(() => import('./screens/Todo'), 'Todo')
+const VendorDetail = later(() => import('./screens/Vendors'), 'VendorDetail')
+const Vendors = later(() => import('./screens/Vendors'), 'Vendors')
+const PartEdit = later(() => import('./screens/PartEdit'), 'PartEdit')
+const PutAway = later(() => import('./screens/PutAway'), 'PutAway')
+const McCheck = later(() => import('./screens/McCheck'), 'McCheck')
+const Sync = later(() => import('./screens/Sync'), 'Sync')
+const LocTidy = later(() => import('./screens/LocTidy'), 'LocTidy')
+const Scan = later(() => import('./screens/Scan'), 'Scan')
+const Settings = later(() => import('./screens/Settings'), 'Settings')
+const Trash = later(() => import('./screens/Trash'), 'Trash')
+const Compare = later(() => import('./screens/Compare'), 'Compare')
+const Shelf = later(() => import('./screens/Shelf'), 'Shelf')
+
+/** Once the app is idle, fetch the other screens too, so opening one later is instant. */
+function preloadScreens() {
+  const run = () => screens.forEach((load) => load().catch(() => {}))
+  if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 4000 })
+  else setTimeout(run, 2000)
+}
 
 export default function App() {
   const locked = useLocked()
@@ -50,7 +71,9 @@ export default function App() {
   if (locked) return <LockScreen />
   return (
     <>
-      <Screen />
+      <Suspense fallback={<div className="screen" />}>
+        <Screen />
+      </Suspense>
       <ToastHost />
     </>
   )
@@ -63,6 +86,8 @@ function Screen() {
     requestPersistentStorage()
     warmUpOcr()
     startAutoSync()
+    preloadScreens()
+    purgeTrash().catch(() => {})
   }, [])
 
   useEffect(() => {
@@ -133,7 +158,11 @@ function Screen() {
     case 'shelf':
       return <Shelf cage={route.cage} loc={route.loc} />
     case 'scan':
-      return <Scan />
+      return <Scan key={route.streak ? 'streak' : 'scan'} streak={route.streak} />
+    case 'trash':
+      return <Trash />
+    case 'compare':
+      return <Compare key={`${route.a}|${route.b}`} a={route.a} b={route.b} />
     case 'data':
       return <Data />
     case 'labels':

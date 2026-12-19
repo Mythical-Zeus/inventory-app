@@ -3,11 +3,14 @@ import { useRef, useState } from 'react'
 import { db, type MachineMedia as Media } from '../lib/db'
 import { addMachineFile, addMachineLink, addMachinePhoto, fileSize, openMedia, removeMedia, shareMedia } from '../lib/machineMedia'
 import { toast } from '../lib/toast'
+import { dropFromTrash, putInTrash } from '../lib/trash'
 import { Icon, useBlobUrl } from './Thumb'
 
 const undoable = async (id: number, what: string) => {
   const m = await removeMedia(id)
-  if (m) toast(`${what} removed`, { label: 'Undo', run: () => db.machineMedia.put(m) }, 7000)
+  if (!m) return
+  const tid = await putInTrash('media', `${what} · ${m.name}`, m, m.thumb ?? (m.kind === 'photo' ? m.blob : undefined))
+  toast(`${what} removed`, { label: 'Undo', run: async () => { await db.machineMedia.put(m); await dropFromTrash(tid) } }, 7000)
 }
 
 function PhotoTile({ m, onOpen }: { m: Media; onOpen: () => void }) {

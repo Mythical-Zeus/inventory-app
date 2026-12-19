@@ -126,6 +126,9 @@ export interface Todo {
   doneAt?: number
 }
 
+export const PLATE_FIELDS = [['hp', 'HP'], ['rpm', 'RPM'], ['volts', 'Volts'], ['amps', 'Amps'], ['hz', 'Hz'], ['phase', 'Phase'], ['sf', 'Service factor']] as const
+export type PlateKey = (typeof PLATE_FIELDS)[number][0]
+
 /** A machine, line or asset that parts are used on. */
 export interface Machine {
   id: string
@@ -138,6 +141,8 @@ export interface Machine {
   model: string
   serial: string
   notes: string
+  /** Ratings off the motor or pump nameplate (HP, RPM, volts, amps…), as written. */
+  plate?: Partial<Record<PlateKey, string>>
   createdAt: number
   updatedAt: number
 }
@@ -211,6 +216,20 @@ export const db = new Dexie('inventory') as Dexie & {
   lube: EntityTable<LubePoint, 'id'>
   /** Small app state too big for localStorage (the last CSV synced with Drive). */
   kv: EntityTable<{ key: string; value: unknown }, 'key'>
+  /** Deleted parts, photos and machines, kept 30 days (lib/trash). */
+  trash: EntityTable<TrashItem, 'id'>
+}
+
+/** Something deleted on the phone, kept so it can be brought back. */
+export interface TrashItem {
+  id?: number
+  kind: 'part' | 'photo' | 'machine' | 'media'
+  /** What it was, for the list ("6205-2RS", "Photo of 6205-2RS"). */
+  label: string
+  thumb?: Blob
+  /** Everything needed to put it back (DeletedPart, a photo, DeletedMachine, MachineMedia). */
+  data: unknown
+  at: number
 }
 
 db.version(1).stores({
@@ -258,6 +277,7 @@ db.version(9).stores({ machineMedia: '++id, machineId, kind' })
 db.version(11).stores({ shelfPhotos: 'key, cage' })
 db.version(12).stores({ lube: '++id, machineId, partId' })
 db.version(13).stores({ kv: 'key' })
+db.version(14).stores({ trash: '++id, at' })
 db.version(10).stores({}).upgrade(async (tx) => {
   const hist: HistoryEntry[] = await tx.table('history').toArray()
   const byPart = new Map<string, HistoryEntry[]>()

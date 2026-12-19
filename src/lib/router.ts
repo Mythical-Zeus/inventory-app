@@ -24,7 +24,9 @@ export type Route =
   | { name: 'runSummary'; id: string }
   | { name: 'labels'; ids?: string[]; machines?: string[]; reprint?: boolean }
   | { name: 'data' }
-  | { name: 'scan' }
+  | { name: 'scan'; streak?: boolean }
+  | { name: 'trash' }
+  | { name: 'compare'; a?: string; b?: string }
   | { name: 'more' }
   | { name: 'cleanup' }
   | { name: 'dupes' }
@@ -68,7 +70,9 @@ function parse(hash: string): Route {
   if (a === 'machine' && b) return { name: 'machine', id: b }
   if (a === 'settings') return { name: 'settings' }
   if (a === 'data') return { name: 'data' }
-  if (a === 'scan') return { name: 'scan' }
+  if (a === 'scan') return { name: 'scan', streak: q.get('streak') === '1' }
+  if (a === 'trash') return { name: 'trash' }
+  if (a === 'compare') return { name: 'compare', a: q.get('a') ?? undefined, b: q.get('b') ?? undefined }
   if (a === 'more') return { name: 'more' }
   if (a === 'cleanup') return { name: 'cleanup' }
   if (a === 'dupes') return { name: 'dupes' }

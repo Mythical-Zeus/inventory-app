@@ -13,6 +13,8 @@ import { MoveSheet } from '../components/MoveSheet'
 import { recentIds } from '../lib/recent'
 import { enc, go } from '../lib/router'
 import { searchParts, suggest } from '../lib/search'
+import { noteSearch } from '../lib/recent'
+import { RecentSearches, useNoteSearchOnLeave } from '../components/RecentSearches'
 import { driveDot, useSync } from '../lib/sync'
 import { Notices } from '../components/Notices'
 import { SCAN_EVENT } from '../lib/scanner'
@@ -122,7 +124,11 @@ export function PartList() {
     sessionStorage.removeItem('inv.q.open')
     if (results.length === 1) go(`/part/${results[0].id}`)
   }, [parts, deferred, query, results])
+  // Recent searches open when you tap into an empty box, and close once you type or leave it.
+  const [recentOpen, setRecentOpen] = useState(false)
+  useNoteSearchOnLeave(query, searching && results.length > 0)
   const openIfOne = () => {
+    noteSearch(query)
     if (results.length === 1 && searching) go(`/part/${results[0].id}`)
   }
 
@@ -165,7 +171,9 @@ export function PartList() {
           inputMode="search"
           placeholder={hearing !== null ? 'Listening… say a part # or size' : 'Search parts'}
           value={hearing ? hearing : query}
-          onChange={(e) => setQ(e.target.value)}
+          onChange={(e) => { setQ(e.target.value); setRecentOpen(false) }}
+          onFocus={() => setRecentOpen(!query)}
+          onBlur={() => setRecentOpen(false)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.currentTarget.blur(); openIfOne() } }}
           enterKeyHint="search"
           autoComplete="off"
@@ -186,6 +194,8 @@ export function PartList() {
           <Icon name="scan" size={22} />
         </button>
       </div>
+
+      <RecentSearches show={recentOpen && !query && hearing === null} onPick={(q) => { setQ(q); setRecentOpen(false) }} />
 
       <div className="count-line calm-line">
         <button className={`filter-btn ${filterLabel !== 'All parts' ? 'on' : ''}`} onClick={() => setFiltering(true)} aria-haspopup="dialog">{filterLabel} <span aria-hidden="true">▾</span></button>

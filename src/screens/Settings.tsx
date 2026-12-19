@@ -6,7 +6,7 @@ import { shareOrDownload } from '../lib/files'
 import { DEFAULT_SUPPLIERS } from '../lib/suppliers'
 import { buildAlignmentPdf } from '../lib/labels'
 import { back, go } from '../lib/router'
-import { cageName, updateSettings, useSettings } from '../lib/settings'
+import { ACCENTS, cageName, shownTheme, updateSettings, useSettings } from '../lib/settings'
 import { disableLock, enableLock, lockSupported } from '../lib/lock'
 import { toast } from '../lib/toast'
 import { spaceByKind, type SpaceUse } from '../lib/space'
@@ -57,6 +57,30 @@ export function Settings() {
           <button className={s.theme === 'auto' ? 'on' : ''} onClick={() => updateSettings({ theme: 'auto' })}>Auto</button>
         </div>
         {s.theme === 'auto' && <p className="muted small theme-hint">Light from 7 am to 7 pm, dark the rest of the day.</p>}
+      </div>
+
+      <div className="card stack">
+        <strong>Button colour</strong>
+        <div className="accent-row" role="radiogroup" aria-label="Button colour">
+          {ACCENTS.map((a) => {
+            const on = (s.accent ?? 'blue') === a.key
+            return (
+              <button key={a.key} role="radio" aria-checked={on} aria-label={a.label} className={`accent-swatch ${on ? 'on' : ''}`} onClick={() => updateSettings({ accent: a.key })}>
+                <i style={{ background: shownTheme(s) === 'dark' && !s.sun ? a.dark : a.light }} />
+                <span>{a.label}</span>
+              </button>
+            )
+          })}
+        </div>
+        <span className="muted small">Used only for things you tap. Red, amber and green stay for out of stock, critical and OK.</span>
+      </div>
+
+      <div className="card toggle-row">
+        <div>
+          <strong>Sunlight mode</strong>
+          <span className="muted small block">Strongest contrast and a little bigger, for bright docks and yards. Also on the sun button on Home.</span>
+        </div>
+        <button className={`switch ${s.sun ? 'on' : ''}`} role="switch" aria-checked={!!s.sun} aria-label="Sunlight mode" onClick={() => updateSettings({ sun: !s.sun })}><span /></button>
       </div>
 
       <div className="card toggle-row">

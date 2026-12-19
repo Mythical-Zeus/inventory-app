@@ -21,7 +21,7 @@ import { db, labelOutOfDate, savePart, splitAlts, withReason, isActive, locKey, 
 import { useRef } from 'react'
 import { sharePart } from '../lib/sharePart'
 import { lookupQuery, supplierUrl } from '../lib/suppliers'
-import { back, go } from '../lib/router'
+import { back, enc, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 
 export function PartDetail({ id }: { id: string }) {
@@ -196,6 +196,9 @@ export function PartDetail({ id }: { id: string }) {
         )}
         <button className="btn" onClick={() => go(`/todo?part=${part.id}`)}>
           <Icon name="list" size={18} /> To-do
+        </button>
+        <button className="btn" onClick={() => go(`/compare?a=${enc(part.id)}`)}>
+          <Icon name="columns" size={18} /> Compare
         </button>
       </div>
       {labelOutOfDate(part) && <p className="muted small label-old">The label no longer matches this part.</p>}

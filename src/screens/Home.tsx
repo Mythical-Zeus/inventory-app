@@ -2,15 +2,16 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useDeferredValue, useMemo, useState } from 'react'
 import { Notices } from '../components/Notices'
 import { PartRow } from '../components/PartRow'
+import { RecentSearches, useNoteSearchOnLeave } from '../components/RecentSearches'
 import { TabBar } from '../components/TabBar'
 import { Icon } from '../components/Thumb'
 import { db, isActive, natural, type Part } from '../lib/db'
 import { isDue, lastCountedMap } from '../lib/due'
 import { planLine, planStatus } from '../lib/plan'
-import { recentIds } from '../lib/recent'
+import { noteSearch, recentIds } from '../lib/recent'
 import { go } from '../lib/router'
 import { searchParts } from '../lib/search'
-import { cageName, useSettings } from '../lib/settings'
+import { cageName, updateSettings, useSettings } from '../lib/settings'
 import { useOnline } from '../lib/online'
 import { driveDot, useSync } from '../lib/sync'
 
@@ -32,6 +33,8 @@ export function Home() {
   const online = useOnline()
   const parts = useLiveQuery(() => db.parts.toArray(), [])
   const [query, setQuery] = useState('')
+  // Recent searches open when you tap into an empty box, and close once you type or leave it.
+  const [recentOpen, setRecentOpen] = useState(false)
   const deferred = useDeferredValue(query)
   const searching = deferred.trim() !== ''
 
@@ -55,8 +58,10 @@ export function Home() {
     return { critical: critical.length, critDue, todos, plan, open }
   }, [settings.criticalDays, settings.countPlan])
 
+  useNoteSearchOnLeave(query, hits.length > 0)
   const seeAll = () => { sessionStorage.setItem('inv.q', query.trim()); go('/parts') }
   const onEnter = () => {
+    noteSearch(query)
     if (hits.length === 1) go(`/part/${hits[0].id}`)
     else if (query.trim()) seeAll()
   }
@@ -66,6 +71,7 @@ export function Home() {
       <header className="topbar">
         <h1>Home</h1>
         {!online && <span className="offline-tag">Offline</span>}
+        <button className={`icon-btn sun-btn ${settings.sun ? 'on' : ''}`} aria-label="Sunlight mode" aria-pressed={!!settings.sun} onClick={() => updateSettings({ sun: !settings.sun })}><Icon name="sun" size={22} /></button>
         {dot && <button className={`head-dot ${dot.tone}`} aria-label={dot.label} onClick={() => go('/data')}><i /></button>}
       </header>
 
@@ -74,12 +80,14 @@ export function Home() {
       <div className="search home-search">
         <Icon name="search" size={20} />
         <input type="search" inputMode="search" placeholder="Find a part" aria-label="Find a part" value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => { setQuery(e.target.value); setRecentOpen(false) }}
+          onFocus={() => setRecentOpen(!query)} onBlur={() => setRecentOpen(false)}
           onKeyDown={(e) => { if (e.key === 'Enter') { e.currentTarget.blur(); onEnter() } }}
           enterKeyHint="search" autoComplete="off" autoCorrect="off" spellCheck={false} />
         {query && <button className="clear" onClick={() => setQuery('')} aria-label="Clear search"><Icon name="x" size={18} /></button>}
         <button className="scan-btn" onClick={() => go('/scan')} aria-label="Read part number with camera"><Icon name="scan" size={22} /></button>
       </div>
+      <RecentSearches show={recentOpen && !query} onPick={(q) => { setQuery(q); setRecentOpen(false) }} />
 
       {searching ? (
         <>

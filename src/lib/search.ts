@@ -2,7 +2,7 @@ import type { Part } from './db'
 import { getSettings } from './settings'
 
 function norm(s: string): string {
-  return s.toLowerCase().replace(/[\s\-_./]+/g, '')
+  return s.toLowerCase().replace(/[\s\-_./"'#]+/g, '')
 }
 
 /** Haystack per part: fields joined, also a punctuation-free version so "ab-12/3" matches "ab123". */
@@ -42,18 +42,74 @@ function groupsFor(term: string): string[] {
 }
 const escRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')
 
-/** One term's test: plain substring as before, or any shorthand twin as a whole word. */
-function termMatcher(t: string): (h: string) => boolean {
+// ---------- Search tolerance: the same number written another way ----------
+
+/** Characters people and label readers swap: O/0, I/L/1, S/5, B/8, Z/2. */
+const conf = (t: string) => norm(t).replace(/o/g, '0').replace(/[il]/g, '1').replace(/s/g, '5').replace(/b/g, '8').replace(/z/g, '2')
+
+const FRACTIONS: [string, number][] = []
+for (const d of [2, 4, 8, 16, 32, 64]) for (let n = 1; n < d; n += 2) FRACTIONS.push([`${n}/${d}`, n / d])
+const decText = (v: number) => String(+v.toFixed(4))
+/** A decimal as a fraction of an inch, if it is one (0.375 → 3/8, 1.5 → 1-1/2). */
+function asFraction(v: number): string[] {
+  const whole = Math.floor(v + 1e-9), rest = v - whole
+  const f = FRACTIONS.find(([, x]) => Math.abs(x - rest) < 1e-4)
+  if (!f) return []
+  return whole ? [`${whole}-${f[0]}`, `${whole} ${f[0]}`] : [f[0]]
+}
+/** A fraction as a decimal (3/8 → 0.375, 1-1/2 → 1.5). */
+function asDecimal(t: string): number | undefined {
+  const m = /^(?:(\d+)[- ])?(\d+)\/(\d+)$/.exec(t)
+  if (!m || !+m[3]) return undefined
+  return (+(m[1] ?? 0)) + +m[2] / +m[3]
+}
+const numRe = (lit: string) => new RegExp(`(^|[^0-9./\\-])${escRe(lit)}(?![0-9]|/\\d)`)
+const decRe = (v: number) => {
+  const [w, f = ''] = decText(v).split('.')
+  return new RegExp(`(^|[^0-9./\\-])${w === '0' ? '0?' : w}\\.${f}0*(?![0-9])`)
+}
+
+/** Other ways the shop writes the same term, each a test on the haystack. */
+export function looseTests(term: string): ((h: string) => boolean)[] {
+  const out: ((h: string) => boolean)[] = []
+  // Inch marks and words: 1/2" = 1/2in = 1/2 inch = 1/2.
+  const t = term.replace(/(\d)\s*(?:"|''|in\.?|inch(?:es)?)$/, '$1')
+  if (t !== term) { const nt = norm(t); out.push((h) => h.includes(t) || h.includes(nt)) }
+  // Fractions and decimals: 3/8 = .375 = 0.375; 1-1/2 = 1.5.
+  const dec = asDecimal(t)
+  if (dec !== undefined) { const re = decRe(dec); out.push((h) => re.test(h)) }
+  else if (/^\d*\.\d+$/.test(t)) for (const f of asFraction(+t)) { const re = numRe(f); out.push((h) => re.test(h)) }
+  // Leading zeros: 06205 = 6205.
+  if (/^0+[1-9a-z]/.test(t) && /\d/.test(t)) { const z = norm(t.replace(/^0+/, '')); out.push((h) => h.includes(z)) }
+  return out
+}
+
+/** Part #s with look-alike characters folded (O→0, I→1…), for terms that hold a digit. */
+const confCache = new WeakMap<Part, string>()
+function confNumbers(p: Part): string {
+  let c = confCache.get(p)
+  if (c === undefined) {
+    c = [p.partNumber, p.mfrPartNumber, p.vendorPn, p.id, ...(p.altNumbers ?? '').split(/[;,\n]+/)].map((x) => conf(x ?? '')).join(' ')
+    confCache.set(p, c)
+  }
+  return c
+}
+
+/** One term's test: plain substring as before, a shorthand twin as a whole word, or the same number written another way. */
+function termMatcher(t: string): (h: string, p?: Part) => boolean {
   const alts = groupsFor(t)
-  const nt = norm(t)
-  if (!alts.length) return (h) => h.includes(t) || h.includes(nt)
-  const re = new RegExp(`(^|[^a-z0-9])(${alts.map(escRe).join('|')})(?![a-z0-9])`)
-  return (h) => h.includes(t) || h.includes(nt) || re.test(h)
+  // A decimal keeps its point: 0.5 must not find 6205.
+  const nt = /^\d*\.\d+$/.test(t) ? t : norm(t)
+  const re = alts.length ? new RegExp(`(^|[^a-z0-9])(${alts.map(escRe).join('|')})(?![a-z0-9])`) : undefined
+  const loose = looseTests(t)
+  const ct = /\d/.test(t) && nt.length >= 4 ? conf(t) : ''
+  return (h, p) => h.includes(t) || h.includes(nt) || !!re?.test(h) || loose.some((f) => f(h)) || (!!ct && !!p && confNumbers(p).includes(ct))
 }
 
 /** Every whitespace-separated term must appear somewhere. Exact part-number hits rank first. */
 export function searchParts(parts: Part[], query: string): Part[] {
-  const terms = query.toLowerCase().split(/\s+/).filter(Boolean)
+  // "1/2 inch" is one term, not "1/2" and "inch".
+  const terms = query.toLowerCase().replace(/(\d)\s+(?:inch(?:es)?|in\.?)(?=\s|$)/g, '$1in').split(/\s+/).filter(Boolean)
   if (terms.length === 0)
     return [...parts].sort((a, b) => a.partNumber.localeCompare(b.partNumber, undefined, { numeric: true }))
   const q = norm(query)
@@ -61,7 +117,7 @@ export function searchParts(parts: Part[], query: string): Part[] {
   const scored: { p: Part; score: number }[] = []
   for (const p of parts) {
     const h = haystack(p)
-    if (!tests.every((test) => test(h))) continue
+    if (!tests.every((test) => test(h, p))) continue
     let score = 0
     const pn = norm(p.partNumber)
     const mpn = norm(p.mfrPartNumber)
@@ -77,9 +133,6 @@ export function searchParts(parts: Part[], query: string): Part[] {
 }
 
 // ---------- "Did you mean…?" when a search finds nothing ----------
-
-/** Characters people and label readers swap: O/0, I/L/1, S/5, B/8, Z/2. */
-const conf = (t: string) => norm(t).replace(/o/g, '0').replace(/[il]/g, '1').replace(/s/g, '5').replace(/b/g, '8').replace(/z/g, '2')
 
 /** Typos between two strings, a swapped pair of letters counting as one; stops early past `max`. */
 function editDistance(a: string, b: string, max: number): number {

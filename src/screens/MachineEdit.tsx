@@ -3,10 +3,11 @@ import { useEffect, useRef, useState } from 'react'
 import { fillFromPhoto } from '../lib/fillPhoto'
 import { addMachinePhoto, nameplateFields } from '../lib/machineMedia'
 import { Icon } from '../components/Thumb'
-import { db, emptyMachine, natural, withReason, type Machine } from '../lib/db'
-import { deleteMachine, restoreMachine, saveMachine } from '../lib/machines'
+import { db, emptyMachine, natural, PLATE_FIELDS, withReason, type Machine, type PlateKey } from '../lib/db'
+import { deleteMachine, saveMachine } from '../lib/machines'
 import { back, go } from '../lib/router'
 import { toast } from '../lib/toast'
+import { putInTrash, restoreFromTrash } from '../lib/trash'
 
 export function MachineEdit({ id }: { id?: string }) {
   const existing = useLiveQuery(() => (id ? db.machines.get(id) : undefined), [id], null)
@@ -14,6 +15,7 @@ export function MachineEdit({ id }: { id?: string }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [retire, setRetire] = useState(true)
   const [reading, setReading] = useState(false)
+  const [ratingsOpen, setRatingsOpen] = useState(false)
   const plateRef = useRef<HTMLInputElement>(null)
   const plate = useRef<Blob | undefined>(undefined)
   const areas = useLiveQuery(async () => [...new Set((await db.machines.toArray()).map((x) => x.area).filter(Boolean))].sort(natural), [], [])
@@ -44,7 +46,8 @@ export function MachineEdit({ id }: { id?: string }) {
     e.preventDefault()
     if (!m.name.trim()) return alert('Give the machine a name.')
     if (clash) return alert(`There's already a machine called “${clash.name}”.`)
-    const clean = { ...m, name: m.name.trim().replace(/\s+/g, ' '), area: m.area.trim(), assetNo: m.assetNo.trim(), make: m.make.trim(), model: m.model.trim(), serial: m.serial.trim(), notes: m.notes.trim() }
+    const rated = Object.fromEntries(Object.entries(m.plate ?? {}).map(([k, v]) => [k, (v ?? '').trim()]).filter(([, v]) => v))
+    const clean = { ...m, name: m.name.trim().replace(/\s+/g, ' '), area: m.area.trim(), assetNo: m.assetNo.trim(), make: m.make.trim(), model: m.model.trim(), serial: m.serial.trim(), notes: m.notes.trim(), plate: Object.keys(rated).length ? rated : undefined }
     await saveMachine(clean)
     if (plate.current) await addMachinePhoto(clean.id, plate.current)
     if (id) back()
@@ -56,12 +59,11 @@ export function MachineEdit({ id }: { id?: string }) {
     const d = await deleteMachine(m.id)
     if (retired.length) await withReason('Machine deleted', () => db.parts.bulkUpdate(retired.map((key) => ({ key, changes: { obsolete: true, updatedAt: Date.now() } }))))
     go('/equipment', true)
-    if (d) toast(`Deleted ${d.machine.name}${retired.length ? ` · ${retired.length} part${retired.length === 1 ? '' : 's'} marked obsolete` : ''}`, {
+    if (!d) return
+    const tid = await putInTrash('machine', d.machine.name, { d, retired }, d.media?.find((x) => x.kind === 'photo')?.thumb)
+    toast(`Deleted ${d.machine.name}${retired.length ? ` · ${retired.length} part${retired.length === 1 ? '' : 's'} marked obsolete` : ''}`, {
       label: 'Undo',
-      run: async () => {
-        await restoreMachine(d)
-        if (retired.length) await withReason('Undone', () => db.parts.bulkUpdate(retired.map((key) => ({ key, changes: { obsolete: false, updatedAt: Date.now() } }))))
-      },
+      run: () => restoreFromTrash(tid),
     }, 8000)
   }
 
@@ -98,9 +100,17 @@ export function MachineEdit({ id }: { id?: string }) {
             plate.current = f
             const filled = (['make', 'model', 'serial'] as const).filter((k) => got[k] && !m[k].trim())
             const addFrame = got.frame && !new RegExp(`\\b${got.frame}\\b`, 'i').test(m.notes)
-            setM((cur) => cur && ({ ...cur, ...Object.fromEntries(filled.map((k) => [k, got[k]!])), ...(addFrame ? { notes: [cur.notes.trim(), `Frame ${got.frame}`].filter(Boolean).join('\n') } : {}) }))
+            // Ratings only go into empty boxes: what's typed already stays.
+            const ratings = (Object.keys(got.plate) as PlateKey[]).filter((k) => !m.plate?.[k]?.trim())
+            setM((cur) => cur && ({
+              ...cur,
+              ...Object.fromEntries(filled.map((k) => [k, got[k]!])),
+              ...(addFrame ? { notes: [cur.notes.trim(), `Frame ${got.frame}`].filter(Boolean).join('\n') } : {}),
+              ...(ratings.length ? { plate: { ...cur.plate, ...Object.fromEntries(ratings.map((k) => [k, got.plate[k]!])) } } : {}),
+            }))
+            if (ratings.length) { setRatingsOpen(true); filled.push(ratings.map((k) => PLATE_FIELDS.find(([f]) => f === k)![1]).join(', ') as never) }
             if (addFrame) filled.push('frame (in notes)' as never)
-            toast(filled.length ? `Filled ${filled.join(', ')}. Check them. The photo will be saved with the machine.` : 'Couldn’t read make, model or serial. The photo will still be saved with the machine.')
+            toast(filled.length ? `Filled ${filled.join(', ')}. Check them. The photo will be saved with the machine.` : 'Couldn’t read the nameplate. The photo will still be saved with the machine.')
           } catch {
             toast('Couldn’t read that photo')
           } finally {
@@ -112,6 +122,16 @@ export function MachineEdit({ id }: { id?: string }) {
           <label>Model<input value={m.model} onChange={(e) => set('model', e.target.value)} autoCapitalize="characters" spellCheck={false} /></label>
         </div>
         <label>Serial #<input value={m.serial} onChange={(e) => set('serial', e.target.value)} autoCapitalize="characters" spellCheck={false} /></label>
+        <details className="fold plate-fold" open={ratingsOpen || PLATE_FIELDS.some(([k]) => m.plate?.[k])} onToggle={(e) => setRatingsOpen(e.currentTarget.open)}>
+          <summary>Nameplate ratings</summary>
+          <div className="plate-grid">
+            {PLATE_FIELDS.map(([k, label]) => (
+              <label key={k}>{label}
+                <input value={m.plate?.[k] ?? ''} inputMode="decimal" onChange={(e) => setM({ ...m, plate: { ...m.plate, [k]: e.target.value } })} aria-label={label} />
+              </label>
+            ))}
+          </div>
+        </details>
         <label>Notes<textarea rows={3} value={m.notes} onChange={(e) => set('notes', e.target.value)} /></label>
         <button type="submit" className="btn primary wide">Save</button>
         {id && (

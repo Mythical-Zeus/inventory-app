@@ -10,8 +10,9 @@ declare class BarcodeDetector {
   detect(src: ImageBitmapSource): Promise<{ format: string; rawValue: string }[]>
 }
 
-/** Watches a live video for this app's QR labels (Android Chrome's built-in reader). Returns a stop function. */
-export async function watchForQr(video: HTMLVideoElement, onRoute: (path: string) => void): Promise<() => void> {
+/** Watches a live video for this app's QR labels (Android Chrome's built-in reader). Returns a stop function.
+ *  Stops at the first label, unless keepGoing (scan streak: the caller skips repeats). */
+export async function watchForQr(video: HTMLVideoElement, onRoute: (path: string) => void, keepGoing = false): Promise<() => void> {
   if (typeof BarcodeDetector === 'undefined') return () => {}
   let formats: string[] = []
   try { formats = await BarcodeDetector.getSupportedFormats() } catch { /* not supported */ }
@@ -25,7 +26,7 @@ export async function watchForQr(video: HTMLVideoElement, onRoute: (path: string
     try {
       for (const c of await det.detect(video)) {
         const r = appRoute(c.rawValue)
-        if (r && !stop) { stop = true; onRoute(r); break }
+        if (r && !stop) { if (!keepGoing) stop = true; onRoute(r); break }
       }
     } catch { /* frame not ready */ }
     busy = false

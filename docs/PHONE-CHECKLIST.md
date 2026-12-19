@@ -79,7 +79,7 @@ Things that can only be tested on the real phone. Note anything that fails and s
 
 ## Added in 0.17.0
 48. [ ] **Count by weight:** on a shelf of screws or washers, tap the scale at the top of the count screen. Tap **Weigh** on a part, pick g / oz / lb, weigh 10–20 pieces, then weigh them all (and the bin, if they're in one). Compare the result with a hand count once. Next time that part offers **Last time: … each**, so you only weigh the lot.
-49. [ ] **Found on the wrong shelf:** while counting, tap **Found a part not listed here** and search for it. **It lives here now** moves it to this shelf so you can count it. **Put it back later** adds a to-do saying where it is and where it belongs. **Not in the app** adds a new part as before.
+49. [ ] **Found on the wrong shelf:** while counting, tap **Found an unlisted part** and search for it. **It lives here now** moves it to this shelf so you can count it. **Put it back later** adds a to-do saying where it is and where it belongs. **Not in the app** adds a new part as before.
 50. [ ] **Labels to reprint:** move a labelled part or change its part # or description. Its page shows **Label out of date: reprint**, and More → Clean-up lists it. **Reprint these labels** opens Labels with them already picked. Labels you printed before 0.17.0 are checked against each part's history.
 
 ## Added in 0.18.0
@@ -215,3 +215,11 @@ Things that can only be tested on the real phone. Note anything that fails and s
 ## Added in 0.35.1
 159. [ ] **Offline reading after the update:** open the app once on Wi-Fi and wait a minute. Close it, turn on Airplane mode, wait 15 minutes, open it, and use **Fill from photo** on a label: it still reads. (Before 0.35.1 this could fail once the phone's browser cache expired.)
 160. [ ] **Gloves + big text:** Settings → Glove mode on and Text size Larger, then count a shelf: each part shows its full Part # and name, with the count box under it.
+
+## Added in 0.36.0
+161. [ ] **Two-line descriptions:** Parts tab with long bearing descriptions: each row shows two lines, enough to see 2RS vs ZZ.
+162. [ ] **Shelf progress:** count a shelf, enter one count: the bar under the shelf name fills a bit, and the header reads e.g. "Cage 2 · 1/4".
+163. [ ] **Chip fade:** More → Size lookup: the tab chips fade at the right; slide them to the end and the fade moves to the left.
+164. [ ] **Glove photo buttons:** Glove mode on, Text size Larger, edit a part: **Add photo** and **Fill from photo** sit fully on screen (under the photo).
+165. [ ] **Undo bar:** Search at the bottom on. Open a part, tap **+**, go back Home: the "Quantity…" bar sits above the search box, not on it. Same with Glove mode on.
+166. [ ] **Empty screens:** open an old link to a deleted part: **Open Trash** takes you to the Trash. An empty shelf says to tap **Move parts here**.

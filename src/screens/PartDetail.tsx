@@ -95,7 +95,7 @@ export function PartDetail({ id }: { id: string }) {
           <button className="icon-btn" onClick={() => back()} aria-label="Back"><Icon name="back" /></button>
           <h1>Not found</h1>
         </header>
-        <div className="empty"><p>This part no longer exists.</p></div>
+        <div className="empty"><p>This part no longer exists.</p><p className="muted small">If it was deleted in the last 30 days, it can be restored from the Trash.</p><button className="btn" onClick={() => go('/trash')}>Open Trash</button></div>
       </div>
     )
 

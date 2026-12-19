@@ -101,7 +101,7 @@ function DueGroupRow({ part, head, last }: { part: Part; head?: string; last?: n
           <Thumb partId={part.id} hasPhoto={part.hasPhoto} />
           <div className="row-main">
             <div className="row-title">{part.partNumber || <span className="muted">No part #</span>}{part.critical && <span className="crit-dot" aria-label="Critical" />}</div>
-            <div className="row-sub">{desc(part.description) || part.manufacturer || '—'}</div>
+            <div className="row-sub row-desc">{desc(part.description) || part.manufacturer || '—'}</div>
             <div className="row-meta"><span>Expected <strong className="exp">{part.quantity}</strong> {part.uom}</span></div>
             <div className={`due-ago ${last === undefined ? 'never' : ''}`}>{agoText(last)}</div>
           </div>

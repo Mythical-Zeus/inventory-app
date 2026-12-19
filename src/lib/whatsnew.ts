@@ -1,6 +1,17 @@
 /** Shown once on the Home tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.36.0',
+    items: [
+      'Long descriptions show two lines, so you can tell 6205-2RS from 6205-ZZ without opening them',
+      'Counting a shelf shows a progress bar under the shelf name',
+      'Chip rows that scroll sideways fade at the edge where there is more',
+      'Glove mode: the photo buttons on the edit page no longer run off the screen',
+      'The Undo bar now sits just above the bottom search box and tabs, never on top of them',
+      'Empty screens now tell you what to do next (for example Open Trash for a deleted part)',
+    ],
+  },
+  {
     v: '0.35.1',
     items: [
       'Reading labels with no signal now keeps working: open the app once on Wi-Fi after this update so it can store the reader',

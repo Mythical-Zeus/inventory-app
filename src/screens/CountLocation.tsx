@@ -121,7 +121,7 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
         <button className="icon-btn" onClick={() => back(`/count/${runId}`)} aria-label="Back"><Icon name="back" /></button>
         <div className="title-stack">
           <h1 className="truncate">{loc}</h1>
-          <span>{cageName(settings, run.cage)} · {done} of {parts.length} counted</span>
+          <span className="truncate">{cageName(settings, run.cage)} · {done}/{parts.length}</span>
         </div>
         <button className={`icon-btn ${weighMode ? 'mic-on' : ''}`} onClick={() => setWeighMode(!weighMode)} aria-label={weighMode ? 'Stop counting by weight' : 'Count by weight'} aria-pressed={weighMode}>
           <Icon name="scale" />
@@ -132,6 +132,11 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
           </button>
         )}
       </header>
+      {parts.length > 0 && (
+        <div className="progress shelf-progress" role="progressbar" aria-label="Counted on this shelf" aria-valuemin={0} aria-valuemax={parts.length} aria-valuenow={done}>
+          <div style={{ width: `${(done / parts.length) * 100}%` }} />
+        </div>
+      )}
 
       {voice && (
         <div className="voice-bar" role="status">
@@ -155,7 +160,7 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
         ))}
       </ul>
 
-      {parts.length === 0 && <div className="empty"><p>No parts here.</p></div>}
+      {parts.length === 0 && <div className="empty"><p>No parts on this shelf in {cageName(settings, run.cage)}.</p><p className="muted small">Part sitting here anyway? Tap <strong>Found an unlisted part</strong> below to count it or add it.</p></div>}
 
       {!blind && !finished && left.length > 0 && (
         <button className="btn wide looks-right" onClick={async () => {
@@ -167,7 +172,7 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
         </button>
       )}
       <button className="btn ghost wide" onClick={() => setFound(true)}>
-        <Icon name="plus" size={18} /> Found a part not listed here
+        <Icon name="plus" size={18} /> Found an unlisted part
       </button>
       {found && <FoundSheet cage={run.cage} loc={loc} onClose={() => setFound(false)} />}
 
@@ -211,7 +216,7 @@ function CountRow({ runId, part, entry, active, blind, first, onSubmit, weighMod
         <Thumb partId={part.id} hasPhoto={part.hasPhoto} />
         <div className="row-main">
           <div className="row-title">{part.partNumber || <span className="muted">No part #</span>}</div>
-          <div className="row-sub">{part.description || part.manufacturer || '—'}</div>
+          <div className="row-sub row-desc">{part.description || part.manufacturer || '—'}</div>
           <div className="row-meta">
             {counted ? (
               diff === 0 ? <span className="ok">✓ Matches {entry.expected} {part.uom}</span>

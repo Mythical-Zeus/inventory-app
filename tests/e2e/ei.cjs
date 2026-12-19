@@ -67,19 +67,19 @@ const part = async (p, id) => (await idb(p, 'parts')).find((x) => x.id === id)
   await p.click('[aria-label="Stop counting by weight"]'); await wait(100); console.log('   number boxes back:', await p.locator('.count-row input[type=number]').count())
 
   // 2 found on wrong shelf: put back, then move here
-  await p.click('button:has-text("Found a part not listed here")'); await p.fill('.sheet-card input[type=search]', 'nut'); await wait(300)
+  await p.click('button:has-text("Found an unlisted part")'); await p.fill('.sheet-card input[type=search]', 'nut'); await wait(300)
   console.log('2 results:', await p.locator('.sheet-card .row-title').allInnerTexts(), 'excludes shelf parts:', !(await p.locator('.sheet-card .row-title:has-text("SCREW")').count()))
   await p.click('.sheet-card .row:has-text("NUT-1")')
   await p.screenshot({ path: S + 'i3-found.png' })
   await p.click('button:has-text("Put it back later")'); await wait(300)
   const td = await idb(p, 'todos'); console.log('   todo:', td.map((t) => t.text), '| history:', (await idb(p, 'history')).filter((h) => h.partId === 'P3').map((h) => h.reason + ' ' + h.changes.map((c) => c.field + '>' + c.to)))
-  await p.click('button:has-text("Found a part not listed here")'); await p.fill('.sheet-card input[type=search]', 'NUT-1'); await wait(300)
+  await p.click('button:has-text("Found an unlisted part")'); await p.fill('.sheet-card input[type=search]', 'NUT-1'); await wait(300)
   await p.click('.sheet-card .row:has-text("NUT-1")'); await p.click('button:has-text("It lives here now")'); await wait(500)
   const n3 = await part(p, 'P3')
   console.log('   moved:', n3.cage, n3.location, 'sig', n3.labelSig, '| in list:', await p.locator('.count-row:has-text("NUT-1")').count(), '| history', (await idb(p, 'history')).filter((h) => h.partId === 'P3').map((h) => h.reason).join(','))
   await p.click('.toast button'); await wait(400)
   const n3b = await part(p, 'P3'); console.log('   undo:', n3b.cage, n3b.location)
-  await p.click('button:has-text("Found a part not listed here")'); await p.click('button:has-text("Not in the app")'); await wait(300)
+  await p.click('button:has-text("Found an unlisted part")'); await p.click('button:has-text("Not in the app")'); await wait(300)
   console.log('   new part route:', await p.evaluate(() => location.hash))
 
   // 3 labels to reprint: edit location via edit form (put) marks dirty; quantity change doesn't

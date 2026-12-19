@@ -75,7 +75,7 @@ export function Equipment() {
           )
         })}
       </ul>
-      {q && shown.length === 0 && <div className="empty"><p>No machine matches “{query}”.</p></div>}
+      {q && shown.length === 0 && <div className="empty"><p>No machine matches “{query}”.</p><p className="muted small">Try the asset # or one word of the name, or tap <strong>+</strong> to add it.</p></div>}
 
       <button className={`fab ${fabHidden ? 'hide' : ''}`} onClick={() => go('/machine/new')} aria-label="Add machine"><Icon name="plus" size={28} /></button>
       <TabBar active="equipment" />

@@ -50,7 +50,7 @@ export function Dupes() {
       </header>
       <p className="muted small intro">Same part number, mfr number or cross-reference. The same part can rightly sit in two places. Only merge if it's really one stock that was entered twice.</p>
       {groups?.map((g) => <Group key={g.parts.map((p) => p.id).join()} g={g} onDismiss={() => bump((n) => n + 1)} />)}
-      {groups && groups.length === 0 && <div className="empty"><p>No duplicates found by number.</p></div>}
+      {groups && groups.length === 0 && <div className="empty"><p>No duplicates found by number.</p><p className="muted small">The same part entered under two numbers won’t show here: try <strong>Compare photos</strong>.</p></div>}
 
       <h2 className="section-title">Look alike in photos</h2>
       {!pairs && !phase && (

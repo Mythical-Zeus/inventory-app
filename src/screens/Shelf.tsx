@@ -65,7 +65,7 @@ export function Shelf({ cage, loc }: { cage: string; loc: string }) {
             <button className="row" onClick={() => go(`/part/${p.id}`)}>
               {p.hasPhoto && <Thumb partId={p.id} hasPhoto />}
               <div className="row-main">
-                <div className="row-title">{desc(p.description) || p.partNumber}</div>
+                <div className="row-title row-desc">{desc(p.description) || p.partNumber}</div>
                 <div className="row-sub">{(p.description ? p.partNumber : p.manufacturer) || '—'}</div>
                 {!!usedOn?.get(p.id)?.length && <div className="row-meta used-on"><Icon name="wrench" size={14} /><span>{usedOn.get(p.id)!.join(', ')}</span></div>}
               </div>
@@ -74,7 +74,7 @@ export function Shelf({ cage, loc }: { cage: string; loc: string }) {
           </li>
         ))}
       </ul>
-      {parts && parts.length === 0 && <div className="empty"><p>Nothing is listed on this shelf.</p></div>}
+      {parts && parts.length === 0 && <div className="empty"><p>Nothing is listed on this shelf.</p>{valid && <p className="muted small">Tap <strong>Move parts here</strong> to put parts on it.</p>}</div>}
 
       {valid && (
         <>

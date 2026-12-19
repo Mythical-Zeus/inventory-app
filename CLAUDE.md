@@ -35,6 +35,7 @@ Vite 8, React 19, TypeScript, vite-plugin-pwa, Dexie 4 (IndexedDB, schema in `sr
 - `src/App.tsx` loads Home, Parts and the part page with the app; every other screen goes through `later(() => import(...))` (React.lazy) and is fetched once the app is idle. A new screen should be added the same way.
 - `Part.barcodes` (box barcodes, `src/lib/barcodes.ts`) is app-only: not a CSV column, but kept in backups. `linkBarcode` moves a code off any other part and does not bump `updatedAt`. `db.seen` (last time a label was scanned) is not backed up.
 - The OCR worker must start with `workerBlobURL: false` and warm up only once the service worker controls the page (`src/lib/ocr.ts`): a blob worker's files skip the service worker and are lost when the HTTP cache expires, so reading labels offline fails. The by suite checks this with the browser cache cleared.
+- The Undo bar (`ToastHost`) places itself above whatever fixed or sticky strip is at the bottom (tabs, bottom search, docks); elements taller than 40% of the screen (sheet backdrops) are skipped. A new bottom bar needs no change there, but must be `position: fixed` or `sticky`. The bz suite checks it.
 
 ## Tests
 

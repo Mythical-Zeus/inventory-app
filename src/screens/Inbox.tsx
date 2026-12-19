@@ -115,7 +115,7 @@ export function Inbox() {
           {busy ? 'Attaching…' : `Attach ${ready.length} photo${ready.length === 1 ? '' : 's'}`}
         </button>
       )}
-      {items.length === 0 && <div className="empty"><Icon name="camera" size={40} /><p>No photos yet.</p></div>}
+      {items.length === 0 && <div className="empty"><Icon name="camera" size={40} /><p>No photos yet.</p><p className="muted small">Take label photos with the camera app as you walk the shelves, then choose them all here at once.</p></div>}
     </div>
   )
 }

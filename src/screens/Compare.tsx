@@ -82,7 +82,7 @@ function PickOther({ a, label }: { a: string; label: string }) {
           </button></li>
         ))}
       </ul>
-      {dq.trim() && parts && hits.length === 0 && <div className="empty"><p>No match.</p></div>}
+      {dq.trim() && parts && hits.length === 0 && <div className="empty"><p>No part matches.</p><p className="muted small">Try the Part #, the maker’s # or one word of the description.</p></div>}
     </div>
   )
 }

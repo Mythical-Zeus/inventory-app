@@ -12,7 +12,7 @@ export function PartRow({ part, sub, meta }: { part: Part; sub?: string; meta?: 
       <button className="row" onClick={() => go(`/part/${part.id}`)}>
         {part.hasPhoto && <Thumb partId={part.id} hasPhoto />}
         <div className="row-main">
-          <div className="row-title">{desc(part.description) || part.partNumber || <span className="muted">No description</span>}</div>
+          <div className="row-title row-desc">{desc(part.description) || part.partNumber || <span className="muted">No description</span>}</div>
           <div className="row-sub">{grey}</div>
           {meta}
         </div>

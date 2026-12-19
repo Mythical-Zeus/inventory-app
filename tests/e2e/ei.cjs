@@ -34,7 +34,7 @@ const part = async (p, id) => (await idb(p, 'parts')).find((x) => x.id === id)
     }
     q.onsuccess = () => { q.result.close(); res() }; q.onerror = () => rej(q.error)
   }))
-  await p.goto(U); await wait(800)
+  await p.goto(U + '#/parts'); await wait(800)
   const ps = await idb(p, 'parts')
   console.log('0 upgrade out of date:', ps.filter(dirty).map((x) => x.partNumber), '(want OLD-1 only)', ps.find((x) => x.id === 'P4').labelSig)
 

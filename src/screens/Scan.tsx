@@ -122,7 +122,7 @@ export function Scan() {
   const matches = parts && phase === 'done' ? matchParts(parts, cands) : []
   const searchFor = (t: string) => {
     sessionStorage.setItem('inv.q', t)
-    go('/', true)
+    go('/parts', true)
   }
 
   return (

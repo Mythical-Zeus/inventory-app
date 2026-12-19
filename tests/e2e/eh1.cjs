@@ -6,7 +6,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
   const b = await chromium.launch()
   const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 384, height: 832 }, deviceScaleFactor: 2 })
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && !m.text().includes('XNNPACK') && errs.push('console: ' + m.text()))
-  await p.goto(U); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   const items = [['P1', 'MOTOR-1', 'motor_orig.jpg'], ['P2', 'BRG-1', 'bearing_orig.jpg'], ['P3', 'AB-1', 'ab_orig.jpg'], ['P4', 'PLATE-1', 'nameplate_orig.jpg'], ['P5', 'ICON-1', 'd1.png'], ['P6', 'ICON-2', 'd2.png']]
   await p.evaluate((items) => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts'], 'readwrite')
     for (const [id, pn] of items) t.objectStore('parts').put({ id, partNumber: pn, description: 'Desc ' + pn, manufacturer: '', mfrPartNumber: '', cage: '1', location: 'A-01', quantity: 1, uom: 'EA', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1 })

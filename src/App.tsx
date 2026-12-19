@@ -39,6 +39,7 @@ import { Sync } from './screens/Sync'
 import { startAutoSync } from './lib/sync'
 import { LocTidy } from './screens/LocTidy'
 import { PartList } from './screens/PartList'
+import { Home } from './screens/Home'
 import { Scan } from './screens/Scan'
 import { Settings } from './screens/Settings'
 import { Shelf } from './screens/Shelf'
@@ -141,7 +142,9 @@ function Screen() {
       return <RunSummary id={route.id} />
     case 'settings':
       return <Settings />
-    default:
+    case 'list':
       return <PartList />
+    default:
+      return <Home />
   }
 }

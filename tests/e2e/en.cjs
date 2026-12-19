@@ -8,7 +8,7 @@ const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return i
   const b = await chromium.launch()
   const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 360, height: 780 }, deviceScaleFactor: 2 })
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push('console ' + m.text()))
-  await p.goto(U); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   await p.evaluate((dates) => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts'], 'readwrite')
     const mk = (id, pn, useBy, obsolete) => t.objectStore('parts').put({ id, partNumber: pn, description: 'Desc ' + pn, manufacturer: '', mfrPartNumber: '', cage: '1', location: 'C-01', quantity: 5, uom: 'EA', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, useBy, obsolete, createdAt: 1, updatedAt: 1 })
     mk('E1', 'ORING-OLD', dates[0]); mk('E2', 'SEALANT', dates[1]); mk('E3', 'BATTERY', dates[2]); mk('E4', 'ADHESIVE', dates[3]); mk('E5', 'NODATE'); mk('E6', 'OBS', dates[0], true)

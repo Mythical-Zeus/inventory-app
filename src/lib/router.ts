@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 
 export type Route =
+  | { name: 'home' }
   | { name: 'list' }
   | { name: 'part'; id: string }
   | { name: 'edit'; id: string }
@@ -52,6 +53,7 @@ function parse(hash: string): Route {
   if (a === 'mccheck') return { name: 'mccheck' }
   if (a === 'sync') return { name: 'sync' }
   if (a === 'putaway') return { name: 'putaway', cage: q.get('cage') ?? undefined }
+  if (a === 'parts') return { name: 'list' }
   if (a === 'equipment') return { name: 'equipment' }
   if (a === 'converter') return { name: 'converter' }
   if (a === 'lube') return { name: 'lube' }
@@ -82,7 +84,7 @@ function parse(hash: string): Route {
   if (a === 'count' && b) return { name: 'run', id: b }
   if (a === 'count') return { name: 'count' }
   if (a === 'labels') return { name: 'labels', ids: q.get('ids')?.split(',').filter(Boolean), machines: q.get('machines')?.split(',').filter(Boolean), reprint: q.get('reprint') === '1' }
-  return { name: 'list' }
+  return { name: 'home' }
 }
 
 const subscribe = (l: () => void) => {

@@ -7,7 +7,7 @@ const get = (p, store) => p.evaluate((store) => new Promise((res) => { const q =
   const b = await chromium.launch()
   const p = await (await b.newContext({ viewport: { width: 384, height: 832 }, acceptDownloads: true })).newPage()
   const errs = []; const expected = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { (/Not an Excel/.test(d.message()) ? expected : errs).push('dialog: ' + d.message()); d.accept() })
-  await p.goto(U); await wait(500)
+  await p.goto(U + '#/parts'); await wait(500)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts'], 'readwrite')
     const base = { manufacturer: '', mfrPartNumber: '', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1, description: 'Pin', uom: 'EA' }
     t.objectStore('parts').put({ ...base, id: 'S1', partNumber: 'PIN-1', cage: '1', location: 'A', quantity: 2 })

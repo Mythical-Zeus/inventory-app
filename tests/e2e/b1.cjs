@@ -17,7 +17,7 @@ const U = 'http://localhost:4173/inventory-app/'
   await p.screenshot({ path: S + 'b1-addanother.png' })
   // add 8 more quickly via DB for banner (>=10 parts)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction('parts', 'readwrite'); for (let i = 0; i < 8; i++) t.objectStore('parts').put({ id: 'Z' + i, partNumber: 'P-' + (i * 7 % 10), description: 'Filler ' + i, manufacturer: '', mfrPartNumber: '', cage: String(1 + (i % 2)), location: ['A-2', 'A-10', ''][i % 3], quantity: i, uom: 'EA', notes: '', hasPhoto: false, createdAt: 1, updatedAt: 1 + i }); t.oncomplete = res } }))
-  await p.goto(U + '#/'); await p.reload(); await p.waitForSelector('.row')
+  await p.goto(U + '#/parts'); await p.reload(); await p.waitForSelector('.row')
   console.log('banner:', await p.textContent('.banner strong'))
   await p.click('.filter-btn'); await p.selectOption('[aria-label="Sort"]', 'shelf'); await p.click('.filter-sheet .btn.primary')
   console.log('shelf heads:', await p.$$eval('.shelf-head', (e) => e.map((x) => x.textContent)))

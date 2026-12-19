@@ -8,7 +8,7 @@ const changes = async (p) => { await p.goto(U + '#/data'); await p.reload(); awa
   const b = await chromium.launch()
   const p = await (await b.newContext({ viewport: { width: 384, height: 832 } })).newPage()
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept())
-  await p.goto(U); await wait(500)
+  await p.goto(U + '#/parts'); await wait(500)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts'], 'readwrite'); const st = t.objectStore('parts')
     const base = { manufacturer: '', mfrPartNumber: '', notes: '', whereUsed: '', vendor: 'V', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1, uom: 'EA', quantity: 1, cage: '1', location: 'A', description: 'd' }
     st.put({ ...base, id: 'P1', partNumber: 'GAL-1' }); st.put({ ...base, id: 'P2', partNumber: 'DEL-1' })

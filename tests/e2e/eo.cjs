@@ -15,7 +15,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
     }, 200) } abort() { this.onend?.() } stop() {} }
   })
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push('console ' + m.text()))
-  await p.goto(U); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts', 'machines'], 'readwrite')
     const mk = (id, pn, desc, cat) => t.objectStore('parts').put({ id, partNumber: pn, description: desc, manufacturer: '', mfrPartNumber: '', cage: '1', location: 'D-01', quantity: 4, uom: 'EA', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, category: cat, createdAt: 1, updatedAt: 1 })
     mk('P1', 'BRG-6205', 'BEARING, BALL, 6205-2RS', 'Bearings'); mk('P2', 'ELB-050', 'ELBOW, 90, 1/2" NPT, BRASS', 'Fittings'); mk('P3', 'WSH-516', 'WASHER, FLAT, 5/16', 'Fasteners')
@@ -58,7 +58,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
   await p.setInputFiles('input[accept^=".zip"]', S + 'ob.zip'); await p.click('button:has-text("Replace and restore")'); await p.waitForSelector('.ok-note')
   console.log('  lube after restore:', await p.evaluate(() => new Promise((r) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const g = q.result.transaction('lube').objectStore('lube').getAll(); g.onsuccess = () => r(g.result.map((l) => l.point + ':' + l.lubricant + ':' + (l.partId ?? ''))) } })))
   // 3 voice search
-  await p.goto(U + '#/'); await wait(500)
+  await p.goto(U + '#/parts'); await wait(500)
   const say = async (alts) => { await p.evaluate((a) => { window.__say = a }, alts); await p.click('[aria-label="Search by voice"]'); await wait(250); const mid = await p.inputValue('.search input'); await wait(500); return [mid, await p.inputValue('.search input'), await p.locator('.list .row-title').allInnerTexts()] }
   console.log('3 elbow:', JSON.stringify(await say(['half inch NPT elbow'])))
   console.log('  digits:', JSON.stringify(await say(['six two oh five'])))

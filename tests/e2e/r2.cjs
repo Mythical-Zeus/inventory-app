@@ -6,7 +6,7 @@ const get = (p, store) => p.evaluate((store) => new Promise((res) => { const q =
   const b = await chromium.launch()
   const p = await (await b.newContext({ viewport: { width: 384, height: 832 } })).newPage()
   const errs = []; p.on('pageerror', (e) => errs.push(e.message))
-  await p.goto(U); await wait(500)
+  await p.goto(U + '#/parts'); await wait(500)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts', 'runs', 'counts', 'machines', 'lube'], 'readwrite')
     const base = { partNumber: 'DUP-1', description: 'GREASE EP2', manufacturer: '', mfrPartNumber: '', cage: '1', location: 'A-02', uom: 'EA', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1 }
     t.objectStore('parts').put({ ...base, id: 'D1', quantity: 3 })

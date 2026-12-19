@@ -60,43 +60,43 @@ export function Count() {
       </header>
 
       {data && (
-        <button className="card due-card plan-link" onClick={() => go('/plan')}>
-          <span className="num"><Icon name="list" size={22} /></span>
-          <div className="row-main">
-            <div className="row-title">{data.plan ? `Count plan · ${data.plan.doneParts.toLocaleString()} of ${data.plan.totalParts.toLocaleString()}` : 'Plan a full count'}</div>
-            <div className="row-sub">{data.plan ? planLine(data.plan) : 'Pick a finish date; get a few shelves a day'}</div>
-          </div>
-          <Icon name="chevron" />
-        </button>
-      )}
-      {data && data.critical > 0 && (
-        <button className={`card due-card ${data.critDue ? 'crit' : 'ok'}`} onClick={() => go(`/due?crit=1&days=${settings.criticalDays}`)}>
-          <span className="num">{data.critDue ? data.critDue.toLocaleString() : <Icon name="check" size={22} />}</span>
-          <div className="row-main">
-            <div className="row-title">{data.critDue ? `Critical part${data.critDue === 1 ? '' : 's'} due` : 'Critical parts up to date'}</div>
-            <div className="row-sub">{data.critical.toLocaleString()} critical · count every {settings.criticalDays} days</div>
-          </div>
-          <Icon name="chevron" />
-        </button>
-      )}
-      {data && (
-        <button className="card due-card" onClick={() => go('/due?days=90')}>
-          <span className="num">{data.stale.toLocaleString()}</span>
-          <div className="row-main">
-            <div className="row-title">Not counted in 90+ days</div>
-            <div className="row-sub">Includes parts never counted</div>
-          </div>
-          <Icon name="chevron" />
-        </button>
+        <ul className="list calm count-top">
+          <li><button className="row simple due-card plan-link" onClick={() => go('/plan')}>
+            <Icon name="list" />
+            <div className="row-main">
+              <div className="row-title">{data.plan ? `Count plan · ${data.plan.doneParts.toLocaleString()} of ${data.plan.totalParts.toLocaleString()}` : 'Plan a full count'}</div>
+              <div className="row-sub">{data.plan ? planLine(data.plan) : 'Pick a finish date; get a few shelves a day'}</div>
+            </div>
+            <Icon name="chevron" />
+          </button></li>
+          {data.critical > 0 && (
+            <li><button className={`row simple due-card ${data.critDue ? 'crit' : 'ok'}`} onClick={() => go(`/due?crit=1&days=${settings.criticalDays}`)}>
+              <div className="row-main">
+                <div className="row-title">{data.critDue ? `Critical part${data.critDue === 1 ? '' : 's'} due` : 'Critical parts up to date'}</div>
+                <div className="row-sub">{data.critical.toLocaleString()} critical · count every {settings.criticalDays} days</div>
+              </div>
+              <strong className={`need-num ${data.critDue ? 'bad' : 'ok'}`}>{data.critDue ? data.critDue.toLocaleString() : <Icon name="check" size={20} />}</strong>
+            </button></li>
+          )}
+          <li><button className="row simple due-card" onClick={() => go('/due?days=90')}>
+            <div className="row-main">
+              <div className="row-title">Not counted in 90+ days</div>
+              <div className="row-sub">Includes parts never counted</div>
+            </div>
+            <strong className="need-num">{data.stale.toLocaleString()}</strong>
+          </button></li>
+        </ul>
       )}
 
+      <h2 className="home-label">Cages</h2>
+      <ul className="list calm cage-list">
       {data && CAGES.map((c) => {
         const run = data.open.find((r) => r.cage === c)
         const total = data.perCage[c]
         const done = run ? data.openProgress[run.id] : 0
         const pct = total ? Math.round((done / total) * 100) : 0
         return (
-          <section key={c} className="card cage-card">
+          <li key={c} className="cage-card">
             <div className="cage-head">
               <div>
                 <div className="cage-title">{cageName(settings, c)}</div>
@@ -114,14 +114,15 @@ export function Count() {
                 <div className="muted small">{done.toLocaleString()} of {total.toLocaleString()} counted · started {fmtDate(run.startedAt)}</div>
               </>
             )}
-          </section>
+          </li>
         )
       })}
+      </ul>
 
       {data && data.finished.length > 0 && (
         <>
-          <h2 className="section-title">Finished counts</h2>
-          <ul className="list">
+          <h2 className="home-label">Finished counts</h2>
+          <ul className="list calm">
             {data.finished.map((r) => (
               <li key={r.id}>
                 <button className="row simple" onClick={() => go(`/count/${r.id}/done`)}>

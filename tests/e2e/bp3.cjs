@@ -5,7 +5,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 ;(async () => {
   const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 384, height: 832 } })).newPage()
   const errs = []; p.on('pageerror', (e) => errs.push(e.message))
-  await p.goto(U); await wait(500)
+  await p.goto(U + '#/parts'); await wait(500)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts'], 'readwrite')
     t.objectStore('parts').put({ id: 'F1', partNumber: 'PHOTO-ME', description: 'd', manufacturer: '', mfrPartNumber: '', notes: '', whereUsed: '', vendor: 'V', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1, uom: 'EA', quantity: 2, cage: '1', location: 'A' })
     t.oncomplete = () => { q.result.close(); res() } } }))

@@ -10,7 +10,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
     window.BarcodeDetector = class { static async getSupportedFormats() { return ['code_128', 'qr_code', 'ean_13'] } async detect(bmp) { return window.__bc ?? [] } }
   })
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message))
-  await p.goto(U); await wait(500)
+  await p.goto(U + '#/parts'); await wait(500)
   const fillWith = async (file, bc) => {
     await p.evaluate((bc) => (window.__bc = bc), bc ?? [])
     const fc = p.waitForEvent('filechooser'); await p.click('button:has-text("Fill from photo")'); await (await fc).setFiles(S + 'labels/' + file)

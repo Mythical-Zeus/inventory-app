@@ -9,7 +9,7 @@ const cats = async (p) => Object.fromEntries((await idb(p, 'parts')).map((x) => 
   const b = await chromium.launch()
   const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 384, height: 832 }, deviceScaleFactor: 2, acceptDownloads: true })
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message))
-  await p.goto(U); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts'], 'readwrite')
     const mk = (id, pn, desc, mfr, mpn, loc, alt = '') => t.objectStore('parts').put({ id, partNumber: pn, description: desc, manufacturer: mfr, mfrPartNumber: mpn, cage: '1', location: loc, quantity: 2, uom: 'EA', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: alt, critical: false, specUrl: '', hasPhoto: false, createdAt: Date.now(), updatedAt: 1 })
     mk('P1', 'BRG-100', 'Deep groove bearing', 'SKF', '6205-2RSH/C3', 'A-01'); mk('P2', 'BRG-101', 'ball bearing sealed', 'NSK', '6205DDU', 'A-02'); mk('P3', '1205', 'Hydraulic hose 1205', 'Parker', '', 'B-01')
@@ -56,7 +56,7 @@ const cats = async (p) => Object.fromEntries((await idb(p, 'parts')).map((x) => 
   await p.click('.label-dock .btn'); await wait(500)
   console.log('   after:', (await idb(p, 'parts')).map((x) => x.description))
   // 6 list filter
-  await p.goto(U); await wait(300); await p.click('.filter-btn'); await p.waitForSelector('.filter-sheet'); console.log('6 filter options:', await p.$$eval('[aria-label="Category filter"] option', (o) => o.map((x) => x.textContent)))
+  await p.goto(U + '#/parts'); await wait(300); await p.click('.filter-btn'); await p.waitForSelector('.filter-sheet'); console.log('6 filter options:', await p.$$eval('[aria-label="Category filter"] option', (o) => o.map((x) => x.textContent)))
   await p.selectOption('[aria-label="Category filter"]', 'Bearings'); await p.click('.filter-sheet .btn.primary'); await wait(300); console.log('   bearings:', await p.$$eval('.list .row-title', (r) => r.map((x) => x.textContent)))
   await p.screenshot({ path: S + 'g6-list.png' })
   await p.fill('.search input', 'bearing'); await wait(300); console.log('   search in filter:', await p.$$eval('.list .row-title', (r) => r.map((x) => x.textContent)))
@@ -69,7 +69,7 @@ const cats = async (p) => Object.fromEntries((await idb(p, 'parts')).map((x) => 
   await p.setInputFiles('input[accept^=".csv"]', S + 'g2.csv'); await p.waitForSelector('.sheet-card'); await wait(300); await p.click('.sheet-card button:has-text("Import")'); await p.waitForSelector('.ok-note')
   console.log('   import:', (await cats(p))['WID-1'])
   // 8 bulk category
-  await p.goto(U); await wait(300); await p.click('button:has-text("Select")'); await p.click('.row:has-text("BRG-100")'); await p.click('.row:has-text("BLT-1")'); await p.click('.select-dock button:has-text("Edit")')
+  await p.goto(U + '#/parts'); await wait(300); await p.click('button:has-text("Select")'); await p.click('.row:has-text("BRG-100")'); await p.click('.row:has-text("BLT-1")'); await p.click('.select-dock button:has-text("Edit")')
   await p.fill('input[list=bulk-cats]', 'Spares'); await p.click('.sheet-card button.primary'); await wait(500)
   console.log('8 bulk:', JSON.stringify(await cats(p)))
   console.log('errors:', errs)

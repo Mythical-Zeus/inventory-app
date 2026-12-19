@@ -15,7 +15,7 @@ const seed = (p, n, desc = 'Part') => p.evaluate(([n, desc]) => new Promise((res
   const g = await mockGoogle(ctx)
   const p = await ctx.newPage(); p.setDefaultTimeout(8000)
   const errs = []; const dialogs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { dialogs.push(d.message()); d.accept() })
-  await p.goto(U); await wait(600); await seed(p, 40)
+  await p.goto(U + '#/parts'); await wait(600); await seed(p, 40)
   // cancelled sign-in
   await p.goto(U + '#/data'); await p.reload(); await wait(700)
   await p.evaluate(() => { window.__denySignIn = true })

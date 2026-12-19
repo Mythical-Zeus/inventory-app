@@ -174,3 +174,12 @@ Things that can only be tested on the real phone. Note anything that fails and s
 119. [ ] **Shelf view:** tap a shelf heading. Parts used on machines show the machine names; **Photo walk (n)** walks only that shelf.
 120. [ ] **Rest looks right:** count one part on a shelf, then tap **Rest looks right**: the others count as on record, with Undo.
 121. [ ] **Auto theme:** Settings → Appearance → **Auto**. Light between 7 am and 7 pm, dark otherwise; it switches by itself.
+122. [ ] **Home:** close the app fully and open it from the icon. It opens on **Home**: search, four shortcuts, **Needs you**, pinned and recent parts. Each shortcut opens the right screen.
+123. [ ] **Search from Home:** type part of a description with gloves on. Matches show under the box; with one match, the keyboard's search key opens it. **See all in Parts** carries the words over.
+124. [ ] **Scanner on Home:** with the Bluetooth scanner, scan a part label while on Home. It opens that part.
+125. [ ] **Five tabs:** Home, Parts, Count, Equipment, More all fit and are easy to hit with a gloved thumb.
+126. [ ] **Part page:** the description, big quantity and **Cage · shelf** are at the top. Tap the shelf to open it; **Move** still moves. **Details** and **History** open and close. **Look up** shows the supplier links.
+127. [ ] **Pin:** pin a part from its page; it shows under **Pinned** on Home.
+128. [ ] **More:** three groups (Everyday, Reference, App), no boxes.
+129. [ ] **+ button:** scroll down Parts: the + slides away; scroll up a little and it comes back. The last part's quantity is never hidden.
+130. [ ] **Swipe hint:** Parts shows "Swipe a part left" once; after **Got it** or a first swipe it stays gone.

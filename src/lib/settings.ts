@@ -7,6 +7,8 @@ export interface Settings {
   theme: 'dark' | 'light' | 'auto'
   /** Which parts-list layout this phone has switched to (2 = the calmer list, grouped by shelf). */
   listV?: number
+  /** The one-time "swipe a part left" hint on Parts has been dismissed. */
+  swipeHint?: boolean
   cageNames: Record<Cage, string>
   /** Cage names once written to a CSV (lower case → cage), so files made before a rename still read. */
   cageAliases?: Record<string, Cage>

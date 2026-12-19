@@ -6,7 +6,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
   const b = await chromium.launch()
   const p = await (await b.newContext({ viewport: { width: 384, height: 832 } })).newPage()
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { errs.push('dialog: ' + d.message()); d.accept() })
-  await p.goto(U); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts'], 'readwrite'); const st = t.objectStore('parts')
     const base = { manufacturer: '', mfrPartNumber: '', notes: '', whereUsed: '', vendor: 'V', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1, uom: 'EA', quantity: 0, location: '', description: 'd' }
     st.put({ ...base, id: 'O1', partNumber: 'OBS-1', cage: '1', obsolete: true }); st.put({ ...base, id: 'O1b', partNumber: 'OBS-1', cage: '2' })

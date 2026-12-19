@@ -13,7 +13,7 @@ const hist = async (p, id) => (await idb(p, 'history')).filter((h) => h.partId =
     window.__say = (t) => window.__rec.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: true })] })
   })
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message))
-  await p.goto(U); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts'], 'readwrite')
     const mk = (id, pn, loc, qty) => t.objectStore('parts').put({ id, partNumber: pn, description: 'Desc ' + pn, manufacturer: '', mfrPartNumber: '', cage: '1', location: loc, quantity: qty, uom: 'EA', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: Date.now() - 86400000 * 3, updatedAt: 1 })
     mk('P1', 'BRG-1', 'A-01', 10); mk('P2', 'BELT-1', 'A-01', 4); mk('P3', 'SEAL-1', 'A-01', 2); mk('P4', 'BRG-1', 'B-01', 1)
@@ -27,17 +27,17 @@ const hist = async (p, id) => (await idb(p, 'history')).filter((h) => h.partId =
   await p.click('button:has-text("Save")'); await wait(500)
   await p.goto(U + '#/part/P2'); await p.click('.move-link'); await p.waitForSelector('form.sheet-card'); await p.click('form.sheet-card .seg button:has-text("Cage 2")'); await p.fill('form.sheet-card input', 'C-09'); await p.click('form.sheet-card button[type=submit]'); await wait(500)
   console.log('1 history P2:', JSON.stringify(await hist(p, 'P2')))
-  await p.goto(U + '#/part/P2'); await p.waitForSelector('.history'); await p.evaluate(() => document.querySelector('.history').scrollIntoView())
+  await p.goto(U + '#/part/P2'); await p.click('.part-history summary'); await p.waitForSelector('.history'); await p.evaluate(() => document.querySelector('.history').scrollIntoView())
   console.log('   UI:', await p.$$eval('.history li', (l) => l.map((x) => x.innerText.replace(/\n/g, ' | '))))
   await p.screenshot({ path: S + 'f1-history.png' })
 
   // 2 pin
-  await p.click('[aria-label="Pin to top of Parts"]'); await wait(300)
-  await p.goto(U + '#/part/P3'); await p.click('[aria-label="Pin to top of Parts"]'); await wait(300)
-  await p.goto(U); await wait(400); console.log('2 pinned strip:', await p.$$eval('.pin-chip', (c) => c.map((x) => x.textContent)), 'history untouched:', (await hist(p, 'P3')).length)
+  await p.click('[aria-label="Pin to Home"]'); await wait(300)
+  await p.goto(U + '#/part/P3'); await p.click('[aria-label="Pin to Home"]'); await wait(300)
+  await p.goto(U); await wait(400); console.log('2 pinned on Home:', await p.$$eval('.home-pinned .row-sub', (c) => c.map((x) => x.textContent)), 'history untouched:', (await hist(p, 'P3')).length)
   await p.screenshot({ path: S + 'f2-pins.png' })
-  await p.click('.pin-chip:has-text("SEAL-1")'); await p.click('[aria-label=Unpin]'); await wait(200); await p.goto(U); await wait(300)
-  console.log('   after unpin:', await p.$$eval('.pin-chip', (c) => c.map((x) => x.textContent)))
+  await p.click('.home-pinned .row:has-text("SEAL-1")'); await p.click('[aria-label=Unpin]'); await wait(200); await p.goto(U); await wait(300)
+  console.log('   after unpin:', await p.$$eval('.home-pinned .row-sub', (c) => c.map((x) => x.textContent)))
 
   // 3 recount prompt (default 10%) on normal count
   await p.goto(U + '#/count'); await wait(300)

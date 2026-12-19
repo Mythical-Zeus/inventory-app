@@ -13,7 +13,7 @@ const idb = (p, stores) => p.evaluate((stores) => new Promise((r) => { const q =
     window.__say = (t) => window.__rec.onresult({ resultIndex: 0, results: [Object.assign([{ transcript: t }], { isFinal: true })] })
   })
   const p = await ctx.newPage(); p.on('console', (m) => m.text().match(/START|ABORT/) && console.log('>', m.text())); const errs = []; p.on('pageerror', (e) => errs.push(e.message))
-  await p.goto(U); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts', 'machines'], 'readwrite')
     const mk = (id, pn, loc, qty) => t.objectStore('parts').put({ id, partNumber: pn, description: 'Desc ' + pn, manufacturer: '', mfrPartNumber: '', cage: '1', location: loc, quantity: qty, uom: 'EA', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1 })
     mk('P1', 'BRG-1', 'A-01', 4); mk('P2', 'BELT-1', 'A-01', 2); mk('P3', 'SEAL-1', 'A-01', 10); mk('P4', 'GEAR-1', 'A-02', 1); mk('P5', 'GEAR-2', 'A-02', 1)
@@ -47,7 +47,7 @@ const idb = (p, stores) => p.evaluate((stores) => new Promise((r) => { const q =
   d = await idb(p, ['photos', 'extraPhotos']); console.log('2 backup restore extras:', d.extraPhotos.length, 'blob ok:', d.extraPhotos.every((x) => x.full.size > 1000 && x.thumb.size > 100))
 
   // 3 NFC write + read
-  await p.goto(U + '#/part/P1'); await p.click('button:has-text("NFC")'); await wait(400)
+  await p.goto(U + '#/part/P1'); await p.click('.part-details summary'); await p.click('button:has-text("NFC")'); await wait(400)
   await p.screenshot({ path: S + 'e3-nfc.png' })
   console.log('3 nfc written:', await p.evaluate(() => window.__nfcWritten), '|', await p.textContent('.toast').catch(() => '-'))
   await p.goto(U + '#/shelf/1/A-01'); console.log('   shelf btn:', await p.locator('button:has-text("NFC")').count())
@@ -77,18 +77,18 @@ const idb = (p, stores) => p.evaluate((stores) => new Promise((r) => { const q =
   await p.evaluate(() => window.__say('stop')); await wait(300); console.log('   stop → bar:', await p.locator('.voice-bar').count())
 
   // 5 scanner
-  await p.goto(U); await wait(300); await p.evaluate(() => document.activeElement?.blur())
+  await p.goto(U + '#/parts'); await wait(300); await p.evaluate(() => document.activeElement?.blur())
   await p.keyboard.type('SEAL-1', { delay: 8 }); await p.keyboard.press('Enter'); await wait(600)
   console.log('5 scan search opened:', await p.evaluate(() => location.hash))
   await p.goto(U + '#/more'); await wait(200)
   await p.keyboard.type('https://mythical-zeus.github.io/inventory-app/#/machine/M1', { delay: 3 }); await p.keyboard.press('Enter'); await wait(500)
   console.log('   scan label url:', await p.evaluate(() => location.hash))
-  await p.goto(U); await wait(300); await p.evaluate(() => document.activeElement?.blur())
+  await p.goto(U + '#/parts'); await wait(300); await p.evaluate(() => document.activeElement?.blur())
   await p.keyboard.type('GEAR', { delay: 8 }); await p.keyboard.press('Enter'); await wait(600)
   console.log('   2 hits stays on list:', await p.evaluate(() => location.hash), await p.inputValue('.search input'))
   await p.fill('.search input', 'BELT'); await p.press('.search input', 'Enter'); await wait(400)
   console.log('   enter in search, 1 hit:', await p.evaluate(() => location.hash))
-  await p.goto(U); await wait(300); await p.evaluate(() => document.activeElement?.blur())
+  await p.goto(U + '#/parts'); await wait(300); await p.evaluate(() => document.activeElement?.blur())
   await p.keyboard.type('abc', { delay: 200 }); await p.keyboard.press('Enter'); await wait(300)
   console.log('   slow typing ignored:', await p.evaluate(() => location.hash), JSON.stringify(await p.inputValue('.search input')))
 

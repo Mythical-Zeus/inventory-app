@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 const WIDTH = 72
 let closeOpen: (() => void) | undefined
 
-export function SwipeRow({ actions, disabled, children }: { actions: { label: string; icon: ReactNode; run: () => void }[]; disabled?: boolean; children: ReactNode }) {
+export function SwipeRow({ actions, disabled, onOpen, children }: { actions: { label: string; icon: ReactNode; run: () => void }[]; disabled?: boolean; onOpen?: () => void; children: ReactNode }) {
   const full = actions.length * WIDTH
   const [x, setXState] = useState(0)
   // The latest offset, for pointerup (state can lag a fast swipe by a render).
@@ -22,7 +22,7 @@ export function SwipeRow({ actions, disabled, children }: { actions: { label: st
   const open = x !== 0
   const settle = (to: number) => {
     setX(to)
-    if (to) { if (closeOpen !== close) closeOpen?.(); closeOpen = close } else if (closeOpen === close) closeOpen = undefined
+    if (to) { if (closeOpen !== close) closeOpen?.(); closeOpen = close; onOpen?.() } else if (closeOpen === close) closeOpen = undefined
   }
 
   return (

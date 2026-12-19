@@ -6,7 +6,7 @@ const U = 'http://localhost:4173/inventory-app/'
   const p = await (await b.newContext({ viewport: { width: 384, height: 832 }, deviceScaleFactor: 2 })).newPage()
   const errs = []
   p.on('pageerror', (e) => errs.push(e.message))
-  await p.goto(U)
+  await p.goto(U + '#/parts')
   // seed via Dexie-compatible raw IndexedDB after app opened DB
   await p.waitForTimeout(500)
   await p.evaluate(() => new Promise((res) => {

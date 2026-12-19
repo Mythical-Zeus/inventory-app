@@ -8,7 +8,7 @@ const py = (code) => execSync(`python3 -I -c "${code}"`).toString().trim()
   const b = await chromium.launch()
   const p = await (await b.newContext({ viewport: { width: 384, height: 832 }, acceptDownloads: true })).newPage()
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { errs.push('dialog: ' + d.message()); d.accept() })
-  await p.goto(U); await wait(500)
+  await p.goto(U + '#/parts'); await wait(500)
   await p.evaluate(() => new Promise((res) => {
     const c = document.createElement('canvas'); c.width = 10; c.height = 10
     c.toBlob((blob) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts', 'photos'], 'readwrite')

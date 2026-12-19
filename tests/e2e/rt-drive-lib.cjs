@@ -42,7 +42,7 @@ async function fresh(browser, parts, errs) {
   const g = await mockGoogle(ctx)
   const p = await ctx.newPage(); p.setDefaultTimeout(8000)
   p.on('pageerror', (e) => errs.push('pageerror: ' + e.message)); p.on('dialog', (d) => d.accept())
-  await p.goto(U); await wait(500)
+  await p.goto(U + '#/parts'); await wait(500)
   await seed(p, parts)
   await p.goto(U + '#/data'); await p.reload(); await wait(600)
   await p.click('button:has-text("Connect Google Drive")'); await wait(1500)

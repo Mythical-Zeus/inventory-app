@@ -9,7 +9,7 @@ const sent = (p) => p.evaluate(() => JSON.parse(localStorage.getItem('inv.mcSent
   const b = await chromium.launch()
   const p = await (await b.newContext({ viewport: { width: 384, height: 832 }, acceptDownloads: true })).newPage()
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { errs.push('dialog: ' + d.message()); d.accept() })
-  await p.goto(U); await wait(500)
+  await p.goto(U + '#/parts'); await wait(500)
   await idb(p, `const base = { manufacturer: '', mfrPartNumber: '', notes: '', whereUsed: '', vendor: 'V', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1, description: 'Mine', uom: 'EA', quantity: 4, cage: '1' }
     st.put({ ...base, id: 'K', partNumber: 'KEEP-1', location: 'A', mc: { ItemName: 'MINE' } })
     st.put({ ...base, id: 'G', partNumber: 'GONE-1', location: 'A' })

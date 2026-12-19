@@ -48,7 +48,7 @@ export function Shelf({ cage, loc }: { cage: string; loc: string }) {
   return (
     <div className="screen">
       <header className="topbar">
-        <button className="icon-btn" onClick={() => back('/')} aria-label="Back"><Icon name="back" /></button>
+        <button className="icon-btn" onClick={() => back('/parts')} aria-label="Back"><Icon name="back" /></button>
         <div className="title-stack">
           <h1 className="truncate">{loc}</h1>
           <span>{valid ? cageName(settings, cage as Cage) : 'Unknown cage'} · {parts?.length ?? '…'} parts</span>
@@ -57,7 +57,7 @@ export function Shelf({ cage, loc }: { cage: string; loc: string }) {
 
       {valid && <ShelfPhoto cage={cage as Cage} loc={parts?.[0]?.location.trim() || loc} />}
 
-      <ul className="list">
+      <ul className="list calm">
         {parts?.map((p) => (
           <li key={p.id}>
             <button className="row" onClick={() => go(`/part/${p.id}`)}>

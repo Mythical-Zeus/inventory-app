@@ -7,7 +7,7 @@ const U = 'http://localhost:4173/inventory-app/'
   const ctx = await b.newContext({ viewport: { width: 384, height: 832 }, deviceScaleFactor: 2, acceptDownloads: true })
   const p = await ctx.newPage()
   const errs = []; p.on('pageerror', (e) => errs.push(e.message))
-  await p.goto(U); await p.waitForTimeout(400)
+  await p.goto(U + '#/parts'); await p.waitForTimeout(400)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction('parts', 'readwrite'); [['6205-2RS','A-01',12],['6206-2RS','A-01',8],['B56','A-02',4],['PSP-104','A-10',2],['ORK','',1]].forEach((r, i) => t.objectStore('parts').put({ id: 'S' + i, partNumber: r[0], description: 'Desc ' + r[0], manufacturer: '', mfrPartNumber: '', cage: '1', location: r[1], quantity: r[2], uom: 'EA', notes: '', hasPhoto: false, createdAt: 1, updatedAt: 1 })); t.oncomplete = res } }))
   // shelf labels
   await p.goto(U + '#/labels'); await p.reload(); await p.waitForSelector('.mode-seg')
@@ -37,7 +37,7 @@ const U = 'http://localhost:4173/inventory-app/'
   const [d3] = await Promise.all([p.waitForEvent('download'), p.click('button:has-text("alignment test")')]); await d3.saveAs(S + 'align.pdf')
   // glove
   await p.click('button[aria-label="Glove mode"]')
-  await p.goto(U + '#/'); await p.waitForSelector('.row'); await p.screenshot({ path: S + 'e3-glove.png' })
+  await p.goto(U + '#/parts'); await p.waitForSelector('.row'); await p.screenshot({ path: S + 'e3-glove.png' })
   console.log('errors:', errs)
   await b.close()
 })()

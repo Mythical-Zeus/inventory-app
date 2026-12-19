@@ -8,7 +8,7 @@ const idb = (p, s) => p.evaluate((s) => new Promise((r) => { const q = indexedDB
   const b = await chromium.launch()
   const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 360, height: 780 }, deviceScaleFactor: 2 })
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && errs.push('console ' + m.text()))
-  await p.goto(U); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts', 'machines', 'partMachines'], 'readwrite')
     const mk = (id, pn, cat, loc) => t.objectStore('parts').put({ id, partNumber: pn, description: 'Desc ' + pn, manufacturer: '', mfrPartNumber: '', cage: '1', location: loc, quantity: 3, uom: 'EA', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, category: cat, createdAt: 1, updatedAt: 1 })
     mk('B1', 'BRG-1', 'Bearings', 'A-01'); mk('B2', 'BRG-2', 'Bearings', 'A-01'); mk('F1', 'HHCS-1', 'Fasteners', 'A-02'); mk('F2', 'HHCS-2', 'Fasteners', 'A-02'); mk('F3', 'HHCS-3', 'Fasteners', 'A-02'); mk('N1', 'MISC-1', '', 'A-03'); mk('L1', 'LINKED-1', 'Bearings', 'A-01')

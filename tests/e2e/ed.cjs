@@ -11,7 +11,7 @@ const parts = (p) => p.evaluate(() => new Promise((r) => { const q = indexedDB.o
     window.BarcodeDetector = class { static async getSupportedFormats() { return ['qr_code', 'code_128'] } async detect() { return window.__qr ? [{ format: 'qr_code', rawValue: window.__qr }] : [] } }
   })
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message))
-  await p.goto(U); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts', 'machines', 'partMachines'], 'readwrite')
     const mk = (id, pn, cage, loc, mfr = '', mpn = '') => t.objectStore('parts').put({ id, partNumber: pn, description: 'Desc ' + pn, manufacturer: mfr, mfrPartNumber: mpn, cage, location: loc, quantity: 3, uom: 'EA', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1 })
     mk('P1', 'BRG-1', '1', 'A-01', 'SKF', '6205-2RS'); mk('P2', 'BELT-1', '1', 'A-01'); mk('P3', 'SEAL-1', '1', 'A-02'); mk('P4', 'OLDPUMP-SEAL', '2', 'C-01')
@@ -21,16 +21,16 @@ const parts = (p) => p.evaluate(() => new Promise((r) => { const q = indexedDB.o
     t.oncomplete = () => { q.result.close(); res() } } }))
   await p.reload(); await wait(400)
   // 1 supplier links
-  await p.goto(U + '#/part/P1'); await p.waitForSelector('.lookup')
+  await p.goto(U + '#/part/P1'); await p.click('.part-actions button:has-text("Look up")'); await p.waitForSelector('.lookup')
   console.log('1 lookup:', await p.textContent('.lookup .muted'), await p.$$eval('.lookup a', (a) => a.map((x) => `${x.textContent}=${x.href}`)))
   await p.screenshot({ path: S + 'k1-part.png', fullPage: true })
   await p.goto(U + '#/settings'); await p.waitForSelector('.supplier-row')
   await p.locator('.supplier-row').nth(2).locator('input').first().fill('Motion Ind.')
   await p.locator('.supplier-row').nth(4).locator('button').click()
   await p.click('button:has-text("Add")'); const last = p.locator('.supplier-row').last(); await last.locator('input').first().fill('Applied'); await last.locator('input').nth(1).fill('https://www.applied.com/search?q={q}')
-  await p.goto(U + '#/part/P1'); await p.waitForSelector('.lookup')
+  await p.goto(U + '#/part/P1'); await p.click('.part-actions button:has-text("Look up")'); await p.waitForSelector('.lookup')
   console.log('   after edit:', await p.$$eval('.lookup a', (a) => a.map((x) => x.textContent)), (await p.$$eval('.lookup a', (a) => a.map((x) => x.href))).at(-1))
-  await p.goto(U + '#/settings'); await p.click('button:has-text("Reset to defaults")'); await p.goto(U + '#/part/P2'); await p.waitForSelector('.lookup')
+  await p.goto(U + '#/settings'); await p.click('button:has-text("Reset to defaults")'); await p.goto(U + '#/part/P2'); await p.click('.part-actions button:has-text("Look up")'); await p.waitForSelector('.lookup')
   console.log('   reset + no-mfr google:', (await p.$$eval('.lookup a', (a) => a.map((x) => x.href))).at(-1))
   // 2 move one part
   await p.goto(U + '#/part/P2'); await p.click('.move-link'); await p.waitForSelector('form.sheet-card')
@@ -64,12 +64,12 @@ const parts = (p) => p.evaluate(() => new Promise((r) => { const q = indexedDB.o
   await p.click('.fill-sheet [role=switch]')
   console.log('5 button:', await p.textContent('.fill-sheet button.primary'))
   await p.click('.fill-sheet button.primary'); await p.click('header button:has-text("Save")'); await wait(500)
-  await p.goto(U + '#/'); await p.fill('.search input', '184T'); await wait(400)
+  await p.goto(U + '#/parts'); await p.fill('.search input', '184T'); await wait(400)
   console.log('   search 184T:', await p.$$eval('.list .row-title', (e) => e.map((x) => x.textContent)))
-  await p.goto(U + '#/part/P3'); await p.waitForSelector('.label-text'); console.log('   label text shown:', (await p.textContent('.label-text pre')).split('\n').length, 'lines')
+  await p.goto(U + '#/part/P3'); await p.click('.part-details summary'); await p.waitForSelector('.label-text'); console.log('   label text shown:', (await p.textContent('.label-text pre')).split('\n').length, 'lines')
   // 6 obsolete via edit
   await p.goto(U + '#/edit/P2'); await p.click('button[aria-label="Obsolete"]'); await p.click('header button:has-text("Save")'); await wait(500)
-  await p.goto(U + '#/'); await p.fill('.search input', ''); await wait(300)
+  await p.goto(U + '#/parts'); await p.fill('.search input', ''); await wait(300)
   await p.click('.filter-btn'); await p.waitForSelector('.filter-sheet'); console.log('6 browse:', await p.$$eval('.list .row-title', (e) => e.map((x) => x.textContent)), '| chip:', await p.textContent('.chip:has-text("Obsolete")'))
   await p.click('.chip:has-text("Obsolete")'); await p.click('.filter-sheet .btn.primary'); await wait(200); console.log('   obsolete chip list:', await p.$$eval('.list .row-title', (e) => e.map((x) => x.textContent)))
   await p.click('.filter-btn'); await p.waitForSelector('.filter-sheet'); await p.click('.chip:has-text("Obsolete")'); await p.click('.filter-sheet .btn.primary'); await p.fill('.search input', 'belt'); await wait(300); console.log('   search belt:', await p.$$eval('.list .row-title', (e) => e.map((x) => x.textContent)))
@@ -84,7 +84,7 @@ const parts = (p) => p.evaluate(() => new Promise((r) => { const q = indexedDB.o
   await p.setInputFiles('input[accept^=".csv"]', S + 'o2.csv'); await p.waitForSelector('.sheet-card'); await wait(300); await p.click('.sheet-card button:has-text("Import")'); await p.waitForSelector('.ok-note')
   console.log('   after import:', (await parts(p))['BELT-1'])
   // 7 bulk obsolete
-  await p.goto(U + '#/'); await p.waitForSelector('.row'); await p.click('.count-line button:has-text("Select")'); await p.click('.row:has-text("BELT-1")'); await p.click('.select-dock button:has-text("Edit")')
+  await p.goto(U + '#/parts'); await p.waitForSelector('.row'); await p.click('.count-line button:has-text("Select")'); await p.click('.row:has-text("BELT-1")'); await p.click('.select-dock button:has-text("Edit")')
   await p.click('.sheet-card .seg button:has-text("Obsolete")'); await p.click('button:has-text("Apply")'); await wait(400)
   console.log('7 bulk:', (await parts(p))['BELT-1']); await p.click('.toast button'); await wait(400); console.log('   undo:', (await parts(p))['BELT-1'])
   // 8 machine delete retire

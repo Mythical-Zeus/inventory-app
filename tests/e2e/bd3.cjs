@@ -12,7 +12,7 @@ const edit = (p, id, desc) => p.evaluate(([id, desc]) => new Promise((res) => { 
   const g = await mockGoogle(ctx)
   const p = await ctx.newPage(); p.setDefaultTimeout(8000)
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept())
-  await p.goto(U); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts'], 'readwrite'); const st = t.objectStore('parts')
     const base = { manufacturer: '', mfrPartNumber: '', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1, uom: 'EA', cage: '1', category: '', location: 'S1', quantity: 1 }
     for (const [id, d] of [['AAA', 'Alpha'], ['BBB', 'Bravo'], ['CCC', 'Charlie']]) st.put({ ...base, id, partNumber: id[0] + '-1', description: d })

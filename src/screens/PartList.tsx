@@ -5,20 +5,20 @@ import { TabBar } from '../components/TabBar'
 import { Icon, Thumb } from '../components/Thumb'
 import { byLocation, CAGES, db, locKey, natural, NO_LOCATION, type Cage, type Part } from '../lib/db'
 import { SwipeRow } from '../components/SwipeRow'
+import { useHideOnScroll } from '../lib/useHideOnScroll'
 import { QuickCount } from '../components/QuickCount'
 import { MoveSheet } from '../components/MoveSheet'
 import { recentIds } from '../lib/recent'
 import { enc, go } from '../lib/router'
 import { searchParts, suggest } from '../lib/search'
-import { markSeen, unseenNotes } from '../lib/whatsnew'
-import { driveDot, hasLocalChanges, reconnect, useSync } from '../lib/sync'
+import { driveDot, useSync } from '../lib/sync'
+import { Notices } from '../components/Notices'
 import { SCAN_EVENT } from '../lib/scanner'
 import { listenOnce, spokenQuery, voiceSupported } from '../lib/voice'
 import { toast } from '../lib/toast'
 import { cageName, updateSettings, useSettings, type Settings } from '../lib/settings'
 
 const PAGE = 60
-const DAY = 86_400_000
 
 const SORTS: { key: Settings['listSort']; label: string }[] = [
   { key: 'pn', label: 'Part #' },
@@ -80,23 +80,8 @@ export function PartList() {
     return { everywhere: searchParts(parts, deferred).length, ...suggest(parts, deferred) }
   }, [parts, searching, results.length, showObsolete, deferred])
 
-  const pinned = useMemo(() => (parts && !searching ? sortParts(parts.filter((p) => p.pinned), 'pn') : []), [parts, searching])
 
-  // What's new since this phone last opened the app (once per update).
-  const [notes, setNotes] = useState<ReturnType<typeof unseenNotes>>()
-  useEffect(() => {
-    if (!parts || notes) return
-    const n = unseenNotes(__APP_VERSION__, parts.length > 0)
-    if (!n.length) markSeen(__APP_VERSION__)
-    setNotes(n)
-  }, [parts, notes])
-  const closeNotes = () => { markSeen(__APP_VERSION__); setNotes([]) }
 
-  const recent = useMemo(() => {
-    if (!parts || searching) return []
-    const byId = new Map(parts.map((p) => [p.id, p]))
-    return recentIds().map((id) => byId.get(id)).filter((p): p is Part => !!p)
-  }, [parts, searching])
 
   const [hearing, setHearing] = useState<string | null>(null)
   const stopVoice = useRef<() => void>(undefined)
@@ -144,15 +129,7 @@ export function PartList() {
     setLimit(PAGE)
   }
 
-  // Backup reminder until Drive sync takes over.
-  const lastSafe = Math.max(settings.lastExportAt ?? 0, settings.lastBackupAt ?? 0)
-  const days = lastSafe ? Math.floor((Date.now() - lastSafe) / DAY) : Infinity
-  const nag = !!parts && parts.length >= 10 && days >= 7 && (settings.backupNagUntil ?? 0) < Date.now()
-
-  // Drive sync: a one-tap reconnect when the hour-long sign-in ran out with something to sync, or conflicts to settle.
   const sync = useSync()
-  const [reconnecting, setReconnecting] = useState(false)
-  const driveNeedsTap = !!settings.driveOn && sync.status === 'signin' && (hasLocalChanges() || Date.now() - (settings.lastSyncAt ?? 0) > DAY)
 
   // The calmer list (0.31) groups by shelf: switch to it once; the Sort menu can change it back.
   useEffect(() => { if ((settings.listV ?? 0) < 2) updateSettings({ listSort: 'shelf', listV: 2 }) }, [settings.listV])
@@ -165,6 +142,7 @@ export function PartList() {
 
   const grouped = !searching && settings.listSort === 'shelf'
   const shown = results.slice(0, limit)
+  const fabHidden = useHideOnScroll()
 
   return (
     <div className="screen with-tabs">
@@ -173,37 +151,7 @@ export function PartList() {
         {dot && <button className={`head-dot ${dot.tone}`} aria-label={dot.label} onClick={() => go('/data')}><i /></button>}
       </header>
 
-      {driveNeedsTap && (
-        <div className="banner drive-banner">
-          <div>
-            <strong>Drive sync paused</strong>
-            <span>{hasLocalChanges() ? 'Changes waiting to go to Drive' : 'Google’s sign-in ran out'}</span>
-          </div>
-          <button className="btn small primary" disabled={reconnecting} onClick={async () => {
-            setReconnecting(true)
-            try { await reconnect() } catch (e) { toast((e as Error).message) } finally { setReconnecting(false) }
-          }}>{reconnecting ? 'Connecting…' : 'Reconnect'}</button>
-        </div>
-      )}
-      {settings.driveOn && sync.status === 'conflicts' && (
-        <div className="banner drive-banner">
-          <div>
-            <strong>Drive sync needs you</strong>
-            <span>{sync.conflicts?.length} part{sync.conflicts?.length === 1 ? '' : 's'} to check before syncing</span>
-          </div>
-          <button className="btn small primary" onClick={() => go('/sync')}>Review</button>
-        </div>
-      )}
-      {nag && (
-        <div className="banner">
-          <div>
-            <strong>{days === Infinity ? 'No backup yet' : `Last backup ${days} days ago`}</strong>
-            <span>{parts!.length.toLocaleString()} parts only on this phone</span>
-          </div>
-          <button className="btn small primary" onClick={() => go('/data')}>Back up</button>
-          <button className="icon-btn small" aria-label="Remind me tomorrow" onClick={() => updateSettings({ backupNagUntil: Date.now() + DAY })}><Icon name="x" size={18} /></button>
-        </div>
-      )}
+      <Notices partCount={parts?.length} whatsNew={false} />
 
       <div className="search">
         <Icon name="search" size={20} />
@@ -233,36 +181,6 @@ export function PartList() {
           <Icon name="scan" size={22} />
         </button>
       </div>
-
-
-      {pinned.length > 0 && (
-        <div className="recent">
-          <span className="recent-label"><Icon name="pushpin" size={14} /></span>
-          <div className="recent-strip">
-            {pinned.map((p) => (
-              <button key={p.id} className="recent-chip pin-chip" onClick={() => go(`/part/${p.id}`)}>{p.description || p.partNumber}</button>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {!!notes?.length && !searching && (
-        <div className="card whats-new" role="note" aria-label="What's new">
-          <div className="whats-new-head"><strong>Updated to {__APP_VERSION__}: what’s new</strong><button className="icon-btn small" aria-label="Close what's new" onClick={closeNotes}><Icon name="x" size={18} /></button></div>
-          <ul>{notes.flatMap((n) => n.items).slice(0, 10).map((t) => <li key={t}>{t}</li>)}</ul>
-          <button className="btn small" onClick={closeNotes}>Got it</button>
-        </div>
-      )}
-      {recent.length > 0 && (
-        <div className="recent">
-          <span className="recent-label">Recent</span>
-          <div className="recent-strip">
-            {recent.map((p) => (
-              <button key={p.id} className="recent-chip" onClick={() => go(`/part/${p.id}`)}>{p.description || p.partNumber}</button>
-            ))}
-          </div>
-        </div>
-      )}
 
       <div className="count-line calm-line">
         <button className={`filter-btn ${filterLabel !== 'All parts' ? 'on' : ''}`} onClick={() => setFiltering(true)} aria-haspopup="dialog">{filterLabel} <span aria-hidden="true">▾</span></button>
@@ -330,6 +248,12 @@ export function PartList() {
         </div>
       )}
 
+      {!settings.swipeHint && !selecting && shown.length > 0 && (
+        <div className="swipe-hint" role="note">
+          <span><Icon name="back" size={16} /> Swipe a part left: <strong>Count · Move · Label</strong></span>
+          <button className="link" onClick={() => updateSettings({ swipeHint: true })}>Got it</button>
+        </div>
+      )}
       <ul className="list calm">
         {shown.map((p, i) => {
           const head = grouped && (i === 0 || shown[i - 1].cage !== p.cage || locKey(shown[i - 1]) !== locKey(p))
@@ -345,7 +269,7 @@ export function PartList() {
                     : <button className="link" onClick={() => go(`/shelf/${p.cage}/${enc(where)}`)}>{cage === 'all' ? `${cageName(settings, p.cage)} · ` : ''}{where}</button>}
                 </li>
               )}
-              <SwipeRow disabled={selecting} actions={[
+              <SwipeRow disabled={selecting} onOpen={settings.swipeHint ? undefined : () => setTimeout(() => updateSettings({ swipeHint: true }), 600)} actions={[
                 { label: 'Count', icon: <Icon name="check" size={20} />, run: () => setCounting(p) },
                 { label: 'Move', icon: <Icon name="pin" size={20} />, run: () => setMoving(p) },
                 { label: 'Label', icon: <Icon name="qr" size={20} />, run: () => go(`/labels?ids=${p.id}`) },
@@ -377,7 +301,7 @@ export function PartList() {
       )}
 
       {!selecting && (
-        <button className="fab" onClick={() => go(cage === 'all' ? '/new' : `/new?cage=${cage}`)} aria-label="Add part">
+        <button className={`fab ${fabHidden ? 'hide' : ''}`} onClick={() => go(cage === 'all' ? '/new' : `/new?cage=${cage}`)} aria-label="Add part">
           <Icon name="plus" size={28} />
         </button>
       )}

@@ -10,7 +10,7 @@ const xl = (f, py) => execSync(`python3 -I -c "import openpyxl;wb=openpyxl.load_
   const ctx = await b.newContext({ viewport: { width: 384, height: 832 }, deviceScaleFactor: 2, acceptDownloads: true })
   const p = await ctx.newPage()
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { errs.push('dialog: ' + d.message()); d.accept() })
-  await p.goto(U); await wait(500)
+  await p.goto(U + '#/parts'); await wait(500)
   await p.evaluate(() => new Promise((res) => {
     const c = document.createElement('canvas'); c.width = 40; c.height = 30; c.getContext('2d').fillRect(0, 0, 20, 20)
     c.toBlob((blob) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts', 'photos', 'shelfPhotos'], 'readwrite')

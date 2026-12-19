@@ -1,5 +1,17 @@
-/** Shown once on the Parts tab after an update. Newest first; keep each line short and plain. */
+/** Shown once on the Home tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
+  {
+    v: '0.32.0',
+    items: [
+      'New Home tab: the app opens on search, four big shortcuts, what needs you today and your recent parts',
+      'Parts is its own tab now; pinned parts sit on Home',
+      'A calmer part page: description, big quantity, shelf and machines up top; Details and History fold away',
+      'One “Look up” button opens your supplier links',
+      'More is grouped into Everyday, Reference and App',
+      'Count, Equipment, shelves and Due use the same calm rows as Parts',
+      'The + button slides out of the way while you scroll down',
+    ],
+  },
   {
     v: '0.31.0',
     items: [

@@ -16,37 +16,49 @@ export function More() {
   const lubeCount = useLiveQuery(() => db.lube.count(), [])
   const dot = driveDot(useSync())
   const unplaced = useLiveQuery(() => db.parts.filter((p) => !p.obsolete && !p.location.trim()).count(), [])
-  const rows: { icon: string; title: string; sub: string; to: string }[] = [
-    { icon: 'qr', title: 'Labels', sub: 'Parts, shelves and machines · Avery 5160', to: '/labels' },
-    { icon: 'list', title: 'To-do', sub: open ? `${open} open` : 'Nothing open', to: '/todo' },
-    { icon: 'clock', title: 'Shelf life', sub: !life?.all ? 'Use-by dates for seals, O-rings, adhesives…' : life.expired || life.soon ? [life.expired && `${life.expired} expired`, life.soon && `${life.soon} within 30 days`].filter(Boolean).join(' · ') : `${life.all} dated, none due soon`, to: '/shelflife' },
-    { icon: 'box', title: 'Put away', sub: unplaced ? `${unplaced.toLocaleString()} part${unplaced === 1 ? '' : 's'} with no shelf` : 'Every part has a shelf', to: '/putaway' },
-    { icon: 'broom', title: 'Clean-up', sub: 'Missing photos, locations, labels · duplicates', to: '/cleanup' },
-    { icon: 'truck', title: 'Vendors', sub: vendors ? `${vendors} vendor${vendors === 1 ? '' : 's'}` : 'None yet', to: '/vendors' },
-    { icon: 'search', title: 'Size lookup', sub: 'Bearings, belts, seals, chain, motor frames, threads, fittings · search by size', to: '/sizes' },
-    { icon: 'drop', title: 'Lube chart', sub: lubeCount ? `${lubeCount} lube point${lubeCount === 1 ? '' : 's'} · by oil and grease` : 'Which oil or grease each machine takes', to: '/lube' },
-    { icon: 'wrench', title: 'Shop tables', sub: 'V-belt ID, belt length, hose, motor amps, fuses, bolt torque', to: '/shop' },
-    { icon: 'ruler', title: 'Converter', sub: 'Inch/mm and fractions, pressure, torque, temp, flow…', to: '/converter' },
-    { icon: 'file', title: 'Import & export', sub: dot ? dot.label.replace(/^Drive sync: |^Drive: /, 'Drive: ') : 'CSV, full backup with photos', to: '/data' },
-    { icon: 'gear', title: 'Settings', sub: 'Theme, glove mode, cages, label printing', to: '/settings' },
+  type Row = { icon: string; title: string; sub: string; to: string }
+  const groups: { name: string; rows: Row[] }[] = [
+    { name: 'Everyday', rows: [
+      { icon: 'qr', title: 'Labels', sub: 'Parts, shelves and machines · Avery 5160', to: '/labels' },
+      { icon: 'list', title: 'To-do', sub: open ? `${open} open` : 'Nothing open', to: '/todo' },
+      { icon: 'box', title: 'Put away', sub: unplaced ? `${unplaced.toLocaleString()} part${unplaced === 1 ? '' : 's'} with no shelf` : 'Every part has a shelf', to: '/putaway' },
+      { icon: 'broom', title: 'Clean-up', sub: 'Missing photos, locations, labels · duplicates', to: '/cleanup' },
+    ] },
+    { name: 'Reference', rows: [
+      { icon: 'search', title: 'Size lookup', sub: 'Bearings, belts, seals, chain, motors, threads, fittings', to: '/sizes' },
+      { icon: 'wrench', title: 'Shop tables', sub: 'V-belt ID, belt length, hose, motor amps, fuses, bolt torque', to: '/shop' },
+      { icon: 'drop', title: 'Lube chart', sub: lubeCount ? `${lubeCount} lube point${lubeCount === 1 ? '' : 's'} · by oil and grease` : 'Which oil or grease each machine takes', to: '/lube' },
+      { icon: 'ruler', title: 'Converter', sub: 'Inch/mm and fractions, pressure, torque, temp, flow…', to: '/converter' },
+      { icon: 'clock', title: 'Shelf life', sub: !life?.all ? 'Use-by dates for seals, O-rings, adhesives…' : life.expired || life.soon ? [life.expired && `${life.expired} expired`, life.soon && `${life.soon} within 30 days`].filter(Boolean).join(' · ') : `${life.all} dated, none due soon`, to: '/shelflife' },
+      { icon: 'truck', title: 'Vendors', sub: vendors ? `${vendors} vendor${vendors === 1 ? '' : 's'}` : 'None yet', to: '/vendors' },
+    ] },
+    { name: 'App', rows: [
+      { icon: 'file', title: 'Import & export', sub: dot ? dot.label.replace(/^Drive sync: |^Drive: /, 'Drive: ') : 'CSV, full backup with photos', to: '/data' },
+      { icon: 'gear', title: 'Settings', sub: 'Theme, glove mode, cages, label printing', to: '/settings' },
+    ] },
   ]
   return (
     <div className="screen with-tabs">
       <header className="topbar"><h1>More</h1></header>
-      <ul className="list">
-        {rows.map((r) => (
-          <li key={r.to}>
-            <button className="row simple" onClick={() => go(r.to)}>
-              <Icon name={r.icon} />
-              <div className="row-main">
-                <div className="row-title">{r.title}</div>
-                <div className="row-sub">{r.sub}</div>
-              </div>
-              <Icon name="chevron" />
-            </button>
-          </li>
-        ))}
-      </ul>
+      {groups.map((g) => (
+        <section key={g.name} className="more-group">
+          <h2 className="home-label">{g.name}</h2>
+          <ul className="list calm">
+            {g.rows.map((r) => (
+              <li key={r.to}>
+                <button className="row simple" onClick={() => go(r.to)}>
+                  <Icon name={r.icon} />
+                  <div className="row-main">
+                    <div className="row-title">{r.title}</div>
+                    <div className="row-sub">{r.sub}</div>
+                  </div>
+                  <Icon name="chevron" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
       <TabBar active="more" />
     </div>
   )

@@ -7,7 +7,7 @@ const D = 86400000
   const b = await chromium.launch()
   const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 384, height: 832 }, deviceScaleFactor: 2, permissions: ['clipboard-read', 'clipboard-write'] })
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message))
-  await p.goto(U); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   await p.evaluate((D) => new Promise((res) => {
     const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts', 'counts', 'runs'], 'readwrite')
       const now = Date.now()

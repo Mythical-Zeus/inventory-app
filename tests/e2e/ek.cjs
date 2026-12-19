@@ -8,7 +8,7 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
   const b = await chromium.launch()
   const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 360, height: 780 }, deviceScaleFactor: 2 })
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => m.type() === 'error' && !m.text().includes('XNNPACK') && errs.push('console ' + m.text()))
-  await p.goto(U); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   const LOW = process.env.LOW
   if (LOW) await p.evaluate((v) => localStorage.setItem('inv.lookAlike', v), LOW)
   const shelves = [['A-01', 4, '1'], ['A-02', 3, '1'], ['A-03', 5, '1'], ['B-01', 2, '2']]

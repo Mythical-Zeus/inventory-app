@@ -7,7 +7,7 @@ const U = 'http://localhost:4173/inventory-app/'
   const ctx = await b.newContext({ viewport: { width: 384, height: 832 }, acceptDownloads: true })
   const p = await ctx.newPage()
   const errs = []; p.on('pageerror', (e) => console.log('PAGEERR', e.message, e.stack)); 0
-  await p.goto(U); await p.waitForTimeout(500)
+  await p.goto(U + '#/parts'); await p.waitForTimeout(500)
   await p.evaluate(() => new Promise((res) => {
     const rows = [['X1','0042','Seal kit','A-1',3,'EA'],['X2','1-8','Grease 1/2″ fitting — brass…','A-2',5,'EA'],['X3','HOSE-7','Hose “R2”','A-3',7,'FT']]
     const q = indexedDB.open('inventory')

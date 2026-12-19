@@ -12,7 +12,7 @@ const status = async (p) => (await p.locator('.drive-status .row-title').innerTe
   const g = await mockGoogle(ctx)
   const p = await ctx.newPage()
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { errs.push('dialog: ' + d.message()); d.accept() })
-  await p.goto(U); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts'], 'readwrite'); const st = t.objectStore('parts')
     const base = { manufacturer: '', mfrPartNumber: '', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1, uom: 'EA', cage: '1', category: '' }
     st.put({ ...base, id: 'AAA', partNumber: 'A-1', description: 'Alpha', location: 'S1', quantity: 5 })
@@ -45,7 +45,7 @@ const status = async (p) => (await p.locator('.drive-status .row-title').innerTe
   r = rows(g.csv().content); r.find((x) => x[1] === 'A-1')[col('Location')] = 'PC-LOC'; g.pcSave(toText(r))
   await p.click('button:has-text("Sync now")'); await wait(1500)
   console.log('4 conflict:', await status(p))
-  await p.goto(U + '#/'); await wait(600); console.log('  banner:', await p.locator('.drive-banner').innerText().then((t) => t.replace(/\n/g, ' / ')).catch(() => 'none'))
+  await p.goto(U + '#/parts'); await wait(600); console.log('  banner:', await p.locator('.drive-banner').innerText().then((t) => t.replace(/\n/g, ' / ')).catch(() => 'none'))
   await p.click('.drive-banner button:has-text("Review")'); await wait(600)
   console.log('  sync screen:', (await p.locator('.conflict').first().innerText()).replace(/\n/g, ' | '))
   await p.click('.conflict-pick button:has-text("Keep Drive")'); await p.click('button:has-text("Apply and sync")'); await wait(1500)
@@ -68,7 +68,7 @@ const status = async (p) => (await p.locator('.drive-status .row-title').innerTe
   console.log('  fixed on PC:', await status(p), '| A qty:', (await get(p, 'parts')).find((x) => x.id === 'AAA').quantity)
   // 7 sign-in runs out → banner → reconnect
   await p.evaluate(() => { localStorage.setItem('inv.driveToken', JSON.stringify({ value: 'tokOld', exp: Date.now() - 1000 })); localStorage.setItem('inv.localChangeAt', String(Date.now())) })
-  await p.goto(U + '#/'); await p.reload(); await wait(4500)
+  await p.goto(U + '#/parts'); await p.reload(); await wait(4500)
   console.log('7 expired:', await p.locator('.drive-banner').innerText().then((t) => t.replace(/\n/g, ' / ')).catch(() => 'none'))
   await p.click('.drive-banner button:has-text("Reconnect")'); await wait(1800)
   console.log('  after reconnect banner:', await p.locator('.drive-banner').count())

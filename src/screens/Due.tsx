@@ -59,7 +59,7 @@ export function Due({ days: initialDays, crit: initialCrit }: { days?: number; c
         <div className="empty"><Icon name="check" size={40} /><p>Nothing due. Everything here was counted in the last {days || '—'} days.</p></div>
       )}
 
-      <ul className="list">
+      <ul className="list calm due-list">
         {shown.map((p, i) => {
           const prev = shown[i - 1]
           const head = !prev || prev.cage !== p.cage || locKey(prev) !== locKey(p)

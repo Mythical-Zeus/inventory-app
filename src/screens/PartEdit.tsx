@@ -183,7 +183,7 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
 
   const onDelete = async () => {
     const removed = await deletePart(part.id)
-    go('/', true)
+    go('/parts', true)
     if (removed) toast(`Deleted ${removed.part.partNumber || removed.part.description}`, { label: 'Undo', run: () => restorePart(removed) }, 7000)
   }
 

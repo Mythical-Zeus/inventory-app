@@ -10,7 +10,7 @@ const search = async (p, q) => { await p.fill('input[type=search]', q); await wa
   const ctx = await b.newContext({ viewport: { width: 384, height: 832 }, acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'] })
   const p = await ctx.newPage()
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { errs.push('dialog: ' + d.message()); d.accept() })
-  await p.goto(U); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts'], 'readwrite'); const st = t.objectStore('parts')
     const base = { manufacturer: '', mfrPartNumber: '', notes: '', whereUsed: '', vendor: 'V', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1, uom: 'EA', quantity: 0, cage: '1', location: '' }
     st.put({ ...base, id: 'A1', partNumber: 'STK-1', description: 'Bearing 6205 sealed' })
@@ -49,7 +49,7 @@ const search = async (p, q) => { await p.fill('input[type=search]', q); await wa
   await dl.saveAs(S + 'br-sheet.pdf')
   const pdf = require('fs').readFileSync(S + 'br-sheet.pdf'); console.log('pdf:', dl.suggestedFilename(), pdf.slice(0, 5).toString(), pdf.length > 2000)
   // 4/5 search
-  await p.goto(U + '#/'); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   for (const q of ['brg 6205', 'bearing 6206', 'ss', 'pb']) { await search(p, q); console.log(`search "${q}":`, (await p.locator('.list .row-title').allInnerTexts()).join(', ') || '(none)') }
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('inv.settings')); localStorage.setItem('inv.settings', JSON.stringify({ ...s, shorthand: 'PB = pillow block' })) }); await p.reload(); await wait(700)
   await search(p, 'pb'); console.log('search "pb" with shorthand:', (await p.locator('.list .row-title').allInnerTexts()).join(', '))
@@ -62,7 +62,7 @@ const search = async (p, q) => { await p.fill('input[type=search]', q); await wa
   await p.click('.no-hits button:has-text("all cages")'); await wait(500); console.log('after show all:', (await p.locator('.list .row-title').allInnerTexts()).join(', '))
   await search(p, '')
   // 6 what's new
-  await p.evaluate(() => localStorage.setItem('inv.seenVersion', '0.25.2')); await p.reload(); await wait(800)
+  await p.evaluate(() => localStorage.setItem('inv.seenVersion', '0.25.2')); await p.goto(U); await wait(800)
   console.log('whats new:', (await p.locator('.whats-new').count()) ? (await p.locator('.whats-new strong').innerText()) + ' / ' + (await p.locator('.whats-new li').count()) + ' items' : 'none')
   await p.click('.whats-new button:has-text("Got it")'); await p.reload(); await wait(700)
   console.log('after got it:', await p.locator('.whats-new').count(), await p.evaluate(() => localStorage.getItem('inv.seenVersion')))

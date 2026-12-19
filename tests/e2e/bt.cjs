@@ -11,7 +11,7 @@ const idb = (p, store) => p.evaluate((st) => new Promise((r) => { const q = inde
   const p = await ctx.newPage(); const errs = []
   p.on('pageerror', (e) => errs.push(e.message))
   const check = (what, ok) => { if (!ok) errs.push('FAILED: ' + what) }
-  await p.goto(U); await wait(500)
+  await p.goto(U + '#/parts'); await wait(500)
   // An existing phone: sorted by Part #, before the calmer list.
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('inv.settings') || '{}'); s.listSort = 'pn'; delete s.listV; localStorage.setItem('inv.settings', JSON.stringify(s)) })
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts', 'machines', 'partMachines', 'runs'], 'readwrite')
@@ -68,7 +68,7 @@ const idb = (p, store) => p.evaluate((st) => new Promise((r) => { const q = inde
     return row
   }
   let row = await swipe('O-RING')
-  console.log('3 open:', await row.getAttribute('class'), 'url', p.url().split('#')[1]); check('swipe opens, no navigation', (await row.getAttribute('class')).includes('open') && !p.url().includes('#/part'))
+  console.log('3 open:', await row.getAttribute('class'), 'url', p.url().split('#')[1]); check('swipe opens, no navigation', (await row.getAttribute('class')).includes('open') && !p.url().includes('#/part/'))
   await p.screenshot({ path: S + 't3-swipe.png' })
   await row.locator('.swipe-actions button:has-text("Count")').click(); await p.waitForSelector('[aria-label="Count part"]')
   await p.fill('[aria-label="Counted quantity"]', '6'); await p.click('[aria-label="Count part"] button[type=submit]'); await wait(300)
@@ -79,12 +79,12 @@ const idb = (p, store) => p.evaluate((st) => new Promise((r) => { const q = inde
   console.log('  move sheet open'); await p.click('[aria-label="Move part"] button:has-text("Cancel")')
   row = await swipe('MOTOR'); await row.locator('.swipe-actions button:has-text("Label")').click(); await wait(300)
   console.log('  label →', p.url().split('#')[1]); check('label from swipe', p.url().includes('labels?ids=P4'))
-  await p.goto(U); await wait(400)
+  await p.goto(U + '#/parts'); await wait(400)
   // Tapping a row still opens it.
   await p.click('.list.calm .row:has-text("V-BELT")'); await wait(300); check('tap opens part', p.url().includes('#/part/P2'))
 
   // 4 recent first in search: open P5, then search "6205".
-  await p.goto(U + '#/part/P5'); await wait(300); await p.goto(U); await wait(300)
+  await p.goto(U + '#/part/P5'); await wait(300); await p.goto(U + '#/parts'); await wait(300)
   await p.fill('.search input', '6205'); await wait(400)
   const hits = await p.$$eval('.list.calm .row-title', (e) => e.map((x) => x.textContent))
   console.log('4 search 6205:', hits); check('recent first', hits[0] === 'BALL BEARING 6205-ZZ')

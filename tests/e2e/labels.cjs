@@ -6,7 +6,7 @@ const U = 'http://localhost:4173/inventory-app/'
   const ctx = await b.newContext({ viewport: { width: 384, height: 832 }, deviceScaleFactor: 2, acceptDownloads: true })
   const p = await ctx.newPage()
   const errs = []; p.on('pageerror', (e) => errs.push(e.message))
-  await p.goto(U); await p.waitForTimeout(500)
+  await p.goto(U + '#/parts'); await p.waitForTimeout(500)
   await p.evaluate(() => new Promise((res) => {
     const rows = [
       ['6205-2RS','Ball bearing, sealed 25x52x15','SKF','A-01',12,'1'],

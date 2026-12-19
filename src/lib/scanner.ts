@@ -19,7 +19,7 @@ export function handleScan(code: string): void {
   sessionStorage.setItem('inv.q', text)
   sessionStorage.setItem('inv.q.open', '1')
   window.dispatchEvent(new CustomEvent(SCAN_EVENT, { detail: text }))
-  if (!/^#?\/?$/.test(location.hash)) go('/')
+  if (!/^#?\/parts$/.test(location.hash)) go('/parts')
 }
 
 function typing(el: Element | null): boolean {

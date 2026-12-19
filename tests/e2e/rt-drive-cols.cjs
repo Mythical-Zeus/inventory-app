@@ -18,7 +18,7 @@ const { U, wait, toText, many, getAll, edit, status, fresh } = require('./rt-dri
     console.log('1 after PC adds column:', await status(p), '| phone RT1 Bin Notes =', got, '| Drive header ends', d.header().slice(-2).join(','))
     if (got !== 'pc note 1') errs.push('extra column: values not kept on the phone')
     // shown on the part page
-    await p.goto(U + '#/part/RT1'); await wait(500)
+    await p.goto(U + '#/part/RT1'); await wait(500); await p.click('.part-details summary').catch(() => {})
     const shown = (await p.locator('body').innerText()).includes('pc note 1')
     console.log('  shown on part page:', shown)
     if (!shown) errs.push('extra column: not shown on the part page')

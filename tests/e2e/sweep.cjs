@@ -7,7 +7,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
   for (const theme of ['dark', 'light']) {
     const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 360, height: 780 }, deviceScaleFactor: 1 })
     const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(p.url() + ' ' + e.message)); p.on('console', (m) => m.type() === 'error' && !/XNNPACK/.test(m.text()) && errs.push(p.url() + ' console ' + m.text()))
-    await p.goto(U); await wait(500)
+    await p.goto(U + '#/parts'); await wait(500)
     await p.evaluate((theme) => { const s = JSON.parse(localStorage.getItem('inv.settings') ?? '{}'); s.theme = theme; s.countPlan = { startAt: Date.now() - 86400000 * 3, endDate: Date.now() + 86400000 * 20, cages: ['1', '2'], weekdays: [0, 1, 2, 3, 4, 5, 6] }; localStorage.setItem('inv.settings', JSON.stringify(s)) }, theme)
     await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts', 'machines', 'partMachines', 'runs', 'counts', 'todos', 'vendors', 'history'], 'readwrite')
       const long = 'BEARING, BALL, DEEP GROOVE, 25MM ID X 52MM OD X 15MM W, RUBBER SEALS BOTH SIDES, C3 CLEARANCE, POLYAMIDE CAGE, HIGH TEMP GREASE'

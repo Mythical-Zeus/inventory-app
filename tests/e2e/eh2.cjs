@@ -7,7 +7,7 @@ const media = (p) => p.evaluate(() => new Promise((r) => { const q = indexedDB.o
   const b = await chromium.launch()
   const ctx = await b.newContext({ serviceWorkers: 'block', viewport: { width: 384, height: 832 }, deviceScaleFactor: 2, acceptDownloads: true })
   const p = await ctx.newPage(); const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => { errs.push('dialog: ' + d.message()); d.dismiss() })
-  await p.goto(U); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['machines'], 'readwrite')
     t.objectStore('machines').put({ id: 'M1', name: 'Mixer 3', area: 'Bldg 2', assetNo: '', make: '', model: '', serial: '', notes: '', createdAt: 1, updatedAt: 1 })
     t.oncomplete = () => { q.result.close(); res() } } }))

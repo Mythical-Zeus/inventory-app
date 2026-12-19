@@ -4,7 +4,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
 ;(async () => {
   const b = await chromium.launch(); const p = await (await b.newContext({ serviceWorkers: 'block', viewport: { width: 360, height: 780 } })).newPage()
   const errs = []; p.on('pageerror', (e) => errs.push(e.message))
-  await p.goto(U); await wait(500)
+  await p.goto(U + '#/parts'); await wait(500)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts', 'runs'], 'readwrite')
     for (let i = 1; i <= 3; i++) t.objectStore('parts').put({ id: 'H' + i, partNumber: 'H-' + i, description: 'D' + i, manufacturer: '', mfrPartNumber: '', cage: '1', location: 'Z-01', quantity: 5, uom: 'EA', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1 })
     t.objectStore('runs').put({ id: 'R9', cage: '1', startedAt: Date.now() }); t.oncomplete = () => { q.result.close(); res() } } }))

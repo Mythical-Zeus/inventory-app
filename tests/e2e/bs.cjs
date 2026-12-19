@@ -14,7 +14,7 @@ const dot = (p) => p.locator('.tabbar .tab-dot').getAttribute('class').catch(() 
   const g = await mockGoogle(ctx)
   const p = await ctx.newPage(); p.setDefaultTimeout(8000)
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('dialog', (d) => d.accept())
-  await p.goto(U); await wait(600)
+  await p.goto(U + '#/parts'); await wait(600)
   await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts', 'runs', 'counts'], 'readwrite'); const st = t.objectStore('parts')
     const base = { manufacturer: '', mfrPartNumber: '', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1, uom: 'EA', cage: '1', category: '', location: 'S1', quantity: 10 }
     for (const [id, d] of [['AAA', 'Alpha'], ['BBB', 'Bravo'], ['CCC', 'Charlie'], ['DDD', 'Delta']]) st.put({ ...base, id, partNumber: id[0] + '-1', description: d })
@@ -22,7 +22,7 @@ const dot = (p) => p.locator('.tabbar .tab-dot').getAttribute('class').catch(() 
   await p.evaluate(() => { const s = JSON.parse(localStorage.getItem('inv.settings') ?? '{}'); localStorage.setItem('inv.settings', JSON.stringify({ ...s, mcStockrooms: { '1': 'MAIN' } })) })
 
   // 1 no dot before Drive is connected; green after; amber after an edit; back to green after the sync
-  await p.goto(U); await p.reload(); await wait(700)
+  await p.goto(U + '#/parts'); await p.reload(); await wait(700)
   console.log('dot before connect:', await dot(p))
   await p.goto(U + '#/data'); await wait(500)
   await p.click('button:has-text("Connect Google Drive")'); await wait(1500)

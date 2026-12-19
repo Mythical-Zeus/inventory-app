@@ -30,6 +30,7 @@ export function PartDetail({ id }: { id: string }) {
   }, [part?.id]) // eslint-disable-line react-hooks/exhaustive-deps
   const [pickMachines, setPickMachines] = useState(false)
   const [moving, setMoving] = useState(false)
+  const [looking, setLooking] = useState(false)
   // The other parts on the same shelf, in Part # order, to step through while standing at it.
   const shelf = useLiveQuery(async () => {
     const p = await db.parts.get(id)
@@ -88,14 +89,14 @@ export function PartDetail({ id }: { id: string }) {
       <header className="topbar">
         <button className="icon-btn" onClick={() => back()} aria-label="Back"><Icon name="back" /></button>
         <h1 className="truncate">{part.partNumber ? <button className="pn-copy" onClick={() => copyPn(part.partNumber)} aria-label={`Copy ${part.partNumber}`}>{part.partNumber}</button> : 'Part'}</h1>
-        <button className={`icon-btn ${part.pinned ? 'pinned' : ''}`} onClick={() => { db.parts.update(part.id, { pinned: !part.pinned }); toast(part.pinned ? 'Unpinned' : 'Pinned to the top of Parts') }} aria-label={part.pinned ? 'Unpin' : 'Pin to top of Parts'} aria-pressed={!!part.pinned}><Icon name="pushpin" /></button>
+        <button className={`icon-btn ${part.pinned ? 'pinned' : ''}`} onClick={() => { db.parts.update(part.id, { pinned: !part.pinned }); toast(part.pinned ? 'Unpinned' : 'Pinned to Home') }} aria-label={part.pinned ? 'Unpin' : 'Pin to Home'} aria-pressed={!!part.pinned}><Icon name="pushpin" /></button>
         <button className="icon-btn" onClick={() => sharePart(part, cageName(settings, part.cage))} aria-label="Share"><Icon name="share" /></button>
         <button className="icon-btn" onClick={() => go(`/edit/${part.id}`)} aria-label="Edit"><Icon name="edit" /></button>
       </header>
 
       <Gallery part={part} />
 
-      <section className="card hero"
+      <section className="part-main"
         onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
         onTouchEnd={(e) => {
           const t = touch.current
@@ -104,14 +105,29 @@ export function PartDetail({ id }: { id: string }) {
           const dx = e.changedTouches[0].clientX - t.x, dy = e.changedTouches[0].clientY - t.y
           if (Math.abs(dx) > 70 && Math.abs(dy) < 45) step(dx < 0 ? shelf.next : shelf.prev)
         }}>
-        {part.critical && <span className="crit-badge">Critical</span>}
-        {part.obsolete && <span className="obs-badge">Obsolete</span>}
-        {part.shopStock && <span className="obs-badge stock-badge">Shop stock</span>}
+        {(part.critical || part.obsolete || part.shopStock) && (
+          <div className="badges">
+            {part.critical && <span className="crit-badge">Critical</span>}
+            {part.obsolete && <span className="obs-badge">Obsolete</span>}
+            {part.shopStock && <span className="obs-badge stock-badge">Shop stock</span>}
+          </div>
+        )}
         <div className="hero-desc">{part.description || <span className="muted">No description</span>}</div>
+
+        <div className="qty-line">
+          <button className="qty-btn" onClick={() => adjust(-1)} aria-label="Decrease"><Icon name="minus" size={24} /></button>
+          <div className={`qty-big ${part.quantity === 0 ? 'out' : ''}`}>
+            <strong>{part.quantity}</strong>
+            <span>{part.quantity === 0 ? 'Out of stock' : part.uom || 'on hand'}</span>
+          </div>
+          <button className="qty-btn" onClick={() => adjust(1)} aria-label="Increase"><Icon name="plus" size={24} /></button>
+        </div>
+
         <div className="loc">
           <Icon name="pin" size={18} />
-          <span>{cageName(settings, part.cage)}</span>
-          {part.location && <><span className="dot">·</span><span>{part.location}</span></>}
+          <button className="link loc-link" onClick={() => part.location.trim() ? go(`/shelf/${part.cage}/${encodeURIComponent(part.location.trim())}`) : setMoving(true)}>
+            {cageName(settings, part.cage)}{part.location ? ` · ${part.location}` : ' · no shelf'}
+          </button>
           <button className="link move-link" onClick={() => setMoving(true)}>Move</button>
         </div>
         {shelf && shelf.n > 1 && (
@@ -142,47 +158,24 @@ export function PartDetail({ id }: { id: string }) {
         </div>
       )}
 
-      <section className="card qty-card">
-        <button className="qty-btn" onClick={() => adjust(-1)} aria-label="Decrease"><Icon name="minus" size={26} /></button>
-        <div className="qty-big">
-          <strong>{part.quantity}</strong>
-          <span>{part.uom || 'on hand'}</span>
-        </div>
-        <button className="qty-btn" onClick={() => adjust(1)} aria-label="Increase"><Icon name="plus" size={26} /></button>
-      </section>
-
-      <section className="card fields">
-        {part.vendor && (
-          <button className="field-row link-row" onClick={() => go(`/vendor/${encodeURIComponent(part.vendor)}`)}>
-            <span className="muted">Vendor</span>
-            <span className="accent">{part.vendor} ›</span>
+      <div className="part-actions">
+        <button className={labelOutOfDate(part) ? 'btn warn-btn' : 'btn'} onClick={() => go(`/labels?ids=${part.id}`)} aria-label={labelOutOfDate(part) ? 'Label out of date: reprint' : part.labelAt ? 'Reprint label' : 'Make label'}>
+          <Icon name="qr" size={18} /> Label
+        </button>
+        {lookupQuery(part) && settings.suppliers.length > 0 && (
+          <button className="btn" onClick={() => setLooking(!looking)} aria-expanded={looking}>
+            <Icon name="search" size={18} /> Look up
           </button>
         )}
-        {fields.filter(([, v]) => v).map(([k, v]) => (
-          <div key={k} className="field-row">
-            <span className="muted">{k}</span>
-            <span className={k === 'ID' ? 'mono' : ''}>{v}</span>
-          </div>
-        ))}
-        <div className="field-row">
-          <span className="muted">Updated</span>
-          <span>{new Date(part.updatedAt).toLocaleString()}</span>
-        </div>
-      </section>
-
-      {size && (
-        <button className="card size-line" onClick={() => go(`/sizes?q=${encodeURIComponent(size.code)}`)}>
-          <div className="row-main">
-            <div className="size-kind">{size.title}</div>
-            <div className="size-dims">{size.facts.filter(([k]) => !BRIEF_SKIP.has(k)).slice(0, 6).map(([k, v]) => `${k === 'Suffix' ? '' : k + ' '}${k === 'Suffix' ? v.split(':')[0] : v.split(' (')[0]}`).join(' · ')}</div>
-            <div className="accent small">{size.kind === 'thread' || size.kind === 'fitting' ? 'Thread details' : size.kind === 'motor' ? 'Frame details and parts that fit' : `Same size in stock${sameSize !== undefined ? `: ${sameSize}` : ''}`} ›</div>
-          </div>
+        <button className="btn" onClick={() => go(`/todo?part=${part.id}`)}>
+          <Icon name="list" size={18} /> To-do
         </button>
-      )}
+      </div>
+      {labelOutOfDate(part) && <p className="muted small label-old">The label no longer matches this part.</p>}
 
-      {lookupQuery(part) && settings.suppliers.length > 0 && (
+      {looking && lookupQuery(part) && (
         <section className="lookup">
-          <span className="muted small">Look up <strong className="mono">{lookupQuery(part)}</strong></span>
+          <span className="muted small">Look up <strong className="mono">{lookupQuery(part)}</strong> at</span>
           <div className="lookup-btns">
             {settings.suppliers.map((l) => (
               <a key={l.name + l.url} className="chip" href={supplierUrl(l, part)} target="_blank" rel="noreferrer">{l.name}</a>
@@ -191,30 +184,62 @@ export function PartDetail({ id }: { id: string }) {
         </section>
       )}
 
-      {part.labelText && (
-        <details className="card label-text">
-          <summary>Text read off the label</summary>
-          <pre>{part.labelText}</pre>
-        </details>
-      )}
+      <ul className="list calm part-links">
+        {size && (
+          <li><button className="row size-line" onClick={() => go(`/sizes?q=${encodeURIComponent(size.code)}`)}>
+            <div className="row-main">
+              <div className="row-title size-kind">{size.title}</div>
+              <div className="row-sub size-dims">{size.facts.filter(([k]) => !BRIEF_SKIP.has(k)).slice(0, 6).map(([k, v]) => `${k === 'Suffix' ? '' : k + ' '}${k === 'Suffix' ? v.split(':')[0] : v.split(' (')[0]}`).join(' · ')}</div>
+              <div className="accent small">{size.kind === 'thread' || size.kind === 'fitting' ? 'Thread details' : size.kind === 'motor' ? 'Frame details and parts that fit' : `Same size in stock${sameSize !== undefined ? `: ${sameSize}` : ''}`}</div>
+            </div>
+            <Icon name="chevron" />
+          </button></li>
+        )}
+        {part.specUrl && (
+          <li><a className="row spec-btn" href={/^https?:/i.test(part.specUrl) ? part.specUrl : `https://${part.specUrl}`} target="_blank" rel="noreferrer">
+            <Icon name="file" size={20} />
+            <div className="row-main"><div className="row-title">Spec sheet / manual</div></div>
+            <Icon name="chevron" />
+          </a></li>
+        )}
+        {part.vendor && (
+          <li><button className="row link-row" onClick={() => go(`/vendor/${encodeURIComponent(part.vendor)}`)}>
+            <Icon name="truck" size={20} />
+            <div className="row-main"><div className="row-title">{part.vendor}</div><div className="row-sub">Vendor</div></div>
+            <Icon name="chevron" />
+          </button></li>
+        )}
+      </ul>
 
-      {part.specUrl && (
-        <a className="btn wide spec-btn" href={/^https?:/i.test(part.specUrl) ? part.specUrl : `https://${part.specUrl}`} target="_blank" rel="noreferrer">
-          <Icon name="file" size={18} /> Spec sheet / manual
-        </a>
-      )}
+      <details className="fold part-details">
+        <summary>Details</summary>
+        <div className="fields">
+          {fields.filter(([, v]) => v).map(([k, v]) => (
+            <div key={k} className="field-row">
+              <span className="muted">{k}</span>
+              <span className={k === 'ID' ? 'mono' : ''}>{v}</span>
+            </div>
+          ))}
+          {part.updatedAt > 0 && (
+            <div className="field-row">
+              <span className="muted">Updated</span>
+              <span>{new Date(part.updatedAt).toLocaleString()}</span>
+            </div>
+          )}
+        </div>
+        {part.labelText && (
+          <details className="label-text">
+            <summary>Text read off the label</summary>
+            <pre>{part.labelText}</pre>
+          </details>
+        )}
+        <div className="row-btns"><NfcButton url={partUrl(part.id)} what="this part" /></div>
+      </details>
 
-      <div className="row-btns stack-top wrap">
-        <button className={labelOutOfDate(part) ? 'btn warn-btn' : 'btn'} onClick={() => go(`/labels?ids=${part.id}`)}>
-          <Icon name="qr" size={18} /> {labelOutOfDate(part) ? 'Label out of date: reprint' : part.labelAt ? 'Reprint label' : 'Make label'}
-        </button>
-        <button className="btn" onClick={() => go(`/todo?part=${part.id}`)}>
-          <Icon name="list" size={18} /> Add to-do
-        </button>
-        <NfcButton url={partUrl(part.id)} what="this part" />
-      </div>
-
-      <PartHistory part={part} />
+      <details className="fold part-history">
+        <summary>History</summary>
+        <PartHistory part={part} />
+      </details>
       {moving && <MoveSheet part={part} onClose={() => setMoving(false)} />}
       {pickMachines && (
         <MachinePicker

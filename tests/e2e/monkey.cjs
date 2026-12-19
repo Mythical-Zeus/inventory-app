@@ -1,7 +1,7 @@
 const { chromium } = require('playwright')
 const U = 'http://localhost:4173/inventory-app/'
 const wait = (ms) => new Promise((r) => setTimeout(r, ms))
-const ROUTES = ['', 'count', 'equipment', 'more', 'cleanup', 'dupes', 'labels', 'todo', 'vendors', 'sizes', 'sizes?tab=size', 'sizes?tab=thread', 'shop', 'shop?tab=drive', 'shop?tab=hose', 'shop?tab=motor', 'shop?tab=fuse', 'shop?tab=torque', 'shelflife', 'lube', 'putaway', 'mccheck', 'tidy/loc', 'plan', 'due', 'converter', 'settings', 'data', 'part/P1', 'part/P2', 'edit/P1', 'new', 'machine/M1', 'machine/M1/edit', 'shelf/1/A-01', 'tidy/cat', 'tidy/desc', 'photocheck']
+const ROUTES = ['', 'parts', 'count', 'equipment', 'more', 'cleanup', 'dupes', 'labels', 'todo', 'vendors', 'sizes', 'sizes?tab=size', 'sizes?tab=thread', 'shop', 'shop?tab=drive', 'shop?tab=hose', 'shop?tab=motor', 'shop?tab=fuse', 'shop?tab=torque', 'shelflife', 'lube', 'putaway', 'mccheck', 'tidy/loc', 'plan', 'due', 'converter', 'settings', 'data', 'part/P1', 'part/P2', 'edit/P1', 'new', 'machine/M1', 'machine/M1/edit', 'shelf/1/A-01', 'tidy/cat', 'tidy/desc', 'photocheck']
 ;(async () => {
   const seed = Number(process.argv[2] ?? 1)
   let s = seed; const rnd = () => ((s = (s * 1103515245 + 12345) % 2147483648) / 2147483648)

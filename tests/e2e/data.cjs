@@ -9,7 +9,7 @@ const idb = (p, fn, arg) => p.evaluate(fn, arg)
   const p = await ctx.newPage()
   const errs = []; p.on('pageerror', (e) => errs.push(e.message))
   p.on('dialog', async (d) => { errs.push('DIALOG: ' + d.message()); await d.dismiss() })
-  await p.goto(U); await p.waitForTimeout(500)
+  await p.goto(U + '#/parts'); await p.waitForTimeout(500)
   await p.evaluate(() => new Promise(async (res) => {
     const c = document.createElement('canvas'); c.width = 300; c.height = 200
     const g = c.getContext('2d'); g.fillStyle = '#c33'; g.fillRect(0, 0, 300, 200)

@@ -1,3 +1,4 @@
+import { useHideOnScroll } from '../lib/useHideOnScroll'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Fragment, useDeferredValue, useState } from 'react'
 import { TabBar } from '../components/TabBar'
@@ -26,6 +27,7 @@ export function Equipment() {
     return { machines: machines.sort((a, b) => natural(a.area || '\uffff', b.area || '\uffff') || natural(a.name, b.name)), stats }
   }, [])
 
+  const fabHidden = useHideOnScroll()
   const shown = (data?.machines ?? []).filter((m) => !q || [m.name, m.area, m.assetNo, m.make, m.model, m.serial].join(' ').toLowerCase().includes(q))
 
   return (
@@ -47,7 +49,7 @@ export function Equipment() {
         </div>
       )}
 
-      <ul className="list">
+      <ul className="list calm">
         {shown.map((m, i) => {
           const s = data!.stats.get(m.id)
           const head = !q && (i === 0 || shown[i - 1].area !== m.area)
@@ -75,7 +77,7 @@ export function Equipment() {
       </ul>
       {q && shown.length === 0 && <div className="empty"><p>No machine matches “{query}”.</p></div>}
 
-      <button className="fab" onClick={() => go('/machine/new')} aria-label="Add machine"><Icon name="plus" size={28} /></button>
+      <button className={`fab ${fabHidden ? 'hide' : ''}`} onClick={() => go('/machine/new')} aria-label="Add machine"><Icon name="plus" size={28} /></button>
       <TabBar active="equipment" />
     </div>
   )

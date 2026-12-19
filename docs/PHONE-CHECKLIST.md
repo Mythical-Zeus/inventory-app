@@ -211,3 +211,7 @@ Things that can only be tested on the real phone. Note anything that fails and s
 156. [ ] **Dictate:** part page → Details → **Dictate**, say a short note, tap again: the note is saved ("Note added"). Also under Notes when editing.
 157. [ ] **Photo inbox:** take 3–4 label photos with the camera app, then More → **Photo inbox** → Choose photos: each is read and matched; fix any wrong match with **Other part…**, then **Attach**. The photos are on the parts.
 158. [ ] **Check a backup:** Import & export → **Check a backup…** → your latest backup .zip: "This backup is good" with its date and counts next to the phone's.
+
+## Added in 0.35.1
+159. [ ] **Offline reading after the update:** open the app once on Wi-Fi and wait a minute. Close it, turn on Airplane mode, wait 15 minutes, open it, and use **Fill from photo** on a label: it still reads. (Before 0.35.1 this could fail once the phone's browser cache expired.)
+160. [ ] **Gloves + big text:** Settings → Glove mode on and Text size Larger, then count a shelf: each part shows its full Part # and name, with the count box under it.

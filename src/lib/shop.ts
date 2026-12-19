@@ -87,7 +87,7 @@ export const wrapAngle = (D: number, d: number, C: number) => 180 - (2 * Math.as
 
 // ---------- Hydraulic hose ----------
 export interface HoseSize { dash: number; idIn: string; idMm: number; dn: string; r1: number; r2: number }
-/** SAE J517 100R1AT / 100R2AT typical maximum working pressures, psi. */
+/** EN 853 1SN / 2SN (= SAE 100R1S / 100R2S) maximum working pressures, psi. Older R1AT / R2AT is lower. */
 export const HOSE: HoseSize[] = [
   { dash: 4, idIn: '1/4″', idMm: 6.4, dn: 'DN6', r1: 3000, r2: 5800 },
   { dash: 5, idIn: '5/16″', idMm: 7.9, dn: 'DN8', r1: 2900, r2: 5000 },

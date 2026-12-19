@@ -12,6 +12,9 @@ export function getOcrWorker(): Promise<Worker> {
       corePath: BASE,
       langPath: BASE.replace(/\/$/, ''),
       gzip: true,
+      // Start the worker from its own file, not a blob copy: only then do its files go
+      // through the service worker and stay on the phone for use with no signal.
+      workerBlobURL: false,
     })
     await w.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT, preserve_interword_spaces: '1' })
     return w
@@ -22,13 +25,18 @@ export function getOcrWorker(): Promise<Worker> {
 
 /** Loads the OCR engine in the background once, so the camera works later with no signal. */
 export function warmUpOcr(): void {
-  if (localStorage.getItem('inv.ocrReady') || !navigator.onLine) return
+  // v2: before 0.35.1 the engine's files were never stored offline, so warm up again once.
+  if (localStorage.getItem('inv.ocrReady2') || !navigator.onLine) return
   const go = () =>
     getOcrWorker()
-      .then(() => localStorage.setItem('inv.ocrReady', '1'))
+      .then(() => localStorage.setItem('inv.ocrReady2', '1'))
       .catch(() => {})
-  if ('requestIdleCallback' in window) requestIdleCallback(go, { timeout: 10_000 })
-  else setTimeout(go, 3000)
+  const later = () => ('requestIdleCallback' in window ? requestIdleCallback(go, { timeout: 10_000 }) : setTimeout(go, 3000))
+  // On the very first open the offline service worker isn't in charge of the page yet, and files
+  // fetched then are never stored. Wait until it is.
+  const sw = navigator.serviceWorker
+  if (!sw || sw.controller || import.meta.env.DEV) later()
+  else sw.addEventListener('controllerchange', later, { once: true })
 }
 
 export interface OcrWord { text: string; confidence: number }

@@ -202,8 +202,8 @@ function Hose({ unit, setUnit, parts }: { unit: Unit; setUnit: (u: Unit) => void
           {Math.abs(r.off) > 0.06 && <div className="warn-text small">{Math.round(Math.abs(r.off) * 100)}% off the nearest size: measure again.</div>}
           <div className="fields compact">
             <div className="field-row"><span>JIC end for this hose</span><span>{jic(r.hose.dash) ?? '—'}</span></div>
-            <div className="field-row"><span>100R1AT (1 wire) max</span><span>{r.hose.r1.toLocaleString()} psi</span></div>
-            <div className="field-row"><span>100R2AT (2 wire) max</span><span>{r.hose.r2.toLocaleString()} psi</span></div>
+            <div className="field-row"><span>1-wire max (1SN / 100R1S)</span><span>{r.hose.r1.toLocaleString()} psi</span></div>
+            <div className="field-row"><span>2-wire max (2SN / 100R2S)</span><span>{r.hose.r2.toLocaleString()} psi</span></div>
           </div>
           {stock.length > 0 && (
             <>
@@ -216,11 +216,11 @@ function Hose({ unit, setUnit, parts }: { unit: Unit; setUnit: (u: Unit) => void
       <h2 className="section-title">Hose sizes</h2>
       <div className="table-wrap">
         <table className="fit-table">
-          <thead><tr><th>Dash</th><th>ID</th><th>DN</th><th>R1AT psi</th><th>R2AT psi</th></tr></thead>
+          <thead><tr><th>Dash</th><th>ID</th><th>DN</th><th>1SN psi</th><th>2SN psi</th></tr></thead>
           <tbody>{HOSE.map((h) => <tr key={h.dash} className={r?.hose.dash === h.dash ? 'hl' : ''}><td className="mono">-{h.dash}</td><td>{h.idIn}</td><td>{h.dn}</td><td>{h.r1.toLocaleString()}</td><td>{h.r2.toLocaleString()}</td></tr>)}</tbody>
         </table>
       </div>
-      <p className="muted small pad">Typical SAE J517 maximum working pressures. The pressure printed on the hose (layline) and the fitting's rating win: use the lower of the two.</p>
+      <p className="muted small pad">Maximum working pressures for EN 853 1SN / 2SN hose (same as SAE 100R1S / 100R2S). Older 100R1AT / 100R2AT hose is rated lower in most sizes. The pressure printed on the hose (layline) and the fitting's rating win: use the lower of the two.</p>
     </>
   )
 }

@@ -1,6 +1,16 @@
 /** Shown once on the Home tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.35.1',
+    items: [
+      'Reading labels with no signal now keeps working: open the app once on Wi-Fi after this update so it can store the reader',
+      'Glove mode and larger text: on count screens the count box and ✓ now sit under the part, so the name and Part # stay readable',
+      'Small buttons (remove ×, checkboxes, shelf headings) are easier to hit with gloves',
+      'Size lookup: TS motor frames show the right key for their shaft (286TS: 3/8″)',
+      'Hose pressures are labelled 1SN / 2SN; older R1AT / R2AT hose is rated lower',
+    ],
+  },
+  {
     v: '0.35.0',
     items: [
       'Box barcodes: link a box’s own barcode to a part (part page → Details, or scan an unknown box). Scanning that box later opens the part',

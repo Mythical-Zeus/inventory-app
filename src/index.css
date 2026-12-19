@@ -257,7 +257,11 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 .count-row.match { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); background: color-mix(in srgb, var(--ok) 7%, var(--surface)); }
 .count-row.off { border-color: color-mix(in srgb, var(--warn) 50%, var(--border)); background: color-mix(in srgb, var(--warn) 7%, var(--surface)); }
-.count-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
+.count-info { flex: 1 1 170px; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
+/* With glove mode or big text the screen is narrower in effect: the count box and ✓ go under the
+   part instead of squeezing its name to a few letters. */
+.count-row { flex-wrap: wrap; }
+.count-row > .count-entry, .count-row > .count-actions { margin-left: auto; }
 .count-info .thumb-sm { width: 48px; height: 48px; }
 .exp { color: var(--text); font-size: 16px; }
 .off-text { color: var(--warn); font-weight: 600; }
@@ -1154,3 +1158,8 @@ body { overflow-wrap: break-word; }
 .backup-rows th, .backup-rows td { text-align: right; padding: 3px 4px; }
 .backup-rows th:first-child, .backup-rows td:first-child { text-align: left; }
 .backup-rows tr.fewer td { color: var(--warn-text, #b26a00); font-weight: 600; }
+
+/* Small controls get a bigger invisible tap area (gloves): the look stays the same. */
+.machine-chip .x, .box-code .x, button.checkbox, .calm-head > .link, td > .link, .todo-part { position: relative; }
+.machine-chip .x::after, .box-code .x::after, button.checkbox::after { content: ''; position: absolute; inset: -10px; z-index: 1; }
+.calm-head > .link::after, td > .link::after, .todo-part::after { content: ''; position: absolute; inset: -12px -4px; z-index: 1; }

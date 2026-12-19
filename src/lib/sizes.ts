@@ -393,6 +393,8 @@ const NEMA: Record<string, [number, number, number, number, number, number, stri
 }
 /** TS (short shaft, for direct coupling) shaft dia and length. */
 const NEMA_TS: Record<string, [number, number]> = { '284': [1.625, 3.25], '286': [1.625, 3.25], '324': [1.875, 3.75], '326': [1.875, 3.75], '364': [1.875, 3.75], '365': [1.875, 3.75], '404': [2.125, 4.25], '405': [2.125, 4.25], '444': [2.375, 4.75], '445': [2.375, 4.75], '447': [2.375, 4.75], '449': [2.375, 4.75] }
+/** Standard square key for a TS shaft (the T-frame's key is for its bigger shaft). */
+const TS_KEY: Record<number, string> = { 1.625: '3/8″ key', 1.875: '1/2″ key', 2.125: '1/2″ key', 2.375: '5/8″ key' }
 /** Old U-frames (before 1964): shaft dia. Same shaft height as the T-frame with the same number. */
 const NEMA_U: Record<string, number> = { '182': 0.875, '184': 0.875, '213': 1.125, '215': 1.125, '254': 1.375, '256': 1.375, '284': 1.625, '286': 1.625, '324': 1.875, '326': 1.875, '364': 2.125, '365': 2.125, '404': 2.375, '405': 2.375, '444': 2.875, '445': 2.875 }
 /** C-face: [AJ bolt circle, AK pilot, BF bolt thread] */
@@ -415,7 +417,7 @@ function decodeMotor(raw: string): Decoded | undefined {
     ['Shaft dia. (U)', `${fracIn(U)} (${(U * 25.4).toFixed(1)} mm)`],
     ['Shaft height (D)', `${D}″`],
     ['Shaft length (N-W)', uframe ? 'see nameplate / catalog' : `${NW}″`],
-    ['Keyway', uframe ? '—' : key],
+    ['Keyway', uframe ? '—' : ts ? TS_KEY[U] ?? key : key],
     ['Mounting holes (2E × 2F)', `${E2}″ × ${F2}″`],
     ['Shaft end to first hole (BA)', `${BA}″`],
   ]

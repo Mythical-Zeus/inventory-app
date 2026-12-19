@@ -1002,3 +1002,29 @@ body { overflow-wrap: break-word; }
 .part-actions .btn { white-space: nowrap; gap: 6px; }
 .part-links .size-kind { color: var(--text); text-transform: none; letter-spacing: normal; font-size: 16px; }
 .list.calm .shelf-head strong { color: var(--muted); }
+
+/* ---------- One job per colour (0.33) ---------- */
+/* Red: out of stock and expired only. Amber: critical. Blue: the main thing to tap. Grey: the rest. */
+.crit-badge { float: none; display: inline-block; background: transparent; color: var(--warn); border: 1px solid var(--warn); }
+.crit-dot { background: var(--warn); }
+.crit-text { color: var(--warn); }
+.need-num.crit { color: var(--warn); }
+.due-card.crit .need-num, .due-card.crit .num { color: var(--warn); background: none; }
+.home-tile svg { color: var(--muted); }
+.loc-link { color: var(--text); }
+.loc .move-link, .part-actions .btn svg { color: var(--muted); }
+.loc > svg { color: var(--muted); }
+.machine-chip.add { color: var(--muted); }
+.search .scan-btn:not(.mic-btn.on) { color: var(--text); background: var(--surface-2); }
+.list.calm .row.simple > svg:first-child { color: var(--muted); }
+
+.offline-tag { margin-left: auto; font-size: 12px; font-weight: 700; color: var(--muted); border: 1px solid var(--border); border-radius: 8px; padding: 3px 8px; }
+.offline-tag + .head-dot { margin-left: 4px; }
+.qty-big .last-count { font-size: 13px; font-weight: 500; margin-top: 2px; }
+.continue-row .progress { margin: 8px 0 4px; }
+.continue-row .btn { pointer-events: none; flex: none; }
+.caught-up { display: flex; align-items: center; gap: 8px; padding: 14px 16px; color: var(--muted); font-weight: 600; border-bottom: 1px solid var(--border); }
+.caught-up svg { color: var(--ok, #22c55e); }
+.photo-chip:disabled { opacity: 0.6; }
+.chip.crit.on { background: var(--warn); border-color: var(--warn); color: #111; }
+.crit-badge { padding: 2px 8px; }

@@ -46,8 +46,8 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0
   // 2 photos
   const photos = [['A-01-1', 'motor_orig.jpg'], ['A-01-2', 'motor_query.jpg'], ['A-01-3', 'bearing_orig.jpg'], ['A-01-4', 'bearing_query.jpg'], ['A-02-1', 'ab_orig.jpg'], ['A-02-2', 'nameplate_orig.jpg'], ['A-02-3', 'bearing_blur.jpg'], ['A-03-1', 'bearing_dark.jpg'], ['A-03-2', 'motor_softblur.jpg'], ['A-03-3', 'ab_query.jpg'], ['A-03-4', 'nameplate_query.jpg']]
   for (const [id, f] of photos) {
-    await p.goto(U + '#/part/' + id); await p.waitForSelector('.gal-add')
-    const fc = p.waitForEvent('filechooser'); await p.click('.gal-add'); await (await fc).setFiles(S + 'fp/' + f); await wait(800)
+    await p.goto(U + '#/part/' + id); await p.waitForSelector('.gal-add, .photo-chip')
+    const fc = p.waitForEvent('filechooser'); await p.click('.gal-add, .photo-chip'); await (await fc).setFiles(S + 'fp/' + f); await wait(800)
   }
   await p.goto(U + '#/dupes'); await wait(400)
   const t0 = Date.now(); await p.click('button:has-text("Compare photos")')

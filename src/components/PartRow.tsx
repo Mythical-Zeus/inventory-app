@@ -1,16 +1,18 @@
 import type { Part } from '../lib/db'
 import { go } from '../lib/router'
 import { Thumb } from './Thumb'
+import { useDesc } from '../lib/caseText'
 
 /** One calm row: description on top, a grey line under it, the quantity on the right ("Out" in red at 0). */
 export function PartRow({ part, sub, meta }: { part: Part; sub?: string; meta?: React.ReactNode }) {
+  const desc = useDesc()
   const grey = sub ?? ((part.description ? part.partNumber : part.manufacturer) || '—')
   return (
     <li>
       <button className="row" onClick={() => go(`/part/${part.id}`)}>
         {part.hasPhoto && <Thumb partId={part.id} hasPhoto />}
         <div className="row-main">
-          <div className="row-title">{part.description || part.partNumber || <span className="muted">No description</span>}</div>
+          <div className="row-title">{desc(part.description) || part.partNumber || <span className="muted">No description</span>}</div>
           <div className="row-sub">{grey}</div>
           {meta}
         </div>

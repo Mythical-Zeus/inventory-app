@@ -75,7 +75,7 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
   // 5 calm part page: description, big qty, folded details and history, no 1970 date, look-up menu.
   await p.goto(U + '#/part/P1'); await wait(500)
   console.log('5 title:', await p.textContent('.hero-desc'), '| qty:', await p.textContent('.qty-big'), '| loc:', await p.textContent('.loc-link'))
-  check('qty', (await p.textContent('.qty-big')) === '12EA')
+  check('qty', (await p.textContent('.qty-big strong')) === '12')
   check('details folded', !(await p.$eval('.part-details', (d) => d.open)))
   check('history folded', !(await p.$eval('.part-history', (d) => d.open)))
   const det = await p.$eval('.part-details', (d) => d.textContent)

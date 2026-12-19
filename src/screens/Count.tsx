@@ -75,7 +75,7 @@ export function Count() {
                 <div className="row-title">{data.critDue ? `Critical part${data.critDue === 1 ? '' : 's'} due` : 'Critical parts up to date'}</div>
                 <div className="row-sub">{data.critical.toLocaleString()} critical · count every {settings.criticalDays} days</div>
               </div>
-              <strong className={`need-num ${data.critDue ? 'bad' : 'ok'}`}>{data.critDue ? data.critDue.toLocaleString() : <Icon name="check" size={20} />}</strong>
+              <strong className={`need-num ${data.critDue ? 'crit' : 'ok'}`}>{data.critDue ? data.critDue.toLocaleString() : <Icon name="check" size={20} />}</strong>
             </button></li>
           )}
           <li><button className="row simple due-card" onClick={() => go('/due?days=90')}>
@@ -93,6 +93,7 @@ export function Count() {
       {data && CAGES.map((c) => {
         const run = data.open.find((r) => r.cage === c)
         const total = data.perCage[c]
+        if (!total && !run) return null
         const done = run ? data.openProgress[run.id] : 0
         const pct = total ? Math.round((done / total) * 100) : 0
         return (

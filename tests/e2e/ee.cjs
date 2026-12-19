@@ -22,9 +22,9 @@ const idb = (p, stores) => p.evaluate((stores) => new Promise((r) => { const q =
   await p.reload(); await wait(400)
 
   // 1 photos
-  await p.goto(U + '#/part/P1'); await p.waitForSelector('.gallery, .gal-add, .gal-big', { timeout: 5000 })
+  await p.goto(U + '#/part/P1'); await p.waitForSelector('.gallery, .gal-add, .gal-big, .photo-chip', { timeout: 5000 })
   for (const f of ['labels/motor.jpg', 'labels/bearing.jpg', 'labels/ab.jpg']) {
-    const fc = p.waitForEvent('filechooser'); await p.click('.gal-add'); await (await fc).setFiles(S + f); await wait(1200)
+    const fc = p.waitForEvent('filechooser'); await p.click('.gal-add, .photo-chip'); await (await fc).setFiles(S + f); await wait(1200)
   }
   let d = await idb(p, ['photos', 'extraPhotos', 'parts'])
   console.log('1 photos main/extra:', d.photos.length, d.extraPhotos.length, 'thumbs:', await p.locator('.gal-thumb').count())

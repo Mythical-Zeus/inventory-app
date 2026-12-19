@@ -183,3 +183,12 @@ Things that can only be tested on the real phone. Note anything that fails and s
 128. [ ] **More:** three groups (Everyday, Reference, App), no boxes.
 129. [ ] **+ button:** scroll down Parts: the + slides away; scroll up a little and it comes back. The last part's quantity is never hidden.
 130. [ ] **Swipe hint:** Parts shows "Swipe a part left" once; after **Got it** or a first swipe it stays gone.
+131. [ ] **Colours:** a critical part shows an amber **Critical** outline; only parts at 0 (and expired shelf life) are red. Shortcut icons and the shelf link are grey; the open tab is blue.
+132. [ ] **Normal case:** Settings → **Normal case** on. Parts, Home, shelves and the part page read "Bearing, ball 6205-2RS". Export an MC file: it is still ALL CAPS.
+133. [ ] **Beep and buzz:** count a part that matches: one short beep and buzz. Count one that's different: a low double buzz. Scan a QR label: a beep. Turn it off in Settings: silent. Check the volume works with the phone on vibrate too.
+134. [ ] **Undo on − / +:** tap + three times on a part: one toast "Quantity n (+3)". **Undo** puts it back where it started.
+135. [ ] **Counted ago:** under the quantity it says "Counted today", "Counted 12d ago" or "Never counted".
+136. [ ] **+ Photo:** a part with no photo shows a small **Photo** chip by the machines; take a photo and it appears big at the top.
+137. [ ] **Continue count:** start a count, go Home: **Continue count · Cage n** with a progress bar opens it.
+138. [ ] **All caught up:** with nothing due, Home's Needs you shows only "All caught up".
+139. [ ] **Offline:** turn on airplane mode: Home and Parts show **Offline**; turn it off and the tag goes.

@@ -12,8 +12,8 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms))
     for (const [id, pn] of items) t.objectStore('parts').put({ id, partNumber: pn, description: 'Desc ' + pn, manufacturer: '', mfrPartNumber: '', cage: '1', location: 'A-01', quantity: 1, uom: 'EA', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: 1, updatedAt: 1 })
     t.oncomplete = () => { q.result.close(); res() } } }), items)
   for (const [id, , f] of items) {
-    await p.goto(U + '#/part/' + id); await p.waitForSelector('.gal-add')
-    const fc = p.waitForEvent('filechooser'); await p.click('.gal-add'); await (await fc).setFiles(S + 'fp/' + f); await wait(900)
+    await p.goto(U + '#/part/' + id); await p.waitForSelector('.gal-add, .photo-chip')
+    const fc = p.waitForEvent('filechooser'); await p.click('.gal-add, .photo-chip'); await (await fc).setFiles(S + 'fp/' + f); await wait(900)
   }
   const t0 = Date.now()
   await p.goto(U + '#/findphoto')

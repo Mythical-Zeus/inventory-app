@@ -1,3 +1,4 @@
+import { useDesc } from '../lib/caseText'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { PartPicker } from '../components/Pickers'
@@ -28,6 +29,7 @@ export function Shelf({ cage, loc }: { cage: string; loc: string }) {
     for (const l of links) { const n = machines.get(l.machineId); if (n) m.set(l.partId, [...(m.get(l.partId) ?? []), n].sort(natural)) }
     return m
   }, [parts])
+  const desc = useDesc()
   const noPhoto = parts?.filter((p) => !p.hasPhoto).length ?? 0
 
   const [picking, setPicking] = useState(false)
@@ -63,7 +65,7 @@ export function Shelf({ cage, loc }: { cage: string; loc: string }) {
             <button className="row" onClick={() => go(`/part/${p.id}`)}>
               {p.hasPhoto && <Thumb partId={p.id} hasPhoto />}
               <div className="row-main">
-                <div className="row-title">{p.description || p.partNumber}</div>
+                <div className="row-title">{desc(p.description) || p.partNumber}</div>
                 <div className="row-sub">{(p.description ? p.partNumber : p.manufacturer) || '—'}</div>
                 {!!usedOn?.get(p.id)?.length && <div className="row-meta used-on"><Icon name="wrench" size={14} /><span>{usedOn.get(p.id)!.join(', ')}</span></div>}
               </div>

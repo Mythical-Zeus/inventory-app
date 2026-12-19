@@ -6,6 +6,8 @@ import { MoveSheet } from '../components/MoveSheet'
 import { Gallery } from '../components/Gallery'
 import { toast } from '../lib/toast'
 import { decodePart } from '../lib/sizes'
+import { agoText } from '../lib/due'
+import { useDesc } from '../lib/caseText'
 
 /** Long facts left off the one-line size summary (shown on the Size lookup page). */
 const BRIEF_SKIP = new Set(['Type', 'Standard', 'Also sold as', 'Seal', 'Not the same as', 'Same thread as', 'Fitting ends', 'Fine thread', 'Coarse thread', 'Fine pitch', 'Note', 'TS', 'U-frame', 'Pump motor', 'Heavy', 'Series', 'Hub', 'Outside dia. (approx.)', 'Mounting holes (2E × 2F)', 'Shaft end to first hole (BA)', 'Shaft height (D)'])
@@ -31,6 +33,13 @@ export function PartDetail({ id }: { id: string }) {
   const [pickMachines, setPickMachines] = useState(false)
   const [moving, setMoving] = useState(false)
   const [looking, setLooking] = useState(false)
+  const burst = useRef<{ id: string; start: number; at: number } | undefined>(undefined)
+  const desc = useDesc()
+  // When this part was last counted (null: never), shown under the quantity.
+  const lastCount = useLiveQuery(async () => {
+    const cs = await db.counts.where('partId').equals(id).toArray()
+    return cs.length ? Math.max(...cs.map((c) => c.at)) : null
+  }, [id])
   // The other parts on the same shelf, in Part # order, to step through while standing at it.
   const shelf = useLiveQuery(async () => {
     const p = await db.parts.get(id)
@@ -51,6 +60,7 @@ export function PartDetail({ id }: { id: string }) {
     return links.flatMap((l, i) => (ms[i] ? [{ ...ms[i]!, qty: l.qty }] : [])).sort((a, b) => a.name.localeCompare(b.name))
   }, [id])
 
+  const extraPics = useLiveQuery(() => db.extraPhotos.where('partId').equals(id).count(), [id])
   const size = useMemo(() => (part ? decodePart(part) : undefined), [part])
   const sameSize = useLiveQuery(async () => {
     if (!size) return undefined
@@ -69,7 +79,22 @@ export function PartDetail({ id }: { id: string }) {
       </div>
     )
 
-  const adjust = (d: number) => withReason('Adjusted', () => savePart({ ...part, quantity: Math.max(0, part.quantity + d) }))
+  // − / + save at once; a run of taps shares one Undo back to where it started.
+  const hasPics = part.hasPhoto || !!extraPics
+  const adjust = async (d: number) => {
+    const now = Date.now()
+    const b = burst.current
+    const start = b && b.id === part.id && now - b.at < 6000 ? b.start : part.quantity
+    const n = Math.max(0, part.quantity + d)
+    burst.current = { id: part.id, start, at: now }
+    await withReason('Adjusted', () => savePart({ ...part, quantity: n }))
+    const diff = n - start
+    toast(`Quantity ${n}${diff ? ` (${diff > 0 ? '+' : ''}${diff})` : ''}`, { label: 'Undo', run: async () => {
+      burst.current = undefined
+      const cur = await db.parts.get(part.id)
+      if (cur) await withReason('Undo', () => savePart({ ...cur, quantity: start }))
+    } }, 6000)
+  }
 
   const fields: [string, string][] = [
     ['Category', part.category ?? ''],
@@ -94,7 +119,7 @@ export function PartDetail({ id }: { id: string }) {
         <button className="icon-btn" onClick={() => go(`/edit/${part.id}`)} aria-label="Edit"><Icon name="edit" /></button>
       </header>
 
-      <Gallery part={part} />
+      {hasPics && <Gallery part={part} />}
 
       <section className="part-main"
         onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY } }}
@@ -112,13 +137,14 @@ export function PartDetail({ id }: { id: string }) {
             {part.shopStock && <span className="obs-badge stock-badge">Shop stock</span>}
           </div>
         )}
-        <div className="hero-desc">{part.description || <span className="muted">No description</span>}</div>
+        <div className="hero-desc">{desc(part.description) || <span className="muted">No description</span>}</div>
 
         <div className="qty-line">
           <button className="qty-btn" onClick={() => adjust(-1)} aria-label="Decrease"><Icon name="minus" size={24} /></button>
           <div className={`qty-big ${part.quantity === 0 ? 'out' : ''}`}>
             <strong>{part.quantity}</strong>
             <span>{part.quantity === 0 ? 'Out of stock' : part.uom || 'on hand'}</span>
+            <span className="last-count">{lastCount === undefined ? '' : agoText(lastCount ?? undefined).replace('Last counted', 'Counted')}</span>
           </div>
           <button className="qty-btn" onClick={() => adjust(1)} aria-label="Increase"><Icon name="plus" size={24} /></button>
         </div>
@@ -142,6 +168,7 @@ export function PartDetail({ id }: { id: string }) {
             <button key={m.id} className="machine-chip" onClick={() => go(`/machine/${m.id}`)}><Icon name="wrench" size={14} /> {m.name}{m.qty ? ` · uses ${m.qty}` : ''}</button>
           ))}
           <button className="machine-chip add" onClick={() => setPickMachines(true)}><Icon name="plus" size={14} /> {machines?.length ? 'Machine' : 'Used on…'}</button>
+          {!hasPics && <Gallery part={part} chip />}
         </div>
         {splitAlts(part.altNumbers).length > 0 && (
           <div className="alts">

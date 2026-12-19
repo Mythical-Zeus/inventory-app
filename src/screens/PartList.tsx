@@ -5,6 +5,8 @@ import { TabBar } from '../components/TabBar'
 import { Icon, Thumb } from '../components/Thumb'
 import { byLocation, CAGES, db, locKey, natural, NO_LOCATION, type Cage, type Part } from '../lib/db'
 import { SwipeRow } from '../components/SwipeRow'
+import { useOnline } from '../lib/online'
+import { useDesc } from '../lib/caseText'
 import { useHideOnScroll } from '../lib/useHideOnScroll'
 import { QuickCount } from '../components/QuickCount'
 import { MoveSheet } from '../components/MoveSheet'
@@ -137,6 +139,8 @@ export function PartList() {
   const [counting, setCounting] = useState<Part>()
   const [moving, setMoving] = useState<Part>()
   const dot = driveDot(sync)
+  const online = useOnline()
+  const desc = useDesc()
   const filterLabel = [cage !== 'all' && cageName(settings, cage), catFilter && (catFilter === '-' ? 'No category' : catFilter), showObsolete && 'Obsolete'].filter(Boolean).join(' · ') || 'All parts'
   const filtered = cage !== 'all' || !!catFilter || showObsolete || searching
 
@@ -148,6 +152,7 @@ export function PartList() {
     <div className="screen with-tabs">
       <header className="topbar">
         <h1>Parts</h1>
+        {!online && <span className="offline-tag">Offline</span>}
         {dot && <button className={`head-dot ${dot.tone}`} aria-label={dot.label} onClick={() => go('/data')}><i /></button>}
       </header>
 
@@ -279,7 +284,7 @@ export function PartList() {
                   {p.hasPhoto && <Thumb partId={p.id} hasPhoto />}
                   <div className="row-main">
                     {/* Description on top (what you recognize on the shelf), Part # under it. */}
-                    <div className="row-title row-desc">{p.description || p.partNumber || <span className="muted">No description</span>}{p.obsolete && <span className="obs-tag">Obsolete</span>}</div>
+                    <div className="row-title row-desc">{desc(p.description) || p.partNumber || <span className="muted">No description</span>}{p.obsolete && <span className="obs-tag">Obsolete</span>}</div>
                     <div className="row-sub row-pn">{sub || (p.description ? <span className="muted">No part #</span> : '—')}</div>
                   </div>
                   <div className={`row-qty ${p.quantity === 0 ? 'out' : ''}`}>

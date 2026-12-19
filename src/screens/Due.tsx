@@ -1,3 +1,5 @@
+import { useDesc } from '../lib/caseText'
+import { ping } from '../lib/feedback'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Icon, Thumb } from '../components/Thumb'
@@ -77,6 +79,7 @@ export function Due({ days: initialDays, crit: initialCrit }: { days?: number; c
 
 function DueGroupRow({ part, head, last }: { part: Part; head?: string; last?: number }) {
   const [value, setValue] = useState('')
+  const desc = useDesc()
   const [busy, setBusy] = useState(false)
 
   const commit = async () => {
@@ -85,6 +88,7 @@ function DueGroupRow({ part, head, last }: { part: Part; head?: string; last?: n
     setBusy(true)
     const run = await startRun(part.cage)
     await recordCount(run.id, part, v)
+    ping(v === part.quantity ? 'ok' : 'warn')
     const diff = v - part.quantity
     toast(`${part.partNumber || 'Part'}: ${v} ${part.uom}${diff ? ` (${diff > 0 ? '+' : ''}${diff})` : ' ✓'}`, { label: 'Undo', run: () => undoCount(run.id, part.id) }, 6000)
   }
@@ -97,7 +101,7 @@ function DueGroupRow({ part, head, last }: { part: Part; head?: string; last?: n
           <Thumb partId={part.id} hasPhoto={part.hasPhoto} />
           <div className="row-main">
             <div className="row-title">{part.partNumber || <span className="muted">No part #</span>}{part.critical && <span className="crit-dot" aria-label="Critical" />}</div>
-            <div className="row-sub">{part.description || part.manufacturer || '—'}</div>
+            <div className="row-sub">{desc(part.description) || part.manufacturer || '—'}</div>
             <div className="row-meta"><span>Expected <strong className="exp">{part.quantity}</strong> {part.uom}</span></div>
             <div className={`due-ago ${last === undefined ? 'never' : ''}`}>{agoText(last)}</div>
           </div>

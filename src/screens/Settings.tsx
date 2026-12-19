@@ -67,6 +67,22 @@ export function Settings() {
         <button className={`switch ${s.glove ? 'on' : ''}`} role="switch" aria-checked={s.glove} aria-label="Glove mode" onClick={() => updateSettings({ glove: !s.glove })}><span /></button>
       </div>
 
+      <div className="card toggle-row">
+        <div>
+          <strong>Normal case</strong>
+          <span className="muted small block">Show ALL-CAPS descriptions as “Bearing, ball 6205-2RS”. Only the display changes; MC files stay as they are.</span>
+        </div>
+        <button className={`switch ${s.normalCase ? 'on' : ''}`} role="switch" aria-checked={!!s.normalCase} aria-label="Normal case" onClick={() => updateSettings({ normalCase: !s.normalCase })}><span /></button>
+      </div>
+
+      <div className="card toggle-row">
+        <div>
+          <strong>Beep and buzz</strong>
+          <span className="muted small block">When a scan finds a part or a count saves. A low double buzz means the count was different.</span>
+        </div>
+        <button className={`switch ${s.feedback !== false ? 'on' : ''}`} role="switch" aria-checked={s.feedback !== false} aria-label="Beep and buzz" onClick={() => updateSettings({ feedback: s.feedback === false })}><span /></button>
+      </div>
+
       <div className="card stack">
         <strong>Text size</strong>
         <div className="seg text-size">

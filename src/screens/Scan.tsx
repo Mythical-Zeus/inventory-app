@@ -1,3 +1,4 @@
+import { ping } from '../lib/feedback'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { Icon, Thumb } from '../components/Thumb'
@@ -46,7 +47,7 @@ export function Scan() {
         await v.play()
         setPhase('live')
         // This app's own QR labels open instantly, no button needed.
-        stopQr = await watchForQr(v, (path) => go(path, true))
+        stopQr = await watchForQr(v, (path) => { ping(); go(path, true) })
       } catch {
         setPhase('nocamera')
       }
@@ -120,6 +121,8 @@ export function Scan() {
   }
 
   const matches = parts && phase === 'done' ? matchParts(parts, cands) : []
+  const found = matches.length > 0
+  useEffect(() => { if (found) ping() }, [found])
   const searchFor = (t: string) => {
     sessionStorage.setItem('inv.q', t)
     go('/parts', true)

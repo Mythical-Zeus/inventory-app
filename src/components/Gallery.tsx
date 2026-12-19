@@ -8,7 +8,7 @@ import { Icon, useBlobUrl } from './Thumb'
 type Item = { key: string; extraId?: number; full: Blob; thumb: Blob }
 
 /** Main photo plus extras (nameplate, box, in place). */
-export function Gallery({ part }: { part: Part }) {
+export function Gallery({ part, chip }: { part: Part; chip?: boolean }) {
   const items = useLiveQuery(async (): Promise<Item[]> => {
     const main = part.hasPhoto ? await db.photos.get(part.id) : undefined
     const extras = await db.extraPhotos.where('partId').equals(part.id).sortBy('createdAt')
@@ -57,7 +57,8 @@ export function Gallery({ part }: { part: Part }) {
   )
   const input = <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { add(e.target.files?.[0]); e.target.value = '' }} />
 
-  if (items && list.length === 0) return <div className="gallery empty-gal">{addTile}{input}</div>
+  if (chip) return list.length ? null : <><button className="machine-chip add photo-chip" onClick={() => fileRef.current?.click()} disabled={busy} aria-label="Add photo"><Icon name="camera" size={14} /> {busy ? 'Adding…' : 'Photo'}</button>{input}</>
+  if (items && list.length === 0) return null
 
   return (
     <div className="gallery">

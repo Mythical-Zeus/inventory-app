@@ -1,3 +1,4 @@
+import { ping } from '../lib/feedback'
 import { useState } from 'react'
 import { savePart, withReason, type Part } from '../lib/db'
 import { toast } from '../lib/toast'
@@ -10,6 +11,7 @@ export function QuickCount({ part, onClose }: { part: Part; onClose: () => void 
   const save = async (n: number) => {
     const before = part.quantity
     await withReason('Counted', () => savePart({ ...part, quantity: n }))
+    ping(n === before ? 'ok' : 'warn')
     toast(n === before ? `${part.partNumber || 'Part'}: matches ${n}` : `${part.partNumber || 'Part'}: ${before} → ${n}`, { label: 'Undo', run: () => withReason('Undo count', () => savePart({ ...part, quantity: before })) })
     onClose()
   }

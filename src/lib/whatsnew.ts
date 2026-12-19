@@ -1,6 +1,17 @@
 /** Shown once on the Home tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.33.0',
+    items: [
+      'One job per colour: red only for out of stock and expired, amber for critical, blue for the main thing to tap',
+      'Settings → Normal case shows ALL-CAPS descriptions as “Bearing, ball 6205-2RS” (MC files stay as they are)',
+      'Beep and buzz when a scan finds a part or a count saves; a double buzz means the count was different (Settings to turn off)',
+      'Part page: Undo after − or +, “Counted 12 days ago” under the quantity, and a small “+ Photo” in place of the big photo box',
+      'Home: “Continue count” while a count is open; rows at 0 are hidden, and “All caught up” when nothing needs you',
+      'An Offline tag shows when there is no signal; Count hides cages with no parts',
+    ],
+  },
+  {
     v: '0.32.0',
     items: [
       'New Home tab: the app opens on search, four big shortcuts, what needs you today and your recent parts',

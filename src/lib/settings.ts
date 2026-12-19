@@ -9,6 +9,10 @@ export interface Settings {
   listV?: number
   /** The one-time "swipe a part left" hint on Parts has been dismissed. */
   swipeHint?: boolean
+  /** Show ALL-CAPS descriptions in normal case (display only). */
+  normalCase?: boolean
+  /** Beep and buzz on a scan match or a saved count; on unless set to false. */
+  feedback?: boolean
   cageNames: Record<Cage, string>
   /** Cage names once written to a CSV (lower case → cage), so files made before a rename still read. */
   cageAliases?: Record<string, Cage>

@@ -1,3 +1,4 @@
+import { ping } from '../lib/feedback'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { heard, listen, voiceSupported } from '../lib/voice'
@@ -29,11 +30,12 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
     const expected = entry ? entry.expected : part.quantity
     if (!entry && !(part.id in recheck) && needsRecount(settings, expected, n)) {
       setRecheck((r) => ({ ...r, [part.id]: n }))
-      navigator.vibrate?.([80, 60, 80])
+      ping('warn')
       return 'recount'
     }
     setRecheck(({ [part.id]: _, ...r }) => r)
     await recordCount(runId, part, n)
+    ping(n === expected ? 'ok' : 'warn')
     return 'saved'
   }
   const data = useLiveQuery(async () => {

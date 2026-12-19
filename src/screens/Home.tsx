@@ -10,7 +10,8 @@ import { planLine, planStatus } from '../lib/plan'
 import { recentIds } from '../lib/recent'
 import { go } from '../lib/router'
 import { searchParts } from '../lib/search'
-import { useSettings } from '../lib/settings'
+import { cageName, useSettings } from '../lib/settings'
+import { useOnline } from '../lib/online'
 import { driveDot, useSync } from '../lib/sync'
 
 const HITS = 8
@@ -28,6 +29,7 @@ export function Home() {
   const settings = useSettings()
   const sync = useSync()
   const dot = driveDot(sync)
+  const online = useOnline()
   const parts = useLiveQuery(() => db.parts.toArray(), [])
   const [query, setQuery] = useState('')
   const deferred = useDeferredValue(query)
@@ -43,12 +45,14 @@ export function Home() {
   const activeCount = useMemo(() => parts?.filter(isActive).length ?? 0, [parts])
 
   const needs = useLiveQuery(async () => {
-    const [all, last, todos] = await Promise.all([db.parts.filter(isActive).toArray(), lastCountedMap(), db.todos.filter((t) => !t.done).count()])
+    const [all, last, todos, runs] = await Promise.all([db.parts.filter(isActive).toArray(), lastCountedMap(), db.todos.filter((t) => !t.done).count(), db.runs.filter((r) => !r.finishedAt).toArray()])
     const now = Date.now()
     const critical = all.filter((p) => p.critical)
     const critDue = critical.filter((p) => isDue(p, last, settings.criticalDays, now)).length
     const plan = settings.countPlan ? planStatus(settings.countPlan, all, last, now) : undefined
-    return { critical: critical.length, critDue, todos, plan }
+    // Open counts, newest first, with how far along each is.
+    const open = await Promise.all(runs.sort((a, b) => b.startedAt - a.startedAt).map(async (r) => ({ run: r, done: await db.counts.where('runId').equals(r.id).count(), total: all.filter((p) => p.cage === r.cage).length })))
+    return { critical: critical.length, critDue, todos, plan, open }
   }, [settings.criticalDays, settings.countPlan])
 
   const seeAll = () => { sessionStorage.setItem('inv.q', query.trim()); go('/parts') }
@@ -61,6 +65,7 @@ export function Home() {
     <div className="screen with-tabs home">
       <header className="topbar">
         <h1>Home</h1>
+        {!online && <span className="offline-tag">Offline</span>}
         {dot && <button className={`head-dot ${dot.tone}`} aria-label={dot.label} onClick={() => go('/data')}><i /></button>}
       </header>
 
@@ -107,10 +112,20 @@ export function Home() {
             <>
               <h2 className="home-label">Needs you</h2>
               <ul className="list calm home-needs">
-                {needs && needs.critical > 0 && (
+                {needs?.open.map(({ run, done, total }) => (
+                  <li key={run.id}><button className="row continue-row" onClick={() => go(`/count/${run.id}`)}>
+                    <div className="row-main">
+                      <div className="row-title">Continue count · {cageName(settings, run.cage)}</div>
+                      <div className="progress"><div style={{ width: `${total ? Math.min(100, Math.round((done / total) * 100)) : 0}%` }} /></div>
+                      <div className="row-sub">{done.toLocaleString()} of {total.toLocaleString()} counted</div>
+                    </div>
+                    <span className="btn small primary">Continue</span>
+                  </button></li>
+                ))}
+                {!!needs?.critDue && (
                   <li><button className="row" onClick={() => go(`/due?crit=1&days=${settings.criticalDays}`)}>
                     <div className="row-main"><div className="row-title">Critical parts due for count</div></div>
-                    <strong className={`need-num ${needs.critDue ? 'bad' : 'ok'}`}>{needs.critDue || 'None'}</strong>
+                    <strong className="need-num crit">{needs.critDue}</strong>
                   </button></li>
                 )}
                 {needs?.plan && !needs.plan.finished && (
@@ -119,15 +134,20 @@ export function Home() {
                     <Icon name="chevron" />
                   </button></li>
                 )}
-                <li><button className="row" onClick={() => go('/todo')}>
-                  <div className="row-main"><div className="row-title">Open to-dos</div></div>
-                  <strong className="need-num">{needs?.todos ?? '…'}</strong>
-                </button></li>
-                {settings.driveOn && dot && (
+                {!!needs?.todos && (
+                  <li><button className="row" onClick={() => go('/todo')}>
+                    <div className="row-main"><div className="row-title">Open to-dos</div></div>
+                    <strong className="need-num">{needs.todos}</strong>
+                  </button></li>
+                )}
+                {settings.driveOn && dot && dot.tone !== 'ok' && (
                   <li><button className="row" onClick={() => go(sync.status === 'conflicts' ? '/sync' : '/data')}>
                     <div className="row-main"><div className="row-title">Drive sync</div></div>
                     <strong className={`need-num ${dot.tone}`}>{dot.label.replace(/^Drive( sync)?: /, '')}</strong>
                   </button></li>
+                )}
+                {needs && !needs.open.length && !needs.critDue && !(needs.plan && !needs.plan.finished) && !needs.todos && !(settings.driveOn && dot && dot.tone !== 'ok') && (
+                  <li className="caught-up"><Icon name="check" size={18} /> All caught up</li>
                 )}
               </ul>
 

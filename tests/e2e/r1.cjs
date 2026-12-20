@@ -23,8 +23,8 @@ const idb = (p, fn) => p.evaluate(fn)
   const r1 = await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const g = q.result.transaction('parts').objectStore('parts').get('R1'); g.onsuccess = () => res(g.result) } }))
   console.log('1 merge:', r1.description, r1.quantity, r1.quantity === 9 && r1.description === 'New desc' ? 'OK' : 'FAIL')
   // 2. undo count after the quantity was edited since
-  await p.goto(U + '#/count/RUN/loc/A-1'); await p.waitForSelector('button[aria-label="Undo count"]')
-  await p.click('button[aria-label="Undo count"]'); await p.waitForTimeout(400)
+  await p.goto(U + '#/count/RUN/loc/A-1'); await p.waitForSelector('button[aria-label^="Undo count"]')
+  await p.click('button[aria-label^="Undo count"]'); await p.waitForTimeout(400)
   const r2 = await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const g = q.result.transaction('parts').objectStore('parts').get('R2'); g.onsuccess = () => res(g.result) } }))
   console.log('2 undo kept edit:', r2.quantity, r2.quantity === 12 ? 'OK' : 'FAIL')
   // 3. edit a deleted part

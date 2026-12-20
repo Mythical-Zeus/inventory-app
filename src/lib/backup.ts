@@ -24,9 +24,18 @@ interface Manifest {
   shelfPhotos?: (Omit<ShelfPhoto, 'full' | 'thumb'> & { n: number })[]
   /** What Maintenance Connection already has (for Retire in MC). */
   mcSent?: Sent
+  /** A copy kept on the phone without photos: restoring it keeps the photos already on the phone. */
+  noPhotos?: boolean
 }
 
-export async function makeBackup(settings: Settings, onProgress?: (done: number, total: number) => void): Promise<Blob> {
+export async function makeBackup(settings: Settings, onProgress?: (done: number, total: number) => void, opts: { photos?: boolean } = {}): Promise<Blob> {
+  if (opts.photos === false) {
+    const [parts, runs, counts, vendors, todos, machines, partMachines, history, lube] = await Promise.all([db.parts.toArray(), db.runs.toArray(), db.counts.toArray(), db.vendors.toArray(), db.todos.toArray(), db.machines.toArray(), db.partMachines.toArray(), db.history.toArray(), db.lube.toArray()])
+    const zip = new ZipWriter()
+    const manifest: Manifest = { format: FORMAT, version: 1, createdAt: Date.now(), settings, parts, runs, counts, vendors, todos, machines, partMachines, history, lube, mcSent: mcSent(), noPhotos: true }
+    await zip.add('data.json', JSON.stringify(manifest))
+    return zip.finish()
+  }
   const [parts, runs, counts, vendors, todos, machines, partMachines, photoKeys] = await Promise.all([db.parts.toArray(), db.runs.toArray(), db.counts.toArray(), db.vendors.toArray(), db.todos.toArray(), db.machines.toArray(), db.partMachines.toArray(), db.photos.toCollection().primaryKeys()])
   const zip = new ZipWriter()
   const manifest: Manifest = { format: FORMAT, version: 1, createdAt: Date.now(), settings, parts, runs, counts, vendors, todos, machines, partMachines, history: await db.history.toArray(), lube: await db.lube.toArray(), mcSent: mcSent() }
@@ -95,8 +104,16 @@ export async function inspectBackup(file: Blob): Promise<{ info: BackupInfo; ent
 
 /** Replaces everything on this phone with the backup's contents. */
 export async function restoreBackup(entries: Map<string, Blob>, manifest: Manifest, onProgress?: (done: number, total: number) => void): Promise<void> {
+  const keepPhotos = !!manifest.noPhotos
   await withReason(null, () => db.transaction('rw', [db.parts, db.photos, db.runs, db.counts, db.vendors, db.todos, db.machines, db.partMachines, db.extraPhotos, db.history, db.machineMedia, db.embeddings, db.shelfPhotos, db.lube], async () => {
-    await Promise.all([db.lube.clear(), db.shelfPhotos.clear(), db.machineMedia.clear(), db.embeddings.clear(), db.history.clear(), db.extraPhotos.clear(), db.parts.clear(), db.photos.clear(), db.runs.clear(), db.counts.clear(), db.vendors.clear(), db.todos.clear(), db.machines.clear(), db.partMachines.clear()])
+    await Promise.all([db.lube.clear(), db.history.clear(), db.parts.clear(), db.runs.clear(), db.counts.clear(), db.vendors.clear(), db.todos.clear(), db.machines.clear(), db.partMachines.clear()])
+    // A phone copy has no photos: the ones on the phone stay (only those of parts it doesn't have go).
+    if (keepPhotos) {
+      const ids = new Set(manifest.parts.map((p) => p.id))
+      await db.photos.filter((ph) => !ids.has(ph.partId)).delete()
+      await db.extraPhotos.filter((e) => !ids.has(e.partId)).delete()
+      await db.embeddings.filter((e) => !ids.has(e.partId)).delete()
+    } else await Promise.all([db.shelfPhotos.clear(), db.machineMedia.clear(), db.embeddings.clear(), db.extraPhotos.clear(), db.photos.clear()])
     const parts = manifest.parts.map((p) => ({ ...p, whereUsed: p.whereUsed ?? '', vendor: p.vendor ?? '', vendorPn: p.vendorPn ?? '', leadTime: p.leadTime ?? '', altNumbers: p.altNumbers ?? '', critical: !!p.critical, specUrl: p.specUrl ?? '' }))
     if (manifest.machines) {
       await db.machines.bulkAdd(manifest.machines)
@@ -107,6 +124,10 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
       await db.machines.bulkAdd(machines)
       await db.partMachines.bulkAdd(links)
       for (const p of parts) if (texts.has(p.id)) p.whereUsed = texts.get(p.id)!
+    }
+    if (keepPhotos) {
+      const have = new Set((await db.photos.toCollection().primaryKeys()) as string[])
+      for (const p of parts) p.hasPhoto = have.has(p.id)
     }
     await db.parts.bulkAdd(parts)
     await db.vendors.bulkAdd(manifest.vendors ?? [])

@@ -295,7 +295,7 @@ export function Labels({ initialIds, initialMachines, reprint }: { initialIds?: 
       )}
 
       {pdf && (
-        <div className="sheet-modal" role="dialog" aria-label="Labels ready">
+        <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Labels ready">
           <div className="sheet-card">
             <h2>Labels ready</h2>
             <p className="muted">{roll ? <>{pdf.count} label{pdf.count === 1 ? '' : 's'}, one per page, {roll.name}. Share it to your label printer’s app and pick the same label size.</> : <>{pdf.count} labels on {sheets} sheet{sheets === 1 ? '' : 's'}. Print at <strong>100% / Actual size</strong>, not "Fit to page".</>}</p>

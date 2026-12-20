@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { heard, listen, voiceSupported } from '../lib/voice'
 import { toast } from '../lib/toast'
 import { Icon, Thumb } from '../components/Thumb'
+import { BoxSheet } from '../components/BoxSheet'
 import { WeighSheet } from '../components/WeighSheet'
 import { FoundSheet } from '../components/FoundSheet'
 import { ShelfPhoto } from '../components/ShelfPhoto'
@@ -196,6 +197,7 @@ function CountRow({ runId, part, entry, active, blind, first, onSubmit, weighMod
   const [value, setValue] = useState('')
   const [editing, setEditing] = useState(false)
   const [weigh, setWeigh] = useState(false)
+  const [boxes, setBoxes] = useState(false)
   const expected = entry ? entry.expected : part.quantity
 
   const commit = async () => {
@@ -237,8 +239,8 @@ function CountRow({ runId, part, entry, active, blind, first, onSubmit, weighMod
       {counted ? (
         <div className="count-actions">
           <strong className="count-num">{entry.counted}</strong>
-          <button className="icon-btn small" aria-label="Recount" onClick={() => { setEditing(true); setValue(String(entry.counted)) }}><Icon name="edit" size={18} /></button>
-          <button className="icon-btn small" aria-label="Undo count" onClick={() => undoCount(runId, part.id)}><Icon name="undo" size={18} /></button>
+          <button className="icon-btn small" aria-label={`Recount ${part.partNumber || part.description}`} onClick={() => { setEditing(true); setValue(String(entry.counted)) }}><Icon name="edit" size={18} /></button>
+          <button className="icon-btn small" aria-label={`Undo count of ${part.partNumber || part.description}`} onClick={() => undoCount(runId, part.id)}><Icon name="undo" size={18} /></button>
         </div>
       ) : weighMode ? (
         <div className="count-entry">
@@ -248,6 +250,7 @@ function CountRow({ runId, part, entry, active, blind, first, onSubmit, weighMod
         </div>
       ) : (
         <form className="count-entry" onSubmit={(e) => { e.preventDefault(); commit() }}>
+          <button type="button" className="box-btn" onClick={() => setBoxes(true)} aria-label={`Count ${part.partNumber || 'this part'} by the box or from a photo`}><Icon name="box" size={22} /></button>
           <input
             type="number"
             inputMode="decimal"
@@ -256,14 +259,15 @@ function CountRow({ runId, part, entry, active, blind, first, onSubmit, weighMod
             placeholder={blind || first !== undefined ? 'Qty' : String(expected)}
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            aria-label={`Counted quantity for ${part.partNumber}`}
+            aria-label={`Counted quantity for ${part.partNumber || part.description}`}
             enterKeyHint="done"
           />
-          <button type="submit" className="confirm" disabled={!value && (blind || first !== undefined)} aria-label={value ? 'Save count' : blind ? 'Enter a count' : `Confirm ${expected}`}>
+          <button type="submit" className="confirm" disabled={!value && (blind || first !== undefined)} aria-label={`${value ? 'Save count' : blind ? 'Enter a count' : `Confirm ${expected}`} for ${part.partNumber || part.description}`}>
             <Icon name="check" size={26} />
           </button>
         </form>
       )}
+      {boxes && <BoxSheet part={part} onClose={() => setBoxes(false)} onCount={async (n) => { setBoxes(false); const r = await onSubmit(part, n); if (r === 'saved') setEditing(false) }} />}
       {weigh && <WeighSheet part={part} onClose={() => setWeigh(false)} onCount={async (n) => { setWeigh(false); const r = await onSubmit(part, n); if (r === 'saved') setEditing(false) }} />}
     </li>
   )

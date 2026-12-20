@@ -10,6 +10,7 @@ import { isDue, lastCountedMap } from '../lib/due'
 import { planLine, planStatus } from '../lib/plan'
 import { noteSearch, recentIds } from '../lib/recent'
 import { go } from '../lib/router'
+import { withReplacements } from '../lib/replaced'
 import { searchParts } from '../lib/search'
 import { cageName, updateSettings, useSettings } from '../lib/settings'
 import { useOnline } from '../lib/online'
@@ -38,7 +39,7 @@ export function Home() {
   const deferred = useDeferredValue(query)
   const searching = deferred.trim() !== ''
 
-  const hits = useMemo(() => (parts && searching ? searchParts(parts, deferred) : []), [parts, searching, deferred])
+  const hits = useMemo(() => (parts && searching ? withReplacements(searchParts(parts, deferred), parts) : []), [parts, searching, deferred])
   const recent = useMemo(() => {
     if (!parts) return []
     const byId = new Map(parts.map((p) => [p.id, p]))

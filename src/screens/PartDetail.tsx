@@ -17,6 +17,7 @@ import { partUrl } from '../lib/labels'
 import { linkParts, unlink } from '../lib/machines'
 import { noteViewed } from '../lib/recent'
 import { Icon } from '../components/Thumb'
+import { ReplacedBanner, ReplaceControl } from '../components/Replaced'
 import { db, labelOutOfDate, savePart, splitAlts, withReason, isActive, locKey, natural } from '../lib/db'
 import { useRef } from 'react'
 import { sharePart } from '../lib/sharePart'
@@ -151,10 +152,12 @@ export function PartDetail({ id }: { id: string }) {
       {hasPics && <Gallery part={part} />}
 
       <section className={`part-main ${slide ? 'slide-' + slide : ''}`}>
+        <ReplacedBanner part={part} />
         {(part.critical || part.obsolete || part.shopStock) && (
           <div className="badges">
             {part.critical && <span className="crit-badge">Critical</span>}
             {part.obsolete && <span className="obs-badge">Obsolete</span>}
+            {part.obsolete && !part.replacedBy && <ReplaceControl part={part} compact />}
             {part.shopStock && <span className="obs-badge stock-badge">Shop stock</span>}
           </div>
         )}
@@ -288,6 +291,7 @@ export function PartDetail({ id }: { id: string }) {
           }} />
         </div>
         <BoxCodes part={part} />
+        <div className="replace-box"><ReplaceControl part={part} /></div>
         {part.labelText && (
           <details className="label-text">
             <summary>Text read off the label</summary>

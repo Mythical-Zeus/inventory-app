@@ -1,0 +1,17 @@
+chain A -> C | B -> C | C -> -
+loop L1 -> L2 | deleted target -> -
+can C be replaced by A? false | A by C? true | A by A? false
+search [A] -> A,C | [A,C] -> A,C | [C] -> C
+pile 22 discs: 22
+pile light discs on dark bench: 12
+pile empty paper: 0
+bolt circle 4.75 -> 2″ 150 | 7.5 x8 -> 4″ 150 | 5.0 -> 2″ 300 | 9.99 -> -
+flange rows 150/300: 14 14 | 4″ 150 bolts 8
+wire 15 A -> 60°C 14 AWG, 75°C 14 AWG
+wire 21 A -> 60°C 10 AWG, 75°C 12 AWG
+wire 40 A -> 60°C 8 AWG, 75°C 8 AWG
+wire 101 A -> 60°C 1 AWG, 75°C 2 AWG
+wire 230 A -> 60°C 300 kcmil, 75°C 4/0 AWG
+wire 381 A -> 60°C none, 75°C none
+wire 500 A -> 60°C none, 75°C none
+No change in 6 months | No change in 2 years

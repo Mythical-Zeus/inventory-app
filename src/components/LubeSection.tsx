@@ -70,7 +70,7 @@ function LubeSheet({ machineId, point, onClose }: { machineId: string; point?: L
     toast('Lube point deleted', { label: 'Undo', run: () => db.lube.put(point) }, 7000)
   }
   return (
-    <div className="sheet-modal" role="dialog" aria-label="Lube point" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Lube point" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <form className="sheet-card form" onSubmit={(e) => { e.preventDefault(); save() }}>
         <h2>{point ? 'Lube point' : 'New lube point'}</h2>
         <label>Where<input value={l.point} onChange={(e) => set('point', e.target.value)} placeholder="Gearbox, drive-end bearing…" autoFocus={!point} /></label>

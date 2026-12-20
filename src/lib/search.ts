@@ -5,8 +5,15 @@ function norm(s: string): string {
   return s.toLowerCase().replace(/[\s\-_./"'#]+/g, '')
 }
 
-/** Haystack per part: fields joined, also a punctuation-free version so "ab-12/3" matches "ab123". */
+/** Haystack per part: fields joined, also a punctuation-free version so "ab-12/3" matches "ab123".
+ * Kept per part object: a changed part comes back from the database as a new object, so it is rebuilt. */
+const hayCache = new WeakMap<Part, string>()
 export function haystack(p: Part): string {
+  let h = hayCache.get(p)
+  if (h === undefined) { h = buildHaystack(p); hayCache.set(p, h) }
+  return h
+}
+function buildHaystack(p: Part): string {
   const raw = [p.partNumber, p.description, p.manufacturer, p.mfrPartNumber, p.location, p.notes, p.whereUsed, p.vendor, p.vendorPn, p.altNumbers, p.id, p.labelText ?? '', p.category ?? '', ...(p.barcodes ?? [])]
     .join(' ')
     .toLowerCase()
@@ -106,12 +113,15 @@ function termMatcher(t: string): (h: string, p?: Part) => boolean {
   return (h, p) => h.includes(t) || h.includes(nt) || !!re?.test(h) || loose.some((f) => f(h)) || (!!ct && !!p && confNumbers(p).includes(ct))
 }
 
+const pnOrder = new Intl.Collator(undefined, { numeric: true })
+const plainOrder = new Intl.Collator()
+
 /** Every whitespace-separated term must appear somewhere. Exact part-number hits rank first. */
 export function searchParts(parts: Part[], query: string): Part[] {
   // "1/2 inch" is one term, not "1/2" and "inch".
   const terms = query.toLowerCase().replace(/(\d)\s+(?:inch(?:es)?|in\.?)(?=\s|$)/g, '$1in').split(/\s+/).filter(Boolean)
   if (terms.length === 0)
-    return [...parts].sort((a, b) => a.partNumber.localeCompare(b.partNumber, undefined, { numeric: true }))
+    return [...parts].sort((a, b) => pnOrder.compare(a.partNumber, b.partNumber))
   const q = norm(query)
   const tests = terms.map(termMatcher)
   const scored: { p: Part; score: number }[] = []
@@ -128,7 +138,7 @@ export function searchParts(parts: Part[], query: string): Part[] {
     else if (pn.includes(q) || mpn.includes(q)) score += 20
     scored.push({ p, score })
   }
-  scored.sort((a, b) => b.score - a.score || a.p.partNumber.localeCompare(b.p.partNumber))
+  scored.sort((a, b) => b.score - a.score || plainOrder.compare(a.p.partNumber, b.p.partNumber))
   return scored.map((s) => s.p)
 }
 
@@ -154,6 +164,17 @@ function editDistance(a: string, b: string, max: number): number {
   return prev[b.length]
 }
 
+/** Every word on the parts (3+ letters), kept for the same list of parts. */
+let vocabFor: Part[] | undefined
+let vocabSet = new Set<string>()
+function vocabOf(parts: Part[]): Set<string> {
+  if (parts === vocabFor) return vocabSet
+  const v = new Set<string>()
+  for (const p of parts) for (const w of `${p.description} ${p.manufacturer} ${p.category ?? ''} ${p.partNumber} ${p.mfrPartNumber}`.toLowerCase().split(/[^a-z0-9.-]+/)) if (w.length >= 3) v.add(w)
+  vocabFor = parts; vocabSet = v
+  return v
+}
+
 export interface Suggestion { query?: string; parts: Part[] }
 
 /** For a search with no hits: Part #s one slip away, and the query with each unknown word swapped for the nearest known one. */
@@ -177,8 +198,7 @@ export function suggest(parts: Part[], query: string): Suggestion {
   }
   near.sort((a, b) => a.d - b.d || a.p.partNumber.localeCompare(b.p.partNumber))
   // Word by word: keep words that occur, replace the others with the closest word on any part.
-  const vocab = new Set<string>()
-  for (const p of parts) for (const w of `${p.description} ${p.manufacturer} ${p.category ?? ''} ${p.partNumber} ${p.mfrPartNumber}`.toLowerCase().split(/[^a-z0-9.-]+/)) if (w.length >= 3) vocab.add(w)
+  const vocab = vocabOf(parts)
   const words = q.split(/\s+/)
   let changed = false
   const fixed = words.map((w) => {

@@ -6,10 +6,10 @@ import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 import { decode, decodePart } from '../lib/sizes'
 import { FITTINGS } from '../lib/threads'
-import { beltLength, BOLTS, boltTorque, centreDistance, FLA_1PH, FLA_3PH, fmtIn, fmtMm, FUSES, HOSE, hoseFromId, HP_LIST, hpName, identifyBelt, identifyFuse, INCH_GRADES, lengthIn, LUBES, METRIC_CLASSES, SECTIONS, SPEEDS, wrapAngle } from '../lib/shop'
+import { AWG, awgName, FLANGES, identifyFlange, SMALL_WIRE_OCPD, wireFor, beltLength, BOLTS, boltTorque, centreDistance, FLA_1PH, FLA_3PH, fmtIn, fmtMm, FUSES, HOSE, hoseFromId, HP_LIST, hpName, identifyBelt, identifyFuse, INCH_GRADES, lengthIn, LUBES, METRIC_CLASSES, SECTIONS, SPEEDS, wrapAngle } from '../lib/shop'
 
-type Tab = 'belt' | 'drive' | 'hose' | 'motor' | 'fuse' | 'torque'
-const TABS: [Tab, string][] = [['belt', 'V-belt ID'], ['drive', 'Belt length'], ['hose', 'Hose'], ['motor', 'Motor amps'], ['fuse', 'Fuse ID'], ['torque', 'Bolt torque']]
+type Tab = 'belt' | 'drive' | 'hose' | 'motor' | 'wire' | 'fuse' | 'torque' | 'flange'
+const TABS: [Tab, string][] = [['belt', 'V-belt ID'], ['drive', 'Belt length'], ['hose', 'Hose'], ['motor', 'Motor amps'], ['wire', 'Wire amps'], ['fuse', 'Fuse ID'], ['torque', 'Bolt torque'], ['flange', 'Flanges']]
 type Unit = 'in' | 'mm'
 
 /** Shop tables: measure something, get the size to order. */
@@ -17,6 +17,8 @@ export function Shop({ tab: tab0 }: { tab?: string }) {
   const [tab, setTab] = useState<Tab>(TABS.some(([t]) => t === tab0) ? (tab0 as Tab) : 'belt')
   // Follow the address when it names another tab (a link into Shop tables), without losing typed values.
   useEffect(() => { if (TABS.some(([t]) => t === tab0)) setTab(tab0 as Tab) }, [tab0])
+  // Keep the chosen tab in view in the sideways row (a link can open a tab far to the right).
+  useEffect(() => { document.querySelector('.tabs-chips .chip.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }) }, [tab])
   const [unit, setUnit] = useState<Unit>(() => (localStorage.getItem('inv.shopUnit') === 'mm' ? 'mm' : 'in'))
   const pickUnit = (u: Unit) => { setUnit(u); localStorage.setItem('inv.shopUnit', u) }
   const parts = useLiveQuery(() => db.parts.filter(isActive).toArray(), [])
@@ -35,12 +37,14 @@ export function Shop({ tab: tab0 }: { tab?: string }) {
       {tab === 'motor' && <Motor />}
       {tab === 'fuse' && <Fuse unit={unit} setUnit={pickUnit} />}
       {tab === 'torque' && <Torque />}
+      {tab === 'wire' && <Wire />}
+      {tab === 'flange' && <Flanges unit={unit} setUnit={pickUnit} />}
     </div>
   )
 }
 
-function UnitSeg({ unit, setUnit }: { unit: Unit; setUnit: (u: Unit) => void }) {
-  return <div className="seg">{(['in', 'mm'] as const).map((u) => <button key={u} className={unit === u ? 'on' : ''} onClick={() => setUnit(u)}>{u}</button>)}</div>
+function UnitSeg({ unit, setUnit, label }: { unit: Unit; setUnit: (u: Unit) => void; label?: string }) {
+  return <div className="seg" role="group" aria-label={label ? `${label} unit` : 'Unit'}>{(['in', 'mm'] as const).map((u) => <button key={u} className={unit === u ? 'on' : ''} onClick={() => setUnit(u)} aria-pressed={unit === u} aria-label={`${label ? label + ' in ' : ''}${u === 'in' ? 'inches' : 'millimetres'}`}>{u}</button>)}</div>
 }
 function Num({ label, value, set, unit, setUnit, hint }: { label: string; value: string; set: (s: string) => void; unit?: Unit; setUnit?: (u: Unit) => void; hint?: string }) {
   return (
@@ -48,7 +52,7 @@ function Num({ label, value, set, unit, setUnit, hint }: { label: string; value:
       <span className="label">{label}{hint && <span className="muted small"> · {hint}</span>}</span>
       <div className="dim-entry">
         <input type="text" inputMode="decimal" placeholder={unit === 'mm' ? 'mm' : unit === 'in' ? 'e.g. 1-1/2 or 1.5' : ''} value={value} onChange={(e) => set(e.target.value)} aria-label={label} />
-        {unit && setUnit && <UnitSeg unit={unit} setUnit={setUnit} />}
+        {unit && setUnit && <UnitSeg unit={unit} setUnit={setUnit} label={label} />}
       </div>
     </label>
   )
@@ -302,6 +306,78 @@ const fmtFrac = (v: number) => {
   let n = r, den = 32
   while (n % 2 === 0) { n /= 2; den /= 2 }
   return `${w ? w + '-' : ''}${n}/${den}`
+}
+
+function Wire() {
+  const [amps, setAmps] = useState('')
+  const a = Number(amps.replace(',', '.'))
+  const w60 = a > 0 ? wireFor(a, 1) : undefined, w75 = a > 0 ? wireFor(a, 2) : undefined
+  return (
+    <>
+      <div className="card"><p className="small">What wire for a load? Type the amps the circuit carries (nameplate amps, or the Motor amps table for motors). Copper only.</p></div>
+      <Num label="Load amps" value={amps} set={setAmps} />
+      {a > 0 && (
+        <div className="card shop-result wire-pick">
+          {w60 || w75 ? (
+            <>
+              <div><span className="muted small">60 °C: circuits up to 100 A, unless the breaker and equipment are marked 75 °C</span><br /><strong>{w60 ? awgName(w60[0]) : 'Over 500 kcmil'}</strong></div>
+              <div><span className="muted small">75 °C: over 100 A, or everything on the circuit marked 75 °C</span><br /><strong>{w75 ? awgName(w75[0]) : 'Over 500 kcmil'}</strong></div>
+              <p className="muted small">Continuous load (3 hours or more)? Size for {Math.ceil(a * 1.25)} A (× 1.25). Motor circuits: use 125% of the Motor amps table value.</p>
+            </>
+          ) : <strong>Over 500 kcmil: use parallel runs; check with an electrician.</strong>}
+        </div>
+      )}
+      <div className="table-wrap">
+        <table className="fit-table wire-table">
+          <thead><tr><th>Copper</th><th>60 °C</th><th>75 °C</th><th>90 °C</th></tr></thead>
+          <tbody>{AWG.map((r) => <tr key={r[0]} className={w60?.[0] === r[0] || w75?.[0] === r[0] ? 'hl' : ''}><td>{awgName(r[0])}</td><td>{r[1]} A</td><td>{r[2]} A</td><td>{r[3]} A</td></tr>)}</tbody>
+        </table>
+      </div>
+      <p className="muted small pad">NEC Table 310.16: copper (THHN / THWN-2 / XHHW), no more than 3 current-carrying wires together, 30 °C (86 °F) room. Hotter rooms or more wires in one conduit need derating. Breaker or fuse on small wire: 14 AWG max {SMALL_WIRE_OCPD['14']} A, 12 AWG max {SMALL_WIRE_OCPD['12']} A, 10 AWG max {SMALL_WIRE_OCPD['10']} A. The 90 °C column is only for derating. Aluminum wire is not listed.</p>
+    </>
+  )
+}
+
+function Flanges({ unit, setUnit }: { unit: Unit; setUnit: (u: Unit) => void }) {
+  const [cls, setCls] = useState<'150' | '300'>(() => (localStorage.getItem('inv.flangeClass') === '300' ? '300' : '150'))
+  const pick = (c: '150' | '300') => { setCls(c); localStorage.setItem('inv.flangeClass', c) }
+  const [bc, setBc] = useState('')
+  const [bolts, setBolts] = useState(0)
+  const b = lengthIn(bc, unit)
+  const hits = b ? identifyFlange(b, bolts || undefined) : []
+  const len = (v: number) => (unit === 'mm' ? `${Math.round(v * 25.4)}` : v.toFixed(2))
+  return (
+    <>
+      <div className="card"><p className="small">Which flange is it? Measure the <strong>bolt circle</strong>: centre of one bolt hole to the centre of the one straight across. With 4 bolts, measure two side by side and multiply by 1.414.</p></div>
+      <Num label="Bolt circle" value={bc} set={setBc} unit={unit} setUnit={setUnit} />
+      <div className="chips">{[0, 4, 8, 12, 16].map((n) => <button key={n} className={`chip ${bolts === n ? 'on' : ''}`} onClick={() => setBolts(n)}>{n ? `${n} bolts` : 'Any bolts'}</button>)}</div>
+      {b && (
+        <>
+          <h2 className="section-title">Could be ({hits.length})</h2>
+          {!hits.length && <p className="muted small pad">No Class 150 or 300 flange (½–12″) has that bolt circle. Check the measurement; it may be a metric (EN / DIN) or Class 600+ flange.</p>}
+          <ul className="list">{hits.map(({ cls: c, f }) => (
+            <li key={c + f.nps} className="card shop-result">
+              <div className="shop-head"><strong>{f.nps}″ Class {c}</strong></div>
+              <div className="small">{f.bolts} × {f.bolt}″ bolts · flange OD {len(f.od)}{unit === 'mm' ? ' mm' : '″'}</div>
+              <div className="muted small">Ring gasket {len(f.gasketId)} × {len(f.gasketOd)}{unit === 'mm' ? ' mm' : '″'} (ID × OD)</div>
+            </li>
+          ))}</ul>
+        </>
+      )}
+      <h2 className="section-title">All sizes</h2>
+      <div className="seg mode-seg">
+        <button className={cls === '150' ? 'on' : ''} onClick={() => pick('150')}>Class 150</button>
+        <button className={cls === '300' ? 'on' : ''} onClick={() => pick('300')}>Class 300</button>
+      </div>
+      <div className="table-wrap">
+        <table className="fit-table flange-table">
+          <thead><tr><th>Pipe</th><th>Bolts</th><th>Bolt circle</th><th>Flange OD</th><th>Gasket ID × OD</th></tr></thead>
+          <tbody>{FLANGES[cls].map((f) => <tr key={f.nps} className={hits.some((h) => h.cls === cls && h.f.nps === f.nps) ? 'hl' : ''}><td>{f.nps}″</td><td>{f.bolts} × {f.bolt}″</td><td>{len(f.bc)}</td><td>{len(f.od)}</td><td>{len(f.gasketId)} × {len(f.gasketOd)}</td></tr>)}</tbody>
+        </table>
+      </div>
+      <p className="muted small pad">ASME B16.5 flanges; flat ring gaskets for raised-face flanges per ASME B16.21, {unit === 'mm' ? 'mm' : 'inches'}. Full-face gaskets (flat-face flanges) match the flange OD and have bolt holes. Check the gasket maker’s chart for material and thickness.</p>
+    </>
+  )
 }
 
 function Torque() {

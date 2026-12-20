@@ -27,7 +27,7 @@ export function MoveSheet({ part, onClose }: { part: Part; onClose: () => void }
   }
 
   return (
-    <div className="sheet-modal" role="dialog" aria-label="Move part" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Move part" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <form className="sheet-card form" onSubmit={(e) => { e.preventDefault(); move(loc) }}>
         <h2>Move {part.partNumber || 'part'}</h2>
         <p className="muted small">Now: {cageName(settings, part.cage)} · {part.location || 'no location'}</p>

@@ -108,8 +108,8 @@ function DueGroupRow({ part, head, last }: { part: Part; head?: string; last?: n
         </button>
         <form className="count-entry" onSubmit={(e) => { e.preventDefault(); commit() }}>
           <input type="number" inputMode="decimal" min={0} step="any" placeholder={String(part.quantity)} value={value}
-            onChange={(e) => setValue(e.target.value)} aria-label={`Counted quantity for ${part.partNumber}`} enterKeyHint="done" />
-          <button type="submit" className="confirm" disabled={busy} aria-label={value ? 'Save count' : `Confirm ${part.quantity}`}>
+            onChange={(e) => setValue(e.target.value)} aria-label={`Counted quantity for ${part.partNumber || part.description}`} enterKeyHint="done" />
+          <button type="submit" className="confirm" disabled={busy} aria-label={`${value ? 'Save count' : `Confirm ${part.quantity}`} for ${part.partNumber || part.description}`}>
             <Icon name="check" size={26} />
           </button>
         </form>

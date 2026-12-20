@@ -8,8 +8,8 @@ import { Icon, Thumb } from './Thumb'
 
 const PAGE = 60
 
-/** Pick several parts (for a machine's spare list). Parts already on it are shown but can't be picked twice. */
-export function PartPicker({ already, onDone, onClose, title = 'Add parts', verb = 'Add', alreadyText = 'Already on this machine' }: { already: Set<string>; onDone: (ids: string[]) => void; onClose: () => void; title?: string; verb?: string; alreadyText?: string }) {
+/** Pick several parts (for a machine's spare list), or one with `single` (a tap picks it). Parts in `already` are shown but can't be picked. */
+export function PartPicker({ already, onDone, onClose, title = 'Add parts', verb = 'Add', alreadyText = 'Already on this machine', single = false }: { already: Set<string>; onDone: (ids: string[]) => void; onClose: () => void; title?: string; verb?: string; alreadyText?: string; single?: boolean }) {
   const settings = useSettings()
   const parts = useLiveQuery(() => db.parts.toArray(), [])
   const [query, setQuery] = useState('')
@@ -17,10 +17,10 @@ export function PartPicker({ already, onDone, onClose, title = 'Add parts', verb
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [limit, setLimit] = useState(PAGE)
   const shown = useMemo(() => (!parts ? [] : q.trim() ? searchParts(parts, q) : [...parts].sort((a, b) => natural(a.partNumber, b.partNumber))), [parts, q])
-  const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
+  const toggle = (id: string) => single ? onDone([id]) : setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
   return (
-    <div className="sheet-modal" role="dialog" aria-label={title} onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="sheet-modal" role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheet-card picker">
         <h2>{title}</h2>
         <div className="search">
@@ -33,7 +33,7 @@ export function PartPicker({ already, onDone, onClose, title = 'Add parts', verb
             return (
               <li key={p.id}>
                 <button className={`row pick ${on ? 'picked' : ''}`} disabled={already.has(p.id)} onClick={() => toggle(p.id)} aria-pressed={on}>
-                  <span className="checkbox">{on && <Icon name="check" size={18} />}</span>
+                  {!single && <span className="checkbox">{on && <Icon name="check" size={18} />}</span>}
                   <Thumb partId={p.id} hasPhoto={p.hasPhoto} />
                   <div className="row-main">
                     <div className="row-title">{p.partNumber || p.description}</div>
@@ -49,7 +49,7 @@ export function PartPicker({ already, onDone, onClose, title = 'Add parts', verb
         {parts && parts.length === 0 && <p className="muted">No parts yet.</p>}
         <div className="row-btns picker-foot">
           <button className="btn" onClick={onClose}>Cancel</button>
-          <button className="btn primary" disabled={!sel.size} onClick={() => onDone([...sel])}>{sel.size ? `${verb} ${sel.size} part${sel.size === 1 ? '' : 's'}` : 'Pick parts'}</button>
+          {!single && <button className="btn primary" disabled={!sel.size} onClick={() => onDone([...sel])}>{sel.size ? `${verb} ${sel.size} part${sel.size === 1 ? '' : 's'}` : 'Pick parts'}</button>}
         </div>
       </div>
     </div>
@@ -73,7 +73,7 @@ export function MachinePicker({ selected, onToggle, onClose }: { selected: strin
   }
 
   return (
-    <div className="sheet-modal" role="dialog" aria-label="Used on" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Used on" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheet-card picker">
         <h2>Used on</h2>
         <div className="search">

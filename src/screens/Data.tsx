@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Thumb'
 import { inspectBackup, makeBackup, restoreBackup } from '../lib/backup'
 import { BackupCheckButton } from '../components/BackupCheck'
+import { listPhoneCopies, openPhoneCopy, savePhoneCopy, type PhoneCopy } from '../lib/phoneCopy'
 import { CAGES, db, type Cage } from '../lib/db'
 import { applyMcImport, bigCountsSince, type BigCount, changedItems, compareOnHand, type OnHandCheck, exportMc, exportMcPhotos, markRetired, mcIssues, noteSent, planMcImport, readSheet, retireText, toRetire, undoMcImport, planStockroomImport, applyStockroomImport, undoStockroomImport, type StkPlan, type McPlan, type McPrefer, type RetireRow } from '../lib/mc'
 import { toast } from '../lib/toast'
@@ -26,6 +27,9 @@ export function Data() {
   const [plan, setPlan] = useState<{ plan: ImportPlan; parsed: ParsedCsv; file: string }>()
   const [deleteMissing, setDeleteMissing] = useState(false)
   const [restore, setRestore] = useState<Restore & { file: string }>()
+  const [copies, setCopies] = useState<PhoneCopy[]>()
+  const [showCopies, setShowCopies] = useState(false)
+  const loadCopies = () => listPhoneCopies().then(setCopies).catch(() => setCopies([]))
   const mcInput = useRef<HTMLInputElement>(null)
   const ohInput = useRef<HTMLInputElement>(null)
   const [oh, setOh] = useState<OnHandCheck & { file: string }>()
@@ -161,9 +165,12 @@ export function Data() {
   })
 
   const doRestore = () => restore && run('Restoring…', async () => {
+    // A copy of things as they are now, kept on the phone, so this restore can be undone.
+    await savePhoneCopy('Before restore').catch(() => {})
     await restoreBackup(restore.entries, restore.manifest, (d, t) => setBusy(`Restoring photos ${d}/${t}…`))
-    setMsg(`Restored ${restore.info.parts} parts and ${restore.info.photos} photos.`)
+    setMsg(restore.manifest.noPhotos ? `Restored ${restore.info.parts} parts from the phone copy. Photos on the phone were kept.` : `Restored ${restore.info.parts} parts and ${restore.info.photos} photos.`)
     setRestore(undefined)
+    loadCopies()
   })
 
   return (
@@ -292,8 +299,32 @@ export function Data() {
         <input ref={zipInput} type="file" accept=".zip,application/zip" hidden onChange={(e) => { pickZip(e.target.files?.[0]); e.target.value = '' }} />
       </div>
 
+      <h2 className="section-title">Copies on this phone</h2>
+      <div className="card stack phone-copies">
+        <p className="muted small">Once a day the app keeps a copy of the parts list (no photos) on the phone; the newest 7 are kept. Bring one back with no signal, for example after a bad import. Clearing Chrome’s data removes these too, so keep making full backups.</p>
+        {!showCopies ? (
+          <button className="btn ghost wide" onClick={() => { setShowCopies(true); loadCopies() }}>Show copies</button>
+        ) : (
+          <>
+            {copies?.length === 0 && <p className="muted small">No copies yet. The first is made a little after the app opens.</p>}
+            <ul className="list copy-list">
+              {copies?.map((c) => (
+                <li key={c.id} className="copy-row">
+                  <div className="row-main">
+                    <div className="row-title">{when(c.at)}</div>
+                    <div className="row-sub">{c.parts.toLocaleString()} parts · {(c.size / 1024).toFixed(0)} KB{c.reason !== 'Daily' ? ` · ${c.reason}` : ''}</div>
+                  </div>
+                  <button className="btn small" disabled={!!busy} onClick={() => run('Opening copy…', async () => setRestore({ ...(await openPhoneCopy(c.id!)), file: `Phone copy, ${when(c.at)}` }))}>Restore…</button>
+                </li>
+              ))}
+            </ul>
+            <button className="btn ghost wide" disabled={!!busy || !counts?.parts} onClick={() => run('Saving a copy…', async () => { await savePhoneCopy('Saved by hand'); await loadCopies(); setMsg('Copy saved on this phone.') })}>Save a copy now</button>
+          </>
+        )}
+      </div>
+
       {plan && (
-        <div className="sheet-modal" role="dialog" aria-label="Import preview">
+        <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Import preview">
           <div className="sheet-card scroll">
             <h2>Import preview</h2>
             <p className="muted small truncate">{plan.file}</p>
@@ -354,7 +385,7 @@ export function Data() {
       )}
 
       {mc && (
-        <div className="sheet-modal" role="dialog" aria-label="Maintenance Connection import">
+        <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Maintenance Connection import">
           <div className="sheet-card scroll">
             <h2>Import from Maintenance Connection</h2>
             <p className="muted small truncate">{mc.file} · Inventory tab</p>
@@ -402,7 +433,7 @@ export function Data() {
         const qtys = stk.plan.set.filter((c) => c.qty).length
         const n = stk.plan.set.length + stk.plan.add.length
         return (
-          <div className="sheet-modal" role="dialog" aria-label="MC shelves and on-hand import">
+          <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="MC shelves and on-hand import">
             <div className="sheet-card scroll">
               <h2>Shelves &amp; on-hand from MC</h2>
               <p className="muted small truncate">{stk.file} · InventoryStockrooms tab</p>
@@ -432,7 +463,7 @@ export function Data() {
       })()}
 
       {review && (
-        <div className="sheet-modal" role="dialog" aria-label="Check big count differences">
+        <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Check big count differences">
           <div className="sheet-card scroll">
             <h2>Check before MC</h2>
             <p className="muted small">{review.rows.length} part{review.rows.length === 1 ? '' : 's'} counted since the last MC file {review.rows.length === 1 ? 'is' : 'are'} off by more than {s.recountOver < 0 ? 10 : s.recountOver}%. These numbers will go to MC as on-hand. Tap one to look at it.</p>
@@ -456,7 +487,7 @@ export function Data() {
       )}
 
       {showRetire && (
-        <div className="sheet-modal" role="dialog" aria-label="Retire in MC">
+        <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Retire in MC">
           <div className="sheet-card scroll">
             <h2>Retire in Maintenance Connection</h2>
             <p className="muted small">MC has these from an earlier file or import, but this phone no longer does. In MC, set the item inactive, or remove its stockroom row. Then tap Done so they stop showing here.</p>
@@ -479,7 +510,7 @@ export function Data() {
       )}
 
       {oh && (
-        <div className="sheet-modal" role="dialog" aria-label="MC on-hand check">
+        <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="MC on-hand check">
           <div className="sheet-card scroll">
             <h2>MC on-hand vs this phone</h2>
             <p className="muted small truncate">{oh.file} · InventoryStockrooms tab</p>
@@ -512,12 +543,14 @@ export function Data() {
       )}
 
       {restore && (
-        <div className="sheet-modal" role="dialog" aria-label="Restore backup">
+        <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Restore backup">
           <div className="sheet-card">
             <h2>Restore backup?</h2>
             <p className="muted small truncate">{restore.file}</p>
-            <p>Backup from <strong>{when(restore.info.createdAt)}</strong> with <strong>{restore.info.parts.toLocaleString()}</strong> parts and <strong>{restore.info.photos.toLocaleString()}</strong> photos.</p>
-            <div className="warn static">This <strong>replaces everything</strong> on this phone ({counts?.parts.toLocaleString()} parts now). It can't be undone — make a backup first if unsure.</div>
+            <p>{restore.manifest.noPhotos ? 'Copy' : 'Backup'} from <strong>{when(restore.info.createdAt)}</strong> with <strong>{restore.info.parts.toLocaleString()}</strong> parts{restore.manifest.noPhotos ? '' : <> and <strong>{restore.info.photos.toLocaleString()}</strong> photos</>}.</p>
+            {restore.manifest.noPhotos
+              ? <div className="warn static">This <strong>replaces the parts list</strong> on this phone ({counts?.parts.toLocaleString()} parts now) with this copy. Photos on the phone are kept. A copy of how things are now is saved first, so you can come back to it.</div>
+              : <div className="warn static">This <strong>replaces everything</strong> on this phone ({counts?.parts.toLocaleString()} parts now). A copy of the parts list (no photos) is kept on the phone first; make a full backup if you want the photos too.</div>}
             <button className="btn danger wide" onClick={doRestore} disabled={!!busy}>Replace and restore</button>
             <button className="link center" onClick={() => setRestore(undefined)}>Cancel</button>
           </div>

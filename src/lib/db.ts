@@ -25,6 +25,10 @@ export interface Part {
   specUrl: string
   /** No longer used (machine removed etc.): kept for records, left out of counts and browsing. */
   obsolete?: boolean
+  /** The part that replaced this one (its id): searching or scanning the old number leads to it. App only: not in the CSV. */
+  replacedBy?: string
+  /** How many come in one box or bag, for Count by the box. App only: not in the CSV. */
+  packSize?: number
   /** Barcodes on the maker's box or bag (UPC, EAN, Code 128…), linked so scanning the box opens the part. App only: not in the CSV. */
   barcodes?: string[]
   /** Everything read off the part's label by Fill from photo, so search finds it. */
@@ -478,7 +482,8 @@ export const NO_LOCATION = '(no location)'
 export const locKey = (p: Pick<Part, 'location'>) => p.location.trim() || NO_LOCATION
 
 /** Natural sort so A-2 comes before A-10. */
-export const natural = (a: string, b: string) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' })
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
+export const natural = (a: string, b: string) => collator.compare(a, b)
 
 /** Location order for counting: natural order, parts with no location last. */
 export const byLocation = (a: string, b: string) =>
@@ -606,6 +611,8 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
       merged.critical ||= !!o.critical
       merged.labelAt ??= o.labelAt
       merged.shopStock ||= o.shopStock
+      merged.packSize ??= o.packSize
+      merged.replacedBy ??= o.replacedBy
       if (o.mc) merged.mc = { ...o.mc, ...(merged.mc ?? {}) }
       // Mixed stock: the earliest use-by date is the one to watch.
       if (o.useBy && (!merged.useBy || o.useBy < merged.useBy)) merged.useBy = o.useBy
@@ -621,7 +628,10 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
       }
     }
     merged.updatedAt = Date.now()
+    if (merged.replacedBy === keepId || others.includes(merged.replacedBy ?? '')) delete merged.replacedBy
     await db.parts.put(merged)
+    // Parts replaced by one of the merged-away parts now point at the one kept.
+    await db.parts.filter((p) => !!p.replacedBy && others.includes(p.replacedBy)).modify((p) => { p.replacedBy = keepId })
     // Count entries move over; two in the same count become one (their numbers add up, like the quantities).
     const byRun = new Map((await db.counts.where('partId').equals(keepId).toArray()).map((c) => [c.runId, c]))
     for (const c of await db.counts.where('partId').anyOf(others).toArray()) {

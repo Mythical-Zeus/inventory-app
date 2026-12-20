@@ -61,7 +61,7 @@ export function ShelfPhoto({ cage, loc, compact }: { cage: Cage; loc: string; co
       </button>
       {input}
       {full && fullUrl && (
-        <div className="gal-full" role="dialog" aria-label="Shelf photo">
+        <div className="gal-full" role="dialog" aria-modal="true" aria-label="Shelf photo">
           <img src={fullUrl} alt="" />
           <button className="icon-btn on-dark gal-close" onClick={() => setFull(false)} aria-label="Close"><Icon name="x" /></button>
           <div className="shelf-photo-bar">

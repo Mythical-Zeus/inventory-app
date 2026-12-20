@@ -89,6 +89,9 @@ function Screen() {
     startAutoSync()
     preloadScreens()
     purgeTrash().catch(() => {})
+    // Daily copy on the phone, once the app has settled.
+    const t = setTimeout(() => { import('./lib/phoneCopy').then((m) => m.maybePhoneCopy()).catch(() => {}) }, 15_000)
+    return () => clearTimeout(t)
   }, [])
 
   useEffect(() => {

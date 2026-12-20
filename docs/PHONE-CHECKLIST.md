@@ -223,3 +223,13 @@ Things that can only be tested on the real phone. Note anything that fails and s
 164. [ ] **Glove photo buttons:** Glove mode on, Text size Larger, edit a part: **Add photo** and **Fill from photo** sit fully on screen (under the photo).
 165. [ ] **Undo bar:** Search at the bottom on. Open a part, tap **+**, go back Home: the "Quantity…" bar sits above the search box, not on it. Same with Glove mode on.
 166. [ ] **Empty screens:** open an old link to a deleted part: **Open Trash** takes you to the Trash. An empty shelf says to tap **Move parts here**.
+
+## Added in 0.37.0
+167. [ ] **Replaced by:** open an old part → Details → **Replaced by…** → pick the new part → Save. The old part shows a "Replaced by" card that opens the new one; searching the old number lists both; scanning the old label shows the card.
+168. [ ] **Count by the box:** count a shelf, tap the box button on a row: 3 boxes × 12 + 4 loose = 40, **Use 40**. Next time that part's box size is filled in.
+169. [ ] **Count from a photo:** in the box panel tap **Count loose from a photo**, photograph 10–20 loose parts spread on white paper from above. Check the dots (tap to add or remove), **Use**.
+170. [ ] **Not moved:** Parts → filter → Not moved → No change in 6 months: the list shows how long each has sat. (Fills in over time: it counts from when a part was added to the app.)
+171. [ ] **Wire amps:** More → Shop tables → Wire amps, type 21: 10 AWG at 60 °C, 12 AWG at 75 °C.
+172. [ ] **Flanges:** Shop tables → Flanges, bolt circle 7.5, 8 bolts: 4″ Class 150 with its gasket size. Measure a real flange in the plant and check.
+173. [ ] **Phone copies:** Import & export → Copies on this phone → Show copies: a copy from today (made a little after opening the app). Restore one only if needed: photos stay.
+174. [ ] **TalkBack (optional):** turn on TalkBack, count a shelf: each ✓ button says its part number.

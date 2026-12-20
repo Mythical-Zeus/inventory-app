@@ -13,6 +13,8 @@ import { MoveSheet } from '../components/MoveSheet'
 import { recentIds } from '../lib/recent'
 import { enc, go } from '../lib/router'
 import { searchParts, suggest } from '../lib/search'
+import { withReplacements } from '../lib/replaced'
+import { lastMoved, STALE_CHOICES, staleBefore, staleText } from '../lib/stale'
 import { noteSearch } from '../lib/recent'
 import { RecentSearches, useNoteSearchOnLeave } from '../components/RecentSearches'
 import { driveDot, useSync } from '../lib/sync'
@@ -60,6 +62,10 @@ export function PartList() {
     for (const p of parts ?? []) if (!p.obsolete) { const c = p.category?.trim() || ''; m.set(c, (m.get(c) ?? 0) + 1) }
     return [...m.entries()].filter(([c]) => c).sort((a, b) => a[0].localeCompare(b[0])).concat(m.has('') && m.size > 1 ? [['', m.get('')!]] : [])
   }, [parts])
+  // Not moved in N months (0 = off): parts whose quantity hasn't changed, oldest first.
+  const [staleMonths, setStaleState] = useState(() => Number(sessionStorage.getItem('inv.stale')) || 0)
+  const setStale = (m: number) => { setStaleState(m); sessionStorage.setItem('inv.stale', String(m)); setLimit(PAGE) }
+  const moved = useLiveQuery(() => (staleMonths ? lastMoved() : undefined), [staleMonths, parts])
   const obsoleteCount = useMemo(() => parts?.filter((p) => p.obsolete).length ?? 0, [parts])
 
   const results = useMemo(() => {
@@ -67,6 +73,13 @@ export function PartList() {
     const inCage = (cage === 'all' ? parts : parts.filter((p) => p.cage === cage)).filter((p) => !catFilter || (catFilter === '-' ? !p.category?.trim() : p.category?.trim() === catFilter))
     // Obsolete parts: found by search, otherwise only with the Obsolete chip on.
     if (showObsolete) return sortParts(inCage.filter((p) => p.obsolete), settings.listSort)
+    if (staleMonths) {
+      if (!moved) return []
+      const before = staleBefore(staleMonths)
+      const old = inCage.filter((p) => !p.obsolete && (moved.get(p.id) ?? 0) < before)
+      const hits = searching ? new Set(searchParts(old, deferred).map((p) => p.id)) : undefined
+      return old.filter((p) => !hits || hits.has(p.id)).sort((a, b) => (moved.get(a.id) ?? 0) - (moved.get(b.id) ?? 0))
+    }
     if (!searching) return sortParts(inCage.filter((p) => !p.obsolete), settings.listSort)
     // Parts you opened lately come first among the hits, after an exact Part # match.
     const hits = searchParts(inCage, deferred)
@@ -75,14 +88,15 @@ export function PartList() {
     const exact = hits[0] && hits[0].partNumber.trim().toUpperCase() === q ? [hits[0]] : []
     const rest = hits.slice(exact.length)
     const seen = rest.filter((p) => rank.has(p.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!)
-    return [...exact, ...seen, ...rest.filter((p) => !rank.has(p.id))]
-  }, [parts, cage, deferred, searching, settings.listSort, showObsolete, catFilter])
+    // An old number leads to the part that replaced it, right under it.
+    return withReplacements([...exact, ...seen, ...rest.filter((p) => !rank.has(p.id))], parts)
+  }, [parts, cage, deferred, searching, settings.listSort, showObsolete, catFilter, staleMonths, moved])
 
   // Nothing found: say so, offer other cages, a corrected spelling and look-alike Part #s.
   const noHits = useMemo(() => {
-    if (!parts || !searching || results.length || showObsolete) return undefined
+    if (!parts || !searching || results.length || showObsolete || staleMonths) return undefined
     return { everywhere: searchParts(parts, deferred).length, ...suggest(parts, deferred) }
-  }, [parts, searching, results.length, showObsolete, deferred])
+  }, [parts, searching, results.length, showObsolete, deferred, staleMonths])
 
 
 
@@ -147,10 +161,10 @@ export function PartList() {
   const dot = driveDot(sync)
   const online = useOnline()
   const desc = useDesc()
-  const filterLabel = [cage !== 'all' && cageName(settings, cage), catFilter && (catFilter === '-' ? 'No category' : catFilter), showObsolete && 'Obsolete'].filter(Boolean).join(' · ') || 'All parts'
-  const filtered = cage !== 'all' || !!catFilter || showObsolete || searching
+  const filterLabel = [cage !== 'all' && cageName(settings, cage), catFilter && (catFilter === '-' ? 'No category' : catFilter), showObsolete && 'Obsolete', staleMonths && `Not moved ${STALE_CHOICES.find(([m]) => m === staleMonths)?.[1] ?? staleMonths + ' months'}`].filter(Boolean).join(' · ') || 'All parts'
+  const filtered = cage !== 'all' || !!catFilter || showObsolete || !!staleMonths || searching
 
-  const grouped = !searching && settings.listSort === 'shelf'
+  const grouped = !searching && !staleMonths && settings.listSort === 'shelf'
   const shown = results.slice(0, limit)
   const fabHidden = useHideOnScroll()
 
@@ -208,7 +222,7 @@ export function PartList() {
       </div>
 
       {filtering && (
-        <div className="sheet-modal" role="dialog" aria-label="Show parts" onClick={(e) => e.target === e.currentTarget && setFiltering(false)}>
+        <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Show parts" onClick={(e) => e.target === e.currentTarget && setFiltering(false)}>
           <div className="sheet-card filter-sheet">
             <h2>Show</h2>
             <div className="filter-label">Cage</div>
@@ -232,9 +246,15 @@ export function PartList() {
                 {SORTS.map((s) => <option key={s.key} value={s.key}>{s.key === 'shelf' ? 'By shelf (grouped)' : s.label}</option>)}
               </select>
             </label>
-            {obsoleteCount > 0 && <button className={showObsolete ? 'chip on' : 'chip'} onClick={() => setShowObsolete(!showObsolete)}>Obsolete only ({obsoleteCount})</button>}
+            <label className="filter-field"><span className="filter-label">Not moved</span>
+              <select aria-label="Not moved in" value={staleMonths} onChange={(e) => { setStale(Number(e.target.value)); if (Number(e.target.value)) setShowObsolete(false) }}>
+                <option value={0}>Any time</option>
+                {STALE_CHOICES.map(([m, l]) => <option key={m} value={m}>No change in {l}</option>)}
+              </select>
+            </label>
+            {obsoleteCount > 0 && <button className={showObsolete ? 'chip on' : 'chip'} onClick={() => { setShowObsolete(!showObsolete); setStale(0) }}>Obsolete only ({obsoleteCount})</button>}
             <button className="btn primary wide" onClick={() => setFiltering(false)}>Show {results.length.toLocaleString()} part{results.length === 1 ? '' : 's'}</button>
-            {filterLabel !== 'All parts' && <button className="btn ghost wide" onClick={() => { setCage('all'); setCatFilter(''); setShowObsolete(false) }}>Show all parts</button>}
+            {filterLabel !== 'All parts' && <button className="btn ghost wide" onClick={() => { setCage('all'); setCatFilter(''); setShowObsolete(false); setStale(0) }}>Show all parts</button>}
           </div>
         </div>
       )}
@@ -263,6 +283,13 @@ export function PartList() {
         </div>
       )}
 
+      {!!staleMonths && moved && results.length === 0 && (
+        <div className="empty">
+          <p>Every part has moved in the last {STALE_CHOICES.find(([m]) => m === staleMonths)?.[1]}.</p>
+          <p className="muted small">This counts from when each part was added to the app, so it fills in over time.</p>
+        </div>
+      )}
+      {!!staleMonths && results.length > 0 && <p className="muted small intro">Quantity unchanged and no count difference since then. Candidates to retire: tap Select, pick parts, then set Obsolete.</p>}
       {!settings.swipeHint && !selecting && shown.length > 0 && (
         <div className="swipe-hint" role="note">
           <span><Icon name="back" size={16} /> Swipe a part left: <strong>Count · Move · Label</strong></span>
@@ -273,7 +300,7 @@ export function PartList() {
         {shown.map((p, i) => {
           const head = grouped && (i === 0 || shown[i - 1].cage !== p.cage || locKey(shown[i - 1]) !== locKey(p))
           // The grey line: Part #, then the cage only when the list spans cages, then the shelf unless a heading shows it.
-          const sub = [p.description ? p.partNumber : p.manufacturer, cage === 'all' && !grouped && cageName(settings, p.cage), !grouped && p.location].filter(Boolean).join(' · ')
+          const sub = [p.description ? p.partNumber : p.manufacturer, cage === 'all' && !grouped && cageName(settings, p.cage), !grouped && p.location, staleMonths && moved?.has(p.id) && staleText(moved.get(p.id)!)].filter(Boolean).join(' · ')
           const where = locKey(p)
           return (
             <Fragment key={p.id}>
@@ -294,7 +321,7 @@ export function PartList() {
                   {p.hasPhoto && <Thumb partId={p.id} hasPhoto />}
                   <div className="row-main">
                     {/* Description on top (what you recognize on the shelf), Part # under it. */}
-                    <div className="row-title row-desc">{desc(p.description) || p.partNumber || <span className="muted">No description</span>}{p.obsolete && <span className="obs-tag">Obsolete</span>}</div>
+                    <div className="row-title row-desc">{desc(p.description) || p.partNumber || <span className="muted">No description</span>}{p.replacedBy ? <span className="obs-tag">Replaced</span> : p.obsolete && <span className="obs-tag">Obsolete</span>}</div>
                     <div className="row-sub row-pn">{sub || (p.description ? <span className="muted">No part #</span> : '—')}</div>
                   </div>
                   <div className={`row-qty ${p.quantity === 0 ? 'out' : ''}`}>

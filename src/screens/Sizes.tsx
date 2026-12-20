@@ -1,5 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Icon, Thumb } from '../components/Thumb'
 import { db, isActive, natural, type Part } from '../lib/db'
 import { keyFor, parseDimQuery, partsBySize, SEARCHES, toMm, type DimSearch, type Hit } from '../lib/dimsearch'
@@ -15,6 +15,7 @@ const TABS: [Tab, string][] = [['look', 'Look up'], ['size', 'By size'], ['threa
 /** Size lookup: what a part number means, what's in stock in that size, and thread / fitting identification. */
 export function Sizes({ q, tab: tab0 }: { q?: string; tab?: string }) {
   const [tab, setTab] = useState<Tab>(TABS.some(([t]) => t === tab0) ? (tab0 as Tab) : 'look')
+  useEffect(() => { document.querySelector('.tabs-chips .chip.on')?.scrollIntoView({ inline: 'nearest', block: 'nearest' }) }, [tab])
   const [text, setText] = useState(q ?? '')
   const parts = useLiveQuery(() => db.parts.filter(isActive).toArray(), [])
   const lookUp = (s: string) => { setText(s); setTab('look'); window.scrollTo(0, 0) }

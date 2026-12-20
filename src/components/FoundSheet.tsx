@@ -35,7 +35,7 @@ export function FoundSheet({ cage, loc, onClose }: { cage: Cage; loc: string; on
   }
 
   return (
-    <div className="sheet-modal" role="dialog" aria-label="Found a part here" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Found a part here" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheet-card picker">
         <h2>Found on {loc === NO_LOCATION ? 'this shelf' : loc}</h2>
         {!pick ? (

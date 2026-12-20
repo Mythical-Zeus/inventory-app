@@ -113,7 +113,7 @@ export function PhotoMarkup({ photo, onSave, onClose }: { photo: Blob; onSave: (
   }
 
   return (
-    <div className="markup" role="dialog" aria-label="Mark up photo">
+    <div className="markup" role="dialog" aria-modal="true" aria-label="Mark up photo">
       <div className="markup-top">
         <button className="btn small ghost on-dark-btn" onClick={onClose}>Cancel</button>
         <button className="icon-btn on-dark" onClick={undo} disabled={!shapes.length} aria-label="Undo mark"><Icon name="undo" /></button>

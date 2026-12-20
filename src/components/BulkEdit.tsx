@@ -64,7 +64,7 @@ export function BulkEdit({ ids, onClose }: { ids: string[]; onClose: (changed: b
   }
 
   return (
-    <div className="sheet-modal" role="dialog" aria-label="Edit selected parts" onClick={(e) => e.target === e.currentTarget && onClose(false)}>
+    <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Edit selected parts" onClick={(e) => e.target === e.currentTarget && onClose(false)}>
       <div className="sheet-card scroll form">
         <h2>Edit {ids.length} part{ids.length === 1 ? '' : 's'}</h2>
         <p className="muted small">Only what you fill in changes. Blank = leave as is.</p>

@@ -21,7 +21,7 @@ function PhotoTile({ m, onOpen }: { m: Media; onOpen: () => void }) {
 function FullPhoto({ m, onClose }: { m: Media; onClose: () => void }) {
   const url = useBlobUrl(m.blob)
   return (
-    <div className="gal-full" role="dialog" aria-label="Photo">
+    <div className="gal-full" role="dialog" aria-modal="true" aria-label="Photo">
       {url && <img src={url} alt="" />}
       <button className="icon-btn on-dark gal-close" onClick={onClose} aria-label="Close"><Icon name="x" /></button>
       <button className="btn danger gal-del" onClick={() => { undoable(m.id!, 'Photo'); onClose() }}><Icon name="trash" size={18} /> Delete photo</button>

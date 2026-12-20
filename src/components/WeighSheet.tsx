@@ -28,7 +28,7 @@ export function WeighSheet({ part, onCount, onClose }: { part: Part; onCount: (n
   }
 
   return (
-    <div className="sheet-modal" role="dialog" aria-label="Count by weight" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Count by weight" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <form className="sheet-card weigh" onSubmit={(e) => { e.preventDefault(); save() }}>
         <h2>Count by weight</h2>
         <p className="muted small">{part.partNumber || part.description} · any scale, same unit throughout</p>

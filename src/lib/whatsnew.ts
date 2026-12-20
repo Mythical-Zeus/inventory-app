@@ -1,6 +1,18 @@
 /** Shown once on the Home tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.37.0',
+    items: [
+      'Replaced by: on an old part, Details → Replaced by… points it to the new one. Opening, scanning or searching the old number shows the new part',
+      'Count by the box: tap the box button when counting (boxes × how many in a box + loose). The box size is remembered',
+      'Count loose parts from a photo: spread them on plain paper, take a photo, check the dots, use the number',
+      'Parts list → filter → Not moved: parts with no quantity change in 6 months, 1 year or 2 years',
+      'Shop tables: Wire amps (copper wire size for a load) and Flanges (find a flange by its bolt circle, with gasket sizes)',
+      'A copy of the parts list is kept on the phone each day (Import & export → Copies on this phone)',
+      'Faster with big part lists, and clearer for TalkBack',
+    ],
+  },
+  {
     v: '0.36.0',
     items: [
       'Long descriptions show two lines, so you can tell 6205-2RS from 6205-ZZ without opening them',

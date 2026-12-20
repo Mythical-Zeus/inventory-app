@@ -46,7 +46,7 @@ const U = 'http://localhost:4173/inventory-app/'
   await p.waitForTimeout(200)
   await p.screenshot({ path: S + 'c3-partial.png' })
   // undo then redo
-  await p.click('.count-row >> nth=0 >> button[aria-label="Undo count"]')
+  await p.click('.count-row >> nth=0 >> button[aria-label^="Undo count"]')
   await p.waitForTimeout(200)
   console.log('after undo, entry inputs:', await p.$$eval('.count-entry', (e) => e.length))
   await p.fill('.count-row >> nth=0 >> input', '6')

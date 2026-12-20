@@ -77,7 +77,7 @@ export function FillSheet({ result, part, canUsePhoto, onApply, onClose }: {
   )
 
   return (
-    <div className="sheet-modal" role="dialog" aria-label="Fill from photo" onClick={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Fill from photo" onClick={(e) => e.target === e.currentTarget && onClose()}>
       <div className="sheet-card scroll form fill-sheet">
         <h2>From the photo</h2>
         {nothing ? (

@@ -257,7 +257,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 }
 .count-row.match { border-color: color-mix(in srgb, var(--ok) 45%, var(--border)); background: color-mix(in srgb, var(--ok) 7%, var(--surface)); }
 .count-row.off { border-color: color-mix(in srgb, var(--warn) 50%, var(--border)); background: color-mix(in srgb, var(--warn) 7%, var(--surface)); }
-.count-info { flex: 1 1 170px; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
+.count-info { flex: 1 1 160px; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
 /* With glove mode or big text the screen is narrower in effect: the count box and ✓ go under the
    part instead of squeezing its name to a few letters. */
 .count-row { flex-wrap: wrap; }
@@ -1193,3 +1193,34 @@ body { overflow-wrap: break-word; }
 }
 .chips.wrap, .filter-sheet .chips, .recent-searches .chips { -webkit-mask-image: none; mask-image: none; animation: none; }
 }
+
+/* Replaced by: the old part points to the one to use now. */
+.replaced-card { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; margin: 0 0 12px; padding: 12px 14px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); color: inherit; }
+.replaced-card > svg:first-child { color: var(--accent); flex: none; }
+.replaced-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.replaced-text strong { font-size: 18px; overflow-wrap: anywhere; }
+.replaces-line { margin-top: 6px; }
+.replace-box { margin-top: 12px; }
+.replace-row { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.replace-link { display: inline-flex; align-items: center; gap: 4px; font-size: 14px; }
+
+/* Count by the box / from a photo */
+/* With the box button the entry is a little slimmer, so it still fits beside the part at normal size. */
+.count-entry:has(.box-btn) { gap: 4px; }
+.count-entry:has(.box-btn) input { width: 60px; }
+.count-entry:has(.box-btn) .confirm { width: 48px; }
+:root[data-glove='1'] .count-entry:has(.box-btn) input { width: 84px; }
+:root[data-glove='1'] .count-entry:has(.box-btn) .confirm { width: 64px; }
+.box-btn { width: 36px; height: 56px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); background: transparent; border: 1px solid var(--border); flex: none; }
+:root[data-glove='1'] .box-btn { width: 52px; height: 64px; }
+.box-sheet .weigh-row { align-items: end; }
+.pile-btn { min-height: 48px; font-size: 14px; }
+.box-total { font-size: 32px; }
+.pile-canvas { width: 100%; height: auto; border-radius: 12px; touch-action: manipulation; display: block; margin-top: 8px; }
+.pile-count { margin: 10px 0 2px; font-size: 18px; }
+.pile-count strong { font-size: 28px; }
+.pile-sheet .fill-busy { display: flex; gap: 12px; align-items: center; padding: 16px 0; }
+.copy-list { margin: 0; }
+.copy-row { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.copy-row:last-child { border-bottom: 0; }
+.copy-row .row-main { flex: 1; min-width: 0; }

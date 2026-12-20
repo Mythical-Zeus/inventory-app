@@ -101,7 +101,7 @@ export function Count() {
             <div className="cage-head">
               <div>
                 <div className="cage-title">{cageName(settings, c)}</div>
-                <div className="muted small">{total.toLocaleString()} parts{total > 0 && <> · <button className="link inline count-sheet-link" onClick={() => printSheet(c)} disabled={!!printing}>{printing === c ? 'Making sheet…' : 'Paper count sheet'}</button></>}</div>
+                <div className="muted small">{total.toLocaleString()} parts{total > 0 && <> · <button className="link inline count-sheet-link" onClick={() => printSheet(c)} disabled={!!printing} aria-label={`Paper count sheet for ${cageName(settings, c)}`}>{printing === c ? 'Making sheet…' : 'Paper count sheet'}</button></>}</div>
               </div>
               {run ? (
                 <button className="btn primary" onClick={() => go(`/count/${run.id}`)}>Continue</button>

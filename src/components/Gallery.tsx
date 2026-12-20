@@ -101,7 +101,7 @@ export function Gallery({ part, chip }: { part: Part; chip?: boolean }) {
       {input}
       {marking && sel && <PhotoMarkup photo={sel.full} onSave={saveMarked} onClose={() => setMarking(false)} />}
       {full && bigUrl && (
-        <div className="gal-full" role="dialog" aria-label="Photo">
+        <div className="gal-full" role="dialog" aria-modal="true" aria-label="Photo">
           <img src={bigUrl} alt="" />
           <button className="icon-btn on-dark gal-close" onClick={() => setFull(false)} aria-label="Close"><Icon name="x" /></button>
           {list.length > 1 && (

@@ -29,7 +29,7 @@ export function NfcButton({ url, what }: { url: string; what: string }) {
     <>
       <button className="btn" onClick={start}><Icon name="nfc" size={18} /> NFC tag</button>
       {state !== 'idle' && (
-        <div className="sheet-modal" role="dialog" aria-label="Write NFC tag" onClick={(e) => e.target === e.currentTarget && cancel()}>
+        <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Write NFC tag" onClick={(e) => e.target === e.currentTarget && cancel()}>
           <div className="sheet-card nfc-sheet">
             {state === 'waiting' ? (
               <>

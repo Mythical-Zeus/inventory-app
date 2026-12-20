@@ -81,11 +81,11 @@ export function Tidy({ mode }: { mode: 'cat' | 'desc' }) {
                 <div className="shelf-head tidy-head">
                   <strong>{r.group}</strong>
                   <span className="muted small">{groupRows.length}</span>
-                  {r.group !== 'No guess' && <button className="link" onClick={() => setGroup(r.group, groupRows.some((x) => off.has(x.p.id)))}>{groupRows.some((x) => off.has(x.p.id)) ? 'Tick all' : 'Untick all'}</button>}
+                  {r.group !== 'No guess' && <button className="link" aria-label={`${groupRows.some((x) => off.has(x.p.id)) ? 'Tick' : 'Untick'} all in ${r.group}`} onClick={() => setGroup(r.group, groupRows.some((x) => off.has(x.p.id)))}>{groupRows.some((x) => off.has(x.p.id)) ? 'Tick all' : 'Untick all'}</button>}
                 </div>
               )}
               <div className={`tidy-row ${isOn(r) ? 'picked' : ''}`}>
-                <button className="checkbox" onClick={() => toggle(r.p.id)} aria-label={`Include ${r.p.partNumber}`} aria-pressed={isOn(r)} disabled={!target(r)}>{isOn(r) && <Icon name="check" size={18} />}</button>
+                <button className="checkbox" onClick={() => toggle(r.p.id)} aria-label={`Include ${r.p.partNumber || r.p.description}`} aria-pressed={isOn(r)} disabled={!target(r)}>{isOn(r) && <Icon name="check" size={18} />}</button>
                 <button className="row-main left" onClick={() => go(`/part/${r.p.id}`)}>
                   <div className="row-title">{r.p.partNumber || <span className="muted">No part #</span>}</div>
                   {mode === 'cat' ? <div className="row-sub">{r.p.description || '—'}</div> : (

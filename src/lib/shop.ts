@@ -202,3 +202,41 @@ export function boltTorque(b: BoltSize, grade: string, k: number): { ftlb: numbe
   const ftlb = (k * F * b.d) / 12
   return { ftlb, nm: ftlb * 1.3558, clampLb: F }
 }
+
+/** Copper wire ampacity, NEC Table 310.16 (not more than 3 current-carrying conductors, 30 °C ambient): [size, 60 °C, 75 °C, 90 °C]. */
+export const AWG: [string, number, number, number][] = [
+  ['14', 15, 20, 25], ['12', 20, 25, 30], ['10', 30, 35, 40], ['8', 40, 50, 55], ['6', 55, 65, 75], ['4', 70, 85, 95],
+  ['3', 85, 100, 115], ['2', 95, 115, 130], ['1', 110, 130, 145], ['1/0', 125, 150, 170], ['2/0', 145, 175, 195],
+  ['3/0', 165, 200, 225], ['4/0', 195, 230, 260], ['250', 215, 255, 290], ['300', 240, 285, 320], ['350', 260, 310, 350],
+  ['400', 280, 335, 380], ['500', 320, 380, 430],
+]
+/** NEC 240.4(D): largest breaker or fuse on small copper wire. */
+export const SMALL_WIRE_OCPD: Record<string, number> = { '14': 15, '12': 20, '10': 30 }
+export const awgName = (s: string) => (/^\d{3}$/.test(s) ? `${s} kcmil` : `${s} AWG`)
+/** Smallest wire whose ampacity in the given column (1 = 60 °C, 2 = 75 °C, 3 = 90 °C) carries the load. */
+export const wireFor = (amps: number, col: 1 | 2 | 3) => AWG.find((r) => r[col] >= amps)
+
+export interface Flange { nps: string; od: number; bc: number; bolts: number; bolt: string; gasketOd: number; gasketId: number }
+/** ASME B16.5 flange bolting, with ASME B16.21 flat ring gasket sizes for raised-face flanges (inches). */
+const GASKET_ID: Record<string, number> = { '1/2': 0.84, '3/4': 1.06, '1': 1.31, '1-1/4': 1.66, '1-1/2': 1.91, '2': 2.38, '2-1/2': 2.88, '3': 3.5, '4': 4.5, '5': 5.56, '6': 6.62, '8': 8.62, '10': 10.75, '12': 12.75 }
+const fl = (rows: [string, number, number, number, string, number][]): Flange[] => rows.map(([nps, od, bc, bolts, bolt, gasketOd]) => ({ nps, od, bc, bolts, bolt, gasketOd, gasketId: GASKET_ID[nps] }))
+export const FLANGES: Record<'150' | '300', Flange[]> = {
+  '150': fl([
+    ['1/2', 3.5, 2.38, 4, '1/2', 1.88], ['3/4', 3.88, 2.75, 4, '1/2', 2.25], ['1', 4.25, 3.12, 4, '1/2', 2.62], ['1-1/4', 4.62, 3.5, 4, '1/2', 3.0],
+    ['1-1/2', 5.0, 3.88, 4, '1/2', 3.38], ['2', 6.0, 4.75, 4, '5/8', 4.12], ['2-1/2', 7.0, 5.5, 4, '5/8', 4.88], ['3', 7.5, 6.0, 4, '5/8', 5.38],
+    ['4', 9.0, 7.5, 8, '5/8', 6.88], ['5', 10.0, 8.5, 8, '3/4', 7.75], ['6', 11.0, 9.5, 8, '3/4', 8.75], ['8', 13.5, 11.75, 8, '3/4', 11.0],
+    ['10', 16.0, 14.25, 12, '7/8', 13.38], ['12', 19.0, 17.0, 12, '7/8', 16.12],
+  ]),
+  '300': fl([
+    ['1/2', 3.75, 2.62, 4, '1/2', 2.12], ['3/4', 4.62, 3.25, 4, '5/8', 2.62], ['1', 4.88, 3.5, 4, '5/8', 2.88], ['1-1/4', 5.25, 3.88, 4, '5/8', 3.25],
+    ['1-1/2', 6.12, 4.5, 4, '3/4', 3.75], ['2', 6.5, 5.0, 8, '5/8', 4.38], ['2-1/2', 7.5, 5.88, 8, '3/4', 5.12], ['3', 8.25, 6.62, 8, '3/4', 5.88],
+    ['4', 10.0, 7.88, 8, '3/4', 7.12], ['5', 11.0, 9.25, 8, '3/4', 8.5], ['6', 12.5, 10.62, 12, '3/4', 9.88], ['8', 15.0, 13.0, 12, '7/8', 12.12],
+    ['10', 17.5, 15.25, 16, '1', 14.25], ['12', 20.5, 17.75, 16, '1-1/8', 16.62],
+  ]),
+}
+/** Flanges with this bolt circle (± 1/8″) and, if given, this many bolts, closest first, both classes. */
+export function identifyFlange(bcIn: number, bolts?: number): { cls: '150' | '300'; f: Flange }[] {
+  return (['150', '300'] as const).flatMap((cls) => FLANGES[cls].map((f) => ({ cls, f })))
+    .filter(({ f }) => Math.abs(f.bc - bcIn) <= 0.13 && (!bolts || f.bolts === bolts))
+    .sort((a, b) => Math.abs(a.f.bc - bcIn) - Math.abs(b.f.bc - bcIn))
+}

@@ -27,3 +27,4 @@ public/embed/
 
 # test runner scratch (copied fixtures, downloads, logs)
 tests/.work/
+tests/e2e/shots/

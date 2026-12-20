@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { PartPicker } from '../components/Pickers'
 import { Icon } from '../components/Thumb'
-import { addPhoto, db } from '../lib/db'
+import { addPhoto, db, withReason } from '../lib/db'
 import { processPhoto } from '../lib/image'
 import { fileSize } from '../lib/machineMedia'
 import { addPartDoc } from '../lib/partDocs'
@@ -63,6 +63,19 @@ export function ShareIn() {
     }
   }
   const discard = async () => { await clearShared(); back('/') }
+  // A web page shared from Chrome (a maker's product page): kept as a part's spec link.
+  const link = got?.text.match(/https?:\/\/[^\s<>"]+/)?.[0]
+  const [linking, setLinking] = useState(false)
+  const setSpec = async (partId: string) => {
+    setLinking(false)
+    const p = await db.parts.get(partId)
+    if (!p || !link) return
+    const before = p.specUrl
+    await withReason('Spec link', () => db.parts.update(partId, { specUrl: link, updatedAt: Date.now() }))
+    if (!got?.files.length) await clearShared()
+    toast(`Spec link set on ${p.partNumber || 'the part'}`, { label: 'Undo', run: () => { void withReason('Spec link', () => db.parts.update(partId, { specUrl: before ?? '', updatedAt: Date.now() })) } }, 7000)
+    if (!got?.files.length) go(`/part/${partId}`, true)
+  }
 
   return (
     <div className="screen">
@@ -72,8 +85,9 @@ export function ShareIn() {
       </header>
       {got && !got.files.length && (
         <div className="empty">
-          <p>{got.text ? 'Only text was shared. Share a PDF or a photo to add it to a part.' : 'Nothing is waiting here.'}</p>
+          <p>{link ? 'A link was shared.' : got.text ? 'Only text was shared. Share a PDF or a photo to add it to a part.' : 'Nothing is waiting here.'}</p>
           {got.text && <p className="muted small share-text">{got.text}</p>}
+          {link && <button className="btn primary" onClick={() => setLinking(true)}>Save as a part’s spec link…</button>}
           <p className="muted small">In another app (Gmail, Files, Photos), tap Share and pick <strong>Parts</strong>: PDFs become datasheets, photos become part photos.</p>
           <button className="btn" onClick={discard}>Done</button>
         </div>
@@ -81,6 +95,7 @@ export function ShareIn() {
       {got && got.files.length > 0 && (
         <>
           {got.text && <p className="muted small share-text">Came with: {got.text}</p>}
+          {link && <button className="link small pad" onClick={() => setLinking(true)}>Save the link as a part’s spec link…</button>}
           <ul className="list calm share-list">
             {got.files.map((s, i) => (
               <li key={s.key} className="share-item">
@@ -102,6 +117,7 @@ export function ShareIn() {
           </div>
         </>
       )}
+      {linking && <PartPicker single already={new Set()} title="Spec link for which part?" verb="Save" onDone={(ids) => ids[0] && setSpec(ids[0])} onClose={() => setLinking(false)} />}
       {picking && <PartPicker single already={new Set()} title="Add to which part?" verb="Add" onDone={(ids) => ids[0] && attach(ids[0])} onClose={() => setPicking(false)} />}
     </div>
   )

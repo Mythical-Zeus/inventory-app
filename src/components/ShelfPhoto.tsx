@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { db, shelfKey, type Cage } from '../lib/db'
 import { processPhoto } from '../lib/image'
-import { comparePhotos, type Verdict } from '../lib/shelfCompare'
+import { BLOCKS_H, BLOCKS_W, comparePhotos, type Verdict } from '../lib/shelfCompare'
 import { toast } from '../lib/toast'
 import { Icon, useBlobUrl } from './Thumb'
 
@@ -20,7 +20,9 @@ export function ShelfPhoto({ cage, loc, compact }: { cage: Cage; loc: string; co
   const [full, setFull] = useState(false)
   const [busy, setBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
-  const [check, setCheck] = useState<{ verdict: Verdict; score: number; since: number; key: string }>()
+  const [check, setCheck] = useState<{ verdict: Verdict; score: number; since: number; key: string; blocks: boolean[]; before: Blob; after: Blob }>()
+  const [where, setWhere] = useState(false)
+  const beforeUrl = useBlobUrl(where ? check?.before : undefined), afterUrl = useBlobUrl(where ? check?.after : undefined)
 
   const take = async (f?: File) => {
     if (!f) return
@@ -29,7 +31,7 @@ export function ShelfPhoto({ cage, loc, compact }: { cage: Cage; loc: string; co
       const old = await db.shelfPhotos.get(key)
       const { full, thumb } = await processPhoto(f)
       // With an older photo, say whether the shelf looks the same (a hint for counting, not a count).
-      if (old) { try { setCheck({ ...(await comparePhotos(old.full, full)), since: old.at, key }) } catch { setCheck(undefined) } }
+      if (old) { try { setCheck({ ...(await comparePhotos(old.full, full)), since: old.at, key, before: old.full, after: full }); setWhere(false) } catch { setCheck(undefined) } }
       await db.shelfPhotos.put({ key, cage, loc: loc.trim(), full, thumb, at: Date.now() })
       toast(old ? 'Shelf photo replaced' : 'Shelf photo saved', old ? { label: 'Undo', run: () => db.shelfPhotos.put(old) } : undefined, 7000)
     } finally {
@@ -64,7 +66,20 @@ export function ShelfPhoto({ cage, loc, compact }: { cage: Cage; loc: string; co
       {check.verdict === 'same' ? <><strong>Looks the same as on {when(check.since)}.</strong> If nothing was taken or put back, the <strong>looks right</strong> button below counts the parts not counted yet as on record.</>
         : check.verdict === 'some' ? <><strong>Some changes since {when(check.since)}.</strong> Count the parts that look different; the rest may match.</>
           : <><strong>Looks different from {when(check.since)}.</strong> Count every part on this shelf.</>}
-      <span className="muted small block">A rough photo check ({Math.round(Math.max(0, check.score) * 100)}% alike): light and angle change it too.</span>
+      <span className="muted small block">A rough photo check ({Math.round(Math.max(0, check.score) * 100)}% alike): light and angle change it too. Stand where the last photo was taken.</span>
+      {check.verdict !== 'same' && check.blocks.some(Boolean) && <button className="link small" aria-expanded={where} onClick={() => setWhere(!where)}>{where ? 'Hide where' : 'Show where it changed'}</button>}
+      {where && beforeUrl && afterUrl && (
+        <div className="shelf-where" aria-label="Before and now, changes marked">
+          <figure><img src={beforeUrl} alt="" /><figcaption>{when(check.since)}</figcaption></figure>
+          <figure>
+            <div className="shelf-where-pic">
+              <img src={afterUrl} alt="" />
+              {check.blocks.map((on, i) => on && <span key={i} className="shelf-where-box" style={{ left: `${(i % BLOCKS_W) * (100 / BLOCKS_W)}%`, top: `${Math.floor(i / BLOCKS_W) * (100 / BLOCKS_H)}%`, width: `${100 / BLOCKS_W}%`, height: `${100 / BLOCKS_H}%` }} />)}
+            </div>
+            <figcaption>Now: {check.blocks.filter(Boolean).length} area{check.blocks.filter(Boolean).length === 1 ? '' : 's'} changed</figcaption>
+          </figure>
+        </div>
+      )}
     </div>
   )
 

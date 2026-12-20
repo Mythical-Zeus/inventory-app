@@ -8,7 +8,18 @@ import { getSheet } from '../lib/countSheet'
 import { go } from '../lib/router'
 import { toast } from '../lib/toast'
 
-interface Row extends SheetRow { text: string; use: boolean }
+interface Row extends SheetRow { text: string; use: boolean; crop?: string }
+
+/** A small picture of a row's boxes, shown beside the number read, to check it against the handwriting. */
+function cropOf(page: HTMLCanvasElement, b: { x0: number; y0: number; x1: number; y1: number }): string {
+  const px = (b.x1 - b.x0) * 0.06, py = (b.y1 - b.y0) * 0.15
+  const x0 = Math.max(0, b.x0 - px), y0 = Math.max(0, b.y0 - py), w = Math.min(page.width, b.x1 + px) - x0, h = Math.min(page.height, b.y1 + py) - y0
+  if (w < 4 || h < 4) return ''
+  const c = document.createElement('canvas'), k = 56 / h
+  c.width = Math.round(w * k); c.height = 56
+  c.getContext('2d')!.drawImage(page, x0, y0, w, h, 0, 0, c.width, c.height)
+  return c.toDataURL('image/jpeg', 0.7)
+}
 
 /** Grayscale, contrast-stretched page, long side ~2400 px: enough for printed part numbers and most handwriting. */
 async function pageCanvas(file: Blob): Promise<HTMLCanvasElement> {
@@ -44,7 +55,7 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
       const code = sheetCode(lines)
       const rec = code ? await getSheet(code.id) : undefined
       const read = readSheet(lines, parts, rec?.cage === cage ? rec : undefined)
-      const got = read.rows
+      const got: (SheetRow & { crop?: string })[] = read.rows
       if (!got.length) {
         setErr("Couldn't find any part numbers in that photo. Take it straight on, in good light, with the whole page in view.")
         return
@@ -56,6 +67,7 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
         const texts = await readDigits(ink, boxed.map((r) => r.box!), (n) => setBusy(`Reading counts ${n + 1} of ${boxed.length}…`))
         if (localStorage.getItem('inv.debugSheet')) Object.assign(window, { __sheet: { ink: ink.toDataURL('image/png'), rects: boxed.map((r) => r.box), texts } })
         boxed.forEach((r, i) => {
+          ;(r as Row).crop = cropOf(page, r.box!) || undefined
           const t = texts[i]
           // A box that had ink but didn't read: the whole-page read fills it if it saw a number of that length.
           const fill = t.includes('?') && r.raw && /^\d+$/.test(r.raw) && r.raw.length === t.length && [...t].every((ch, k) => ch === '?' || ch === r.raw![k]) ? r.raw : t
@@ -140,6 +152,7 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
                   <div className="row-main">
                     <div className="row-title">{r.part.partNumber}</div>
                     <div className="row-sub">{r.part.description || r.part.location}</div>
+                    {r.crop && <img className="sheet-read-crop" src={r.crop} alt={`Handwriting for ${r.part.partNumber}`} />}
                   </div>
                   <input className="input sheet-read-num" inputMode="decimal" value={r.text} placeholder="—" onChange={(e) => edit(i, e.target.value)} aria-label={`Counted for ${r.part.partNumber}`} />
                 </li>

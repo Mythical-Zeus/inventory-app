@@ -5,7 +5,12 @@ export const GRID_W = 48, GRID_H = 36
 /** Similarity of two small gray pictures (-1…1): the best normalized correlation over small shifts (a photo
  *  is never taken from exactly the same spot). */
 export function alike(a: Float32Array, b: Float32Array, w = GRID_W, h = GRID_H, shift = 3): number {
-  let best = -1
+  return align(a, b, w, h, shift).score
+}
+
+/** The shift that lines the second picture up with the first best, and how alike they are there. */
+export function align(a: Float32Array, b: Float32Array, w = GRID_W, h = GRID_H, shift = 3): { score: number; dx: number; dy: number } {
+  let best = -1, bx = 0, by = 0
   for (let dy = -shift; dy <= shift; dy++)
     for (let dx = -shift; dx <= shift; dx++) {
       let n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0
@@ -17,9 +22,44 @@ export function alike(a: Float32Array, b: Float32Array, w = GRID_W, h = GRID_H, 
       if (n < (w * h) / 2) continue
       const cov = sab - (sa * sb) / n, va = saa - (sa * sa) / n, vb = sbb - (sb * sb) / n
       if (va <= 1e-6 || vb <= 1e-6) continue
-      best = Math.max(best, cov / Math.sqrt(va * vb))
+      const r = cov / Math.sqrt(va * vb)
+      if (r > best) { best = r; bx = dx; by = dy }
     }
-  return best
+  return { score: best, dx: bx, dy: by }
+}
+
+/** Blocks of the shelf (BLOCKS_W × BLOCKS_H) that look different once the photos are lined up: where to look.
+ *  Each picture is turned into brightness ranks (0…1) first, so a brighter or dimmer day changes nothing, and
+ *  a shelf half emptied doesn't make the untouched half look different. */
+export const BLOCKS_W = 8, BLOCKS_H = 6
+export function ranks(v: Float32Array): Float32Array {
+  const idx = Array.from(v.keys()).sort((i, j) => v[i] - v[j])
+  const out = new Float32Array(v.length)
+  for (let k = 0; k < idx.length;) {
+    let e = k
+    while (e + 1 < idx.length && v[idx[e + 1]] === v[idx[k]]) e++
+    const r = (k + e) / 2 / Math.max(1, v.length - 1)
+    for (let t = k; t <= e; t++) out[idx[t]] = r
+    k = e + 1
+  }
+  return out
+}
+export function changedBlocks(a: Float32Array, b: Float32Array, dx: number, dy: number, w = GRID_W, h = GRID_H): boolean[] {
+  const na = ranks(a), nb = ranks(b)
+  const bw = w / BLOCKS_W, bh = h / BLOCKS_H
+  const out: boolean[] = []
+  for (let j = 0; j < BLOCKS_H; j++)
+    for (let i = 0; i < BLOCKS_W; i++) {
+      let n = 0, diff = 0
+      for (let y = Math.floor(j * bh); y < Math.floor((j + 1) * bh); y++)
+        for (let x = Math.floor(i * bw); x < Math.floor((i + 1) * bw); x++) {
+          const xb = x + dx, yb = y + dy
+          if (xb < 0 || yb < 0 || xb >= w || yb >= h) continue
+          n++; diff += Math.abs(na[y * w + x] - nb[yb * w + xb])
+        }
+      out.push(n > 0 && diff / n > 0.2)
+    }
+  return out
 }
 
 export type Verdict = 'same' | 'some' | 'changed'
@@ -40,7 +80,8 @@ export async function grid(photo: Blob): Promise<Float32Array> {
   } finally { bmp.close() }
 }
 
-export async function comparePhotos(before: Blob, after: Blob): Promise<{ score: number; verdict: Verdict }> {
-  const score = alike(await grid(before), await grid(after))
-  return { score, verdict: verdict(score) }
+export async function comparePhotos(before: Blob, after: Blob): Promise<{ score: number; verdict: Verdict; blocks: boolean[] }> {
+  const a = await grid(before), b = await grid(after)
+  const { score, dx, dy } = align(a, b)
+  return { score, verdict: verdict(score), blocks: changedBlocks(a, b, dx, dy) }
 }

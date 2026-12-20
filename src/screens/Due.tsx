@@ -4,7 +4,8 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Icon, Thumb } from '../components/Thumb'
 import { byLocation, CAGES, db, locKey, natural, recordCount, startRun, undoCount, type Cage, type Part, isActive } from '../lib/db'
-import { agoText, isDue, lastCountedMap } from '../lib/due'
+import { agoText, DAY, isDue, lastCountedMap } from '../lib/due'
+import { lastMoved } from '../lib/stale'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 import { toast } from '../lib/toast'
@@ -14,23 +15,25 @@ const SPANS = [30, 60, 90, 180]
 const PAGE = 150
 
 /** Parts not counted lately (or ever). Count them right here; each count joins the cage's open count. */
-export function Due({ days: initialDays, crit: initialCrit }: { days?: number; crit?: boolean }) {
+export function Due({ days: initialDays, crit: initialCrit, ghost: initialGhost }: { days?: number; crit?: boolean; ghost?: boolean }) {
   useWakeLock()
   const settings = useSettings()
   const [crit, setCrit] = useState(!!initialCrit)
+  // Ghost parts: no count and no quantity change in a year (edits don't count: a sync or import touches every part). Are they really there? A walk through them, shelf by shelf.
+  const [ghost, setGhost] = useState(!!initialGhost)
   const [days, setDays] = useState<number>(initialDays ?? (initialCrit ? settings.criticalDays : 90))
   const [cage, setCage] = useState<Cage | 'all'>('all')
   const [limit, setLimit] = useState(PAGE)
 
   const data = useLiveQuery(async () => {
-    const [parts, last] = await Promise.all([db.parts.filter(isActive).toArray(), lastCountedMap()])
+    const [parts, last, moved] = await Promise.all([db.parts.filter(isActive).toArray(), lastCountedMap(), ghost ? lastMoved() : undefined])
     const now = Date.now()
     const due = parts
       .filter((p) => (cage === 'all' || p.cage === cage) && (!crit || p.critical))
-      .filter((p) => (days === 0 ? !last.has(p.id) : isDue(p, last, days, now)))
+      .filter((p) => (ghost ? isDue(p, last, 365, now) && now - (moved!.get(p.id) ?? 0) >= 365 * DAY : days === 0 ? !last.has(p.id) : isDue(p, last, days, now)))
       .sort((a, b) => a.cage.localeCompare(b.cage) || byLocation(locKey(a), locKey(b)) || natural(a.partNumber, b.partNumber))
-    return { due, last }
-  }, [days, crit, cage])
+    return { due, last, shelves: new Set(due.map((p) => `${p.cage}|${locKey(p)}`)).size }
+  }, [days, crit, cage, ghost])
 
   const shown = data?.due.slice(0, limit) ?? []
   const spans = [...new Set([...SPANS, settings.criticalDays, ...(initialDays ? [initialDays] : [])])].sort((a, b) => a - b)
@@ -40,16 +43,17 @@ export function Due({ days: initialDays, crit: initialCrit }: { days?: number; c
       <header className="topbar">
         <button className="icon-btn" onClick={() => back('/count')} aria-label="Back"><Icon name="back" /></button>
         <div className="title-stack">
-          <h1>Due for count</h1>
-          <span>{data ? `${data.due.length.toLocaleString()} part${data.due.length === 1 ? '' : 's'}` : '…'}</span>
+          <h1>{ghost ? 'Ghost parts walk' : 'Due for count'}</h1>
+          <span>{data ? `${data.due.length.toLocaleString()} part${data.due.length === 1 ? '' : 's'}${ghost ? ` · ${data.shelves.toLocaleString()} shel${data.shelves === 1 ? 'f' : 'ves'}` : ''}` : '…'}</span>
         </div>
       </header>
 
       <div className="chips" role="group" aria-label="Not counted in">
         {spans.map((d) => (
-          <button key={d} className={`chip ${days === d ? 'on' : ''}`} onClick={() => { setDays(d); setLimit(PAGE) }}>{d}+ days</button>
+          <button key={d} className={`chip ${!ghost && days === d ? 'on' : ''}`} onClick={() => { setGhost(false); setDays(d); setLimit(PAGE) }}>{d}+ days</button>
         ))}
-        <button className={`chip ${days === 0 ? 'on' : ''}`} onClick={() => { setDays(0); setLimit(PAGE) }}>Never</button>
+        <button className={`chip ${!ghost && days === 0 ? 'on' : ''}`} onClick={() => { setGhost(false); setDays(0); setLimit(PAGE) }}>Never</button>
+        <button className={`chip ${ghost ? 'on' : ''}`} aria-pressed={ghost} onClick={() => { setGhost(!ghost); setLimit(PAGE) }}>Ghosts: untouched 1 year</button>
       </div>
       <div className="chips">
         <button className={`chip ${cage === 'all' ? 'on' : ''}`} onClick={() => setCage('all')}>All cages</button>
@@ -57,10 +61,11 @@ export function Due({ days: initialDays, crit: initialCrit }: { days?: number; c
         <button className={`chip crit ${crit ? 'on' : ''}`} onClick={() => setCrit(!crit)} aria-pressed={crit}>Critical only</button>
       </div>
 
+      {ghost && <p className="small due-note">No count and no quantity change in a year: are they still there? Walk the shelves in this order. Count what you find; a part that’s gone can be counted as 0, then retired.</p>}
       <p className="muted small due-note">Counts here go into the cage's open count (started for you if needed) and update the quantity.</p>
 
       {data && data.due.length === 0 && (
-        <div className="empty"><Icon name="check" size={40} /><p>Nothing due. Everything here was counted in the last {days || '—'} days.</p></div>
+        <div className="empty"><Icon name="check" size={40} /><p>{ghost ? 'No ghosts: every part was counted or its quantity changed in the last year.' : <>Nothing due. Everything here was counted in the last {days || '—'} days.</>}</p></div>
       )}
 
       <ul className="list calm due-list">

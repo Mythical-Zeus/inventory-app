@@ -267,3 +267,16 @@ Things that can only be tested on the real phone. Note anything that fails and s
 199. [ ] **Has the shelf changed?** On a count shelf with a shelf photo, tap **Has it changed? Take a photo**. Same shelf: "Looks the same as on …". Move or take some parts: "Some changes" or "Looks different". Nothing is counted for you.
 200. [ ] **Backup check-up:** six months after the first backup, Home shows **Backup check-up**. Start: type the backup password from memory (it says right or wrong), check the newest backup opens, then **Done**. × or Next week brings it back in a week.
 201. [ ] **Spoken prompts:** count a shelf by voice (mic button). The phone reads out each part (what it is, then the Part #); say the count after it finishes. The speaker button turns reading off. If your count is a number in the Part # (say "2" for 6205-2RS) and nothing happens, say it again.
+
+## Added in 0.41.0
+
+202. [ ] **Count cards:** Labels → Shelves → tick **QR starts a voice count** → print a shelf label. Scan it with the phone's camera: the app opens straight into counting that shelf with the mic on (if it doesn't speak, tap the speaker once). A label printed without the option still opens the shelf's list.
+203. [ ] **Short Part #s spoken:** count a shelf by voice with a long Part # (over 8 letters and digits): the phone says "ending" and its last 4.
+204. [ ] **Where the shelf changed:** on a count shelf with a photo, take a new one after moving a few parts. Tap **Show where it changed**: the last photo and the new one side by side, the changed areas in red.
+205. [ ] **Handwriting beside each count:** Read a filled sheet: each row shows a small picture of its boxes next to the number read. Check them against each other.
+206. [ ] **Recovery page:** Import & export → **Print a recovery page**. It says where the backups are, the last backup date, and the steps for a new phone. With a backup password set, it says one is needed but never shows it.
+207. [ ] **Ghost parts walk:** Cycle count → **Ghost parts walk**: parts with no count and no quantity change in a year, in shelf order. Count one: it leaves the list.
+208. [ ] **Voice note:** part page → **Record a voice note**, say something, tap to stop. A "Voice note" strip shows at the top of the part; tap to play. It's in the datasheet list too (share, remove). Make a backup and restore it: the note comes back.
+209. [ ] **Share a link:** in Chrome on a maker's page, Share → **Parts** → **Save as a part's spec link…** → pick the part. Its spec link opens that page.
+210. [ ] **Ideas without a size code:** a filter (or fuse, belt) with 0 on hand: "Might fit" lists parts of the same kind with the same numbers in the description (10 micron, 20 in), not a different micron.
+211. [ ] **Machine parts by photo:** machine page → **By photo…** → photograph a part from the machine's kit. Tap **Add** on the right match: it's added and the camera opens for the next one. **Undo** in the bar takes it off.

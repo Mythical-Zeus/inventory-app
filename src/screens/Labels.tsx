@@ -19,6 +19,8 @@ export function Labels({ initialIds, initialMachines, reprint }: { initialIds?: 
   const [query, setQuery] = useState('')
   const [cage, setCage] = useState<Cage | 'all'>('all')
   const [only, setOnly] = useState<'' | 'new' | 'reprint'>(reprint ? 'reprint' : '')
+  // Count cards: the shelf label's QR starts counting that shelf by voice.
+  const [countCards, setCountCards] = useState(false)
   const picked = useRef(false)
   const [limit, setLimit] = useState(PAGE)
   const [skip, setSkip] = useState(0)
@@ -104,7 +106,7 @@ export function Labels({ initialIds, initialMachines, reprint }: { initialIds?: 
         blob = await buildLabelPdf(chosen.map((p) => ({ part: p, cageLabel: cageName(settings, p.cage) })), skip, nudge, roll?.key)
         ids = chosen.map((p) => p.id)
       } else if (mode === 'shelves') {
-        blob = await buildShelfPdf(shelves.filter((sh) => shelfSel.has(shelfKey(sh))), skip, nudge, roll?.key)
+        blob = await buildShelfPdf(shelves.filter((sh) => shelfSel.has(shelfKey(sh))), skip, nudge, roll?.key, countCards)
       } else {
         blob = await buildMachinePdf((machinesAll ?? []).filter((m) => machSel.has(m.id)), skip, nudge, roll?.key)
       }
@@ -163,6 +165,7 @@ export function Labels({ initialIds, initialMachines, reprint }: { initialIds?: 
           </button>
         ))}
         {mode === 'parts' && <button className={only === 'new' ? 'chip on' : 'chip'} onClick={() => setOnly((v) => (v === 'new' ? '' : 'new'))}>No label yet</button>}
+        {mode === 'shelves' && <button className={countCards ? 'chip on' : 'chip'} aria-pressed={countCards} onClick={() => setCountCards((v) => !v)}>QR starts a voice count</button>}
         {mode === 'parts' && (dirtyCount > 0 || only === 'reprint') && <button className={only === 'reprint' ? 'chip on' : 'chip'} onClick={() => setOnly((v) => (v === 'reprint' ? '' : 'reprint'))}>Needs reprint ({dirtyCount})</button>}
       </div>
       )}

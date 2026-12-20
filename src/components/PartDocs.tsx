@@ -5,6 +5,7 @@ import { fileSize, openMedia, shareMedia } from '../lib/machineMedia'
 import { addPartDoc, putBackPartDoc, removePartDoc } from '../lib/partDocs'
 import { toast } from '../lib/toast'
 import { Icon } from './Thumb'
+import { isAudio, playNote, VoiceNoteRecorder } from './VoiceNote'
 
 const asMedia = (d: PartDoc) => ({ machineId: '', kind: 'file' as const, name: d.name, blob: d.blob, type: d.type, size: d.size, createdAt: d.createdAt })
 
@@ -35,11 +36,11 @@ export function PartDocs({ part }: { part: Part }) {
         <ul className="list calm">
           {docs.map((d) => (
             <li key={d.id} className="doc-row">
-              <button className="row simple" onClick={() => openMedia(asMedia(d))}>
-                <Icon name="file" />
+              <button className="row simple" onClick={() => (isAudio(d) ? playNote(d) : openMedia(asMedia(d)))}>
+                <Icon name={isAudio(d) ? 'speaker' : 'file'} />
                 <div className="row-main">
                   <div className="row-title">{d.name}</div>
-                  <div className="row-sub">{(d.type.split('/')[1] ?? 'file').toUpperCase()} · {fileSize(d.size)}{d.words ? (d.ocr ? ' · searchable (read by OCR)' : ' · searchable') : ''}</div>
+                  <div className="row-sub">{isAudio(d) ? 'Voice note · tap to play' : <>{(d.type.split('/')[1] ?? 'file').toUpperCase()} · {fileSize(d.size)}</>}{d.words ? (d.ocr ? ' · searchable (read by OCR)' : ' · searchable') : ''}</div>
                 </div>
               </button>
               <button className="icon-btn small" onClick={async () => { if (!(await shareMedia(asMedia(d)))) toast("Can't share files on this device") }} aria-label={`Share ${d.name}`}><Icon name="share" size={18} /></button>
@@ -51,6 +52,7 @@ export function PartDocs({ part }: { part: Part }) {
       <button className="btn ghost wide docs-add" disabled={!!busy} onClick={() => input.current?.click()}>
         <Icon name="file" size={18} /> {busy || (docs.length ? 'Add another datasheet' : 'Add a datasheet (PDF)')}
       </button>
+      <VoiceNoteRecorder part={part} />
       <input ref={input} type="file" multiple hidden accept="application/pdf,.pdf,image/*" aria-label="Datasheet file" onChange={(e) => { void add(e.target.files); e.target.value = '' }} />
     </section>
   )

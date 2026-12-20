@@ -178,6 +178,17 @@ export function noteSaid(text: string, endedAt: number): void {
   dropped = undefined
 }
 
+/** A Part # as read out: short ones whole; a long one by its end ("ending 2RSH"), which is what tells it apart on a
+ *  label and keeps the prompt short (fewer numbers said, fewer echoes). */
+export function spokenPn(pn: string): string {
+  const t = pn.trim()
+  if (t.replace(/[^A-Za-z0-9]/g, '').length <= 8) return t
+  // The last 4 letters or digits, with any separator between them ("S-XYZ").
+  let tail = '', n = 0
+  for (let i = t.length - 1; i >= 0 && n < 4; i--) { if (/[A-Za-z0-9]/.test(t[i])) n++; if (n || /[A-Za-z0-9]/.test(t[i])) tail = t[i] + tail }
+  return `ending ${tail}`
+}
+
 export const speechSupported = () => typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined'
 
 /** Says a short prompt ("Bearing, ball. Shelf C-02."). Listening ignores what is heard until it ends. */

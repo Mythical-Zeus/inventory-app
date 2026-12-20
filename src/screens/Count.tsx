@@ -88,6 +88,13 @@ export function Count() {
             </div>
             <strong className="need-num">{data.stale.toLocaleString()}</strong>
           </button></li>
+          <li><button className="row simple due-card" onClick={() => go('/due?ghost=1')}>
+            <div className="row-main">
+              <div className="row-title">Ghost parts walk</div>
+              <div className="row-sub">Untouched for a year: are they still there?</div>
+            </div>
+            <Icon name="chevron" />
+          </button></li>
         </ul>
       )}
 

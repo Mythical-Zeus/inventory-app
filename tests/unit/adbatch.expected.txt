@@ -1,0 +1,9 @@
+shifted and dimmer: 1.00 shift 2,-1 ........ ........ ........ ........ ........ ........
+right half emptied: 0.68 shift 0,0 ......#. .....##. .....#.. ....#..# ....#.## ....####
+one box gone (top, 4th column): 0.93 shift 0,0 ...#.... ...#.... ........ ........ ........ ........
+spoken: 6205-2RS | FRN-R-30 | ending S-XYZ | ending SH/C3 | A1
+specs: FILTER ELEMENT, 10 MICRON, 20IN ~ FILTER ELEMENT 20 IN 10MICRON true
+specs: FILTER ELEMENT, 10 MICRON, 20IN ~ FILTER ELEMENT, 25 MICRON, 20IN false
+specs: FUSE, 30A, RK5 ~ FUSE CLASS RK5 30 A true
+specs: FUSE, 30A ~ BREAKER, 30A false
+specs: GASKET, VITON ~ GASKET, EPDM false

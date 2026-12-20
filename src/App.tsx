@@ -128,7 +128,7 @@ function Screen() {
     case 'tidy':
       return <Tidy key={route.mode} mode={route.mode} />
     case 'findphoto':
-      return <FindPhoto />
+      return <FindPhoto key={route.machine ?? ''} machine={route.machine} />
     case 'sizes':
       return <Sizes key={(route.q ?? '') + '|' + (route.tab ?? '')} q={route.q} tab={route.tab} />
     case 'shelflife':
@@ -148,7 +148,7 @@ function Screen() {
     case 'machineEdit':
       return <MachineEdit key={route.id ?? 'new'} id={route.id} />
     case 'due':
-      return <Due key={`${route.days}-${route.crit}`} days={route.days} crit={route.crit} />
+      return <Due key={`${route.days}-${route.crit}-${route.ghost}`} days={route.days} crit={route.crit} ghost={route.ghost} />
     case 'photowalk':
       return <PhotoWalk key={(route.retake ? 'r' : 'w') + (route.loc ?? '')} retake={route.retake} shelf={route.cage && route.loc !== undefined ? { cage: route.cage, loc: route.loc } : undefined} />
     case 'photocheck':
@@ -172,7 +172,7 @@ function Screen() {
     case 'vendor':
       return <VendorDetail key={route.name2} name={route.name2} />
     case 'shelf':
-      return <Shelf cage={route.cage} loc={route.loc} />
+      return <Shelf cage={route.cage} loc={route.loc} count={route.count} />
     case 'scan':
       return <Scan key={route.link ? 'link' + route.link : route.streak ? 'streak' : 'scan'} streak={route.streak} link={route.link} />
     case 'trash':

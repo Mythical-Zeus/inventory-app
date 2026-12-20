@@ -13,6 +13,7 @@ import { useDesc } from '../lib/caseText'
 const BRIEF_SKIP = new Set(['Type', 'Standard', 'Also sold as', 'Seal', 'Not the same as', 'Same thread as', 'Fitting ends', 'Fine thread', 'Coarse thread', 'Fine pitch', 'Note', 'TS', 'U-frame', 'Pump motor', 'Heavy', 'Series', 'Hub', 'Outside dia. (approx.)', 'Mounting holes (2E × 2F)', 'Shaft end to first hole (BA)', 'Shaft height (D)'])
 import { PartHistory } from '../components/PartHistory'
 import { PartDocs } from '../components/PartDocs'
+import { VoiceNoteStrip } from '../components/VoiceNote'
 import { NfcButton } from '../components/NfcButton'
 import { partUrl } from '../lib/labels'
 import { linkParts, unlink } from '../lib/machines'
@@ -156,6 +157,7 @@ export function PartDetail({ id }: { id: string }) {
       <section className={`part-main ${slide ? 'slide-' + slide : ''}`}>
         <ReplacedBanner part={part} />
         <StandInBanner part={part} />
+        <VoiceNoteStrip part={part} />
         {(part.critical || part.obsolete || part.shopStock) && (
           <div className="badges">
             {part.critical && <span className="crit-badge">Critical</span>}

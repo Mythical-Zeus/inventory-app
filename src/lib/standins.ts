@@ -77,9 +77,22 @@ export function suggestStandIns(part: Part, all: Part[], decode: (p: Part) => { 
       out.push({ part: o, exact, why: exact ? `Same size and type (${od.code})` : `Same size, ${od.variant || 'open'} not ${d.variant || 'open'} (${od.code})` })
       continue
     }
-    if (nums(o).some((k) => mine.has(k))) out.push({ part: o, exact: true, why: 'Listed under the same number' })
+    if (nums(o).some((k) => mine.has(k))) { out.push({ part: o, exact: true, why: 'Listed under the same number' }); continue }
+    // No size code (filters, fuses, belts…): the same kind of item with every number in the description the same.
+    if (!d && sameSpecs(part.description, o.description)) out.push({ part: o, exact: false, why: 'Same kind, same numbers in the description' })
   }
   return out.sort((a, b) => Number(b.exact) - Number(a.exact) || Number(b.part.quantity > 0) - Number(a.part.quantity > 0) || b.part.quantity - a.part.quantity).slice(0, 5)
 }
 const numKey = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '')
 const splitNums = (s: string | undefined) => (s ?? '').split(/[;,\n]+/)
+
+/** "FILTER ELEMENT, 10 MICRON, 20IN" and "FILTER ELEMENT 20 IN 10MICRON": the first word the same, and the numbers
+ *  (with their units) the same both ways, at least one of them. */
+export function sameSpecs(a: string, b: string): boolean {
+  const first = (s: string) => s.trim().toUpperCase().match(/^[A-Z]+/)?.[0] ?? ''
+  const specs = (s: string) => new Set((s.toUpperCase().replace(/(\d)\s+(?=[A-Z"']{1,6}\b)/g, '$1').match(/\d+(?:[./]\d+)?[A-Z"']*/g) ?? []))
+  const fa = first(a)
+  if (fa.length < 3 || fa !== first(b)) return false
+  const sa = specs(a), sb = specs(b)
+  return sa.size > 0 && sa.size === sb.size && [...sa].every((x) => sb.has(x))
+}

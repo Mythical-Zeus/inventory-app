@@ -1,6 +1,21 @@
 /** Shown once on the Home tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.41.0',
+    items: [
+      'Count cards: shelf labels whose QR starts counting that shelf by voice (Labels → Shelves → QR starts a voice count)',
+      'Has the shelf changed? now shows where: the last photo and the new one side by side, changes in red',
+      'Read a filled sheet shows each row’s handwriting beside the number read',
+      'Import & export: print a recovery page, for the day this phone is lost',
+      'Cycle count → Ghost parts walk: parts untouched for a year, in shelf order',
+      'Voice notes on parts: record a few words (“the blue seal, not the black”); they play from the top of the part',
+      'Share a maker’s web page to the app to save it as a part’s spec link',
+      'None left: ideas for filters, fuses and belts too (same kind, same numbers)',
+      'Machine page → By photo…: photograph the parts of a kit one by one and add each match',
+      'Counting by voice: long Part #s are read by their end',
+    ],
+  },
+  {
     v: '0.40.0',
     items: [
       'Paper count sheets have a box for each digit and a sheet code: reading one back finds every row, even smudged ones, and marks any digit it can’t read with ?',

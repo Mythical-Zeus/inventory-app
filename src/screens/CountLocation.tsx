@@ -1,7 +1,7 @@
 import { ping } from '../lib/feedback'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
-import { heard, listen, speak, speechSupported, stopSpeaking, voiceSupported } from '../lib/voice'
+import { heard, listen, speak, speechSupported, spokenPn, stopSpeaking, voiceSupported } from '../lib/voice'
 import { toast } from '../lib/toast'
 import { Icon, Thumb } from '../components/Thumb'
 import { BoxSheet } from '../components/BoxSheet'
@@ -120,7 +120,7 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   const shelfDone = !!data?.run && !current
   useEffect(() => {
     if (!voice || !talk || !data?.run) return
-    if (current) speak(`${current.description ? current.description.split(',').slice(0, 2).map((w) => w.trim()).join(', ') : ''}. ${current.partNumber}`.replace(/^\. /, ''))
+    if (current) speak(`${current.description ? current.description.split(',').slice(0, 2).map((w) => w.trim()).join(', ') : ''}. ${spokenPn(current.partNumber)}`.replace(/^\. /, ''))
     else speak(data.nextLoc ? 'Shelf done. Say next.' : 'All counted.')
   }, [voice, talk, current?.id, shelfDone]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => stopSpeaking(), [])

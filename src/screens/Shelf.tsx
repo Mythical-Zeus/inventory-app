@@ -1,6 +1,6 @@
 import { useDesc } from '../lib/caseText'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PartPicker } from '../components/Pickers'
 import { NfcButton } from '../components/NfcButton'
 import { ShelfPhoto } from '../components/ShelfPhoto'
@@ -12,7 +12,7 @@ import { back, enc, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 
 /** What should be on one shelf. Opened by scanning a shelf label. */
-export function Shelf({ cage, loc }: { cage: string; loc: string }) {
+export function Shelf({ cage, loc, count }: { cage: string; loc: string; count?: boolean }) {
   const settings = useSettings()
   const valid = (CAGES as readonly string[]).includes(cage)
   const parts = useLiveQuery(
@@ -42,10 +42,15 @@ export function Shelf({ cage, loc }: { cage: string; loc: string }) {
     toast(`Moved ${ids.length} part${ids.length === 1 ? '' : 's'} here`, { label: 'Undo', run: () => restoreSnapshot(snap) }, 8000)
   }
 
-  const countShelf = async () => {
+  const countShelf = async (voice = false, replace = false) => {
     const run = await startRun(cage as Cage)
-    go(`/count/${run.id}/loc/${enc(parts?.[0]?.location.trim() || loc)}`)
+    if (voice) sessionStorage.setItem('inv.voice', '1')
+    go(`/count/${run.id}/loc/${enc(parts?.[0]?.location.trim() || loc)}`, replace)
   }
+  // A count card (shelf label made with "QR starts a voice count"): straight into counting this shelf, mic on.
+  useEffect(() => {
+    if (count && valid && parts?.length) countShelf(true, true)
+  }, [count, valid, !!parts?.length]) // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="screen">
@@ -78,7 +83,7 @@ export function Shelf({ cage, loc }: { cage: string; loc: string }) {
 
       {valid && (
         <>
-          {!!parts?.length && <button className="btn primary wide shelf-count" onClick={countShelf}><Icon name="check" size={18} /> Count shelf</button>}
+          {!!parts?.length && <button className="btn primary wide shelf-count" onClick={() => countShelf()}><Icon name="check" size={18} /> Count shelf</button>}
           <div className="row-btns wrap">
             <button className="btn" onClick={() => setPicking(true)}><Icon name="box" size={18} /> Move parts here</button>
             <button className="btn" onClick={() => go(`/new?cage=${cage}&loc=${enc(loc)}`)}><Icon name="plus" size={18} /> New part</button>

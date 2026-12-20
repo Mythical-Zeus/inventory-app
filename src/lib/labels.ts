@@ -36,8 +36,9 @@ export function partUrl(id: string): string {
   return new URL(`#/part/${encodeURIComponent(id)}`, location.origin + import.meta.env.BASE_URL).href
 }
 
-export function shelfUrl(cage: string, loc: string): string {
-  return new URL(`#/shelf/${cage}/${encodeURIComponent(loc)}`, location.origin + import.meta.env.BASE_URL).href
+/** A shelf label's link. A count card's (`count`) starts counting that shelf by voice instead of showing its list. */
+export function shelfUrl(cage: string, loc: string, count = false): string {
+  return new URL(`#/shelf/${cage}/${encodeURIComponent(loc)}${count ? '?count=voice' : ''}`, location.origin + import.meta.env.BASE_URL).href
 }
 
 export function machineUrl(id: string): string {
@@ -97,7 +98,7 @@ function slotOrigin(doc: JsPdf, pos: number, n: Nudge, L?: Layout): [number, num
   return [SHEET.left + (slot % SHEET.cols) * SHEET.pitchX + n.dx, SHEET.top + Math.floor(slot / SHEET.cols) * SHEET.pitchY + n.dy]
 }
 
-function drawQr(doc: JsPdf, QR: QrLib, text: string, x: number, y: number, size: number) {
+export function drawQr(doc: JsPdf, QR: QrLib, text: string, x: number, y: number, size: number) {
   const qr = QR.create(text, { errorCorrectionLevel: 'M' })
   const n = qr.modules.size
   const cell = size / (n + 2)
@@ -156,7 +157,7 @@ export async function buildLabelPdf(items: LabelItem[], skip = 0, nudge: Nudge =
 }
 
 /** Shelf/bin labels: QR opens the list of what belongs on that shelf. */
-export async function buildShelfPdf(items: ShelfItem[], skip = 0, nudge: Nudge = { dx: 0, dy: 0 }, roll?: string): Promise<Blob> {
+export async function buildShelfPdf(items: ShelfItem[], skip = 0, nudge: Nudge = { dx: 0, dy: 0 }, roll?: string, count = false): Promise<Blob> {
   const L = layoutFor(roll)
   const { doc, QR } = await newDoc(L.roll ? 'Shelf labels (label printer)' : 'Shelf labels (Avery 5160)', L)
   const { k } = L
@@ -166,7 +167,7 @@ export async function buildShelfPdf(items: ShelfItem[], skip = 0, nudge: Nudge =
   const textW = L.w - textX - pad
   items.forEach((it, i) => {
     const [x0, y0] = slotOrigin(doc, L.roll ? i : i + skip, nudge, L)
-    drawQr(doc, QR, shelfUrl(it.cage, it.location), x0 + pad, y0 + pad, qrSize)
+    drawQr(doc, QR, shelfUrl(it.cage, it.location, count), x0 + pad, y0 + pad, qrSize)
     doc.setFont('helvetica', 'bold')
     let size = Math.round(24 * k)
     doc.setFontSize(size)
@@ -176,7 +177,7 @@ export async function buildShelfPdf(items: ShelfItem[], skip = 0, nudge: Nudge =
     doc.text(fitLine(doc, it.cageLabel, textW), x0 + textX, y0 + L.h - pad - 0.17 * k)
     doc.setFont('helvetica', 'normal')
     doc.setFontSize(7.5 * k)
-    doc.text(`${it.count} part${it.count === 1 ? '' : 's'} · scan for list`, x0 + textX, y0 + L.h - pad - 0.03)
+    doc.text(count ? 'Scan to count by voice' : `${it.count} part${it.count === 1 ? '' : 's'} · scan for list`, x0 + textX, y0 + L.h - pad - 0.03)
   })
   return doc.output('blob')
 }

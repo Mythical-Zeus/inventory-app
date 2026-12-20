@@ -12,7 +12,7 @@ export type Route =
   | { name: 'shelflife' }
   | { name: 'shop'; tab?: string }
   | { name: 'plan' }
-  | { name: 'findphoto' }
+  | { name: 'findphoto'; machine?: string }
   | { name: 'tidy'; mode: 'cat' | 'desc' }
   | { name: 'sizes'; q?: string; tab?: string }
   | { name: 'machine'; id: string }
@@ -33,7 +33,7 @@ export type Route =
   | { name: 'dupes' }
   | { name: 'photowalk'; retake?: boolean; cage?: string; loc?: string }
   | { name: 'photocheck' }
-  | { name: 'due'; days?: number; crit?: boolean }
+  | { name: 'due'; days?: number; crit?: boolean; ghost?: boolean }
   | { name: 'todo'; partId?: string }
   | { name: 'changes' }
   | { name: 'measure' }
@@ -41,7 +41,7 @@ export type Route =
   | { name: 'drill' }
   | { name: 'vendors' }
   | { name: 'vendor'; name2: string }
-  | { name: 'shelf'; cage: string; loc: string }
+  | { name: 'shelf'; cage: string; loc: string; count?: boolean }
   | { name: 'putaway'; cage?: string }
   | { name: 'mccheck' }
   | { name: 'sync' }
@@ -67,7 +67,7 @@ function parse(hash: string): Route {
   if (a === 'shelflife') return { name: 'shelflife' }
   if (a === 'shop') return { name: 'shop', tab: q.get('tab') ?? undefined }
   if (a === 'plan') return { name: 'plan' }
-  if (a === 'findphoto') return { name: 'findphoto' }
+  if (a === 'findphoto') return { name: 'findphoto', machine: q.get('machine') ?? undefined }
   if (a === 'tidy') return { name: 'tidy', mode: b === 'desc' ? 'desc' : 'cat' }
   if (a === 'sizes') return { name: 'sizes', q: q.get('q') ?? undefined, tab: q.get('tab') ?? undefined }
   if (a === 'machine' && b === 'new') return { name: 'machineEdit' }
@@ -84,7 +84,7 @@ function parse(hash: string): Route {
   if (a === 'dupes') return { name: 'dupes' }
   if (a === 'photowalk') return { name: 'photowalk', retake: q.get('retake') === '1', cage: q.get('cage') ?? undefined, loc: q.get('loc') ?? undefined }
   if (a === 'photocheck') return { name: 'photocheck' }
-  if (a === 'due') return { name: 'due', days: Number(q.get('days')) || undefined, crit: q.get('crit') === '1' }
+  if (a === 'due') return { name: 'due', days: Number(q.get('days')) || undefined, crit: q.get('crit') === '1', ghost: q.get('ghost') === '1' }
   if (a === 'changes') return { name: 'changes' }
   if (a === 'measure') return { name: 'measure' }
   if (a === 'share') return { name: 'share' }
@@ -92,7 +92,7 @@ function parse(hash: string): Route {
   if (a === 'todo') return { name: 'todo', partId: q.get('part') ?? undefined }
   if (a === 'vendors') return { name: 'vendors' }
   if (a === 'vendor' && b) return { name: 'vendor', name2: b }
-  if (a === 'shelf' && b && c !== undefined) return { name: 'shelf', cage: b, loc: c }
+  if (a === 'shelf' && b && c !== undefined) return { name: 'shelf', cage: b, loc: c, count: q.get('count') === 'voice' }
   if (a === 'count' && b && c === 'done') return { name: 'runSummary', id: b }
   if (a === 'count' && b && c === 'loc' && d !== undefined) return { name: 'loc', id: b, loc: d }
   if (a === 'count' && b) return { name: 'run', id: b }

@@ -4,7 +4,9 @@ import { Icon, Thumb } from '../components/Thumb'
 import { db, type Part } from '../lib/db'
 import { findSimilar, indexPhotos, loadEmbedder, type Match } from '../lib/embed'
 import { handOff } from '../lib/fillPhoto'
+import { linkParts, unlink } from '../lib/machines'
 import { back, go } from '../lib/router'
+import { toast } from '../lib/toast'
 import { cageName, useSettings } from '../lib/settings'
 
 type State = 'loading' | 'indexing' | 'ready' | 'comparing' | 'results' | 'error'
@@ -13,7 +15,9 @@ type State = 'loading' | 'indexing' | 'ready' | 'comparing' | 'results' | 'error
 const strength = (s: number) => (s >= 0.8 ? 'Strong match' : s >= 0.6 ? 'Possible' : 'Weak')
 
 /** Find a part by its look: photograph it and see the parts whose photos are most alike. */
-export function FindPhoto() {
+/** With `machine`: build that machine's spares list by photographing its parts one after another (a kit laid out on
+ *  the bench): each photo shows the closest parts, and one tap adds the right one. */
+export function FindPhoto({ machine }: { machine?: string } = {}) {
   const settings = useSettings()
   const [state, setState] = useState<State>('loading')
   const [progress, setProgress] = useState<[number, number]>([0, 0])
@@ -23,6 +27,19 @@ export function FindPhoto() {
   const camRef = useRef<HTMLInputElement>(null)
   const galRef = useRef<HTMLInputElement>(null)
   const withPhotos = useLiveQuery(() => db.parts.filter((p) => p.hasPhoto).count(), [])
+  const kit = useLiveQuery(async () => {
+    if (!machine) return undefined
+    const m = await db.machines.get(machine)
+    return m && { name: m.name, linked: new Set((await db.partMachines.where('machineId').equals(machine).toArray()).map((l) => l.partId)) }
+  }, [machine])
+  const [added, setAdded] = useState(0)
+  const addToKit = async (p: Part) => {
+    if (!machine) return
+    await linkParts(machine, [p.id])
+    setAdded((n) => n + 1)
+    toast(`${p.partNumber || 'Part'} added to ${kit?.name ?? 'the machine'}`, { label: 'Undo', run: () => { void unlink(p.id, machine); setAdded((n) => n - 1) } }, 6000)
+    camRef.current?.click()
+  }
 
   useEffect(() => {
     let stop = false
@@ -63,10 +80,10 @@ export function FindPhoto() {
   return (
     <div className="screen">
       <header className="topbar">
-        <button className="icon-btn" onClick={() => back('/scan')} aria-label="Back"><Icon name="back" /></button>
+        <button className="icon-btn" onClick={() => back(machine ? `/machine/${machine}` : '/scan')} aria-label="Back"><Icon name="back" /></button>
         <div className="title-stack">
-          <h1>Find by photo</h1>
-          <span>Compares with your {withPhotos ?? '…'} part photo{withPhotos === 1 ? '' : 's'}</span>
+          <h1>{kit ? `Add to ${kit.name} by photo` : 'Find by photo'}</h1>
+          <span>{kit ? `${added} added this time · photo each part in turn` : `Compares with your ${withPhotos ?? '…'} part photo${withPhotos === 1 ? '' : 's'}`}</span>
         </div>
       </header>
 
@@ -92,6 +109,7 @@ export function FindPhoto() {
           <ul className="list">
             {shown.map((r) => (
               <li key={r.partId}>
+                <div className={kit ? 'kit-row' : undefined}>
                 <button className="row" onClick={() => go(`/part/${r.partId}`)}>
                   <Thumb partId={r.partId} hasPhoto={r.part.hasPhoto} />
                   <div className="row-main">
@@ -105,11 +123,15 @@ export function FindPhoto() {
                   </div>
                   <div className="row-qty"><strong>{r.part.quantity}</strong><span>{r.part.uom}</span></div>
                 </button>
+                {kit && (kit.linked.has(r.partId)
+                  ? <span className="kit-have small muted">On it</span>
+                  : <button className="btn small primary kit-add" onClick={() => addToKit(r.part)} aria-label={`Add ${r.part.partNumber || r.part.description} to ${kit.name}`}>Add</button>)}
+                </div>
               </li>
             ))}
           </ul>
           <p className="muted small pad">Matches go by how the part looks, so similar-looking parts (two sizes of the same bearing) can rank close. Check the part # before you use it.</p>
-          <button className="btn wide" onClick={() => { handOff(photoRef.current!); go('/new?fill=1') }}>
+          <button className="btn wide" onClick={() => { handOff(photoRef.current!); go(machine ? `/new?fill=1&machine=${encodeURIComponent(machine)}` : '/new?fill=1') }}>
             <Icon name="plus" size={18} /> Not here: add as a new part with this photo
           </button>
         </>
@@ -124,7 +146,7 @@ export function FindPhoto() {
       {state === 'ready' && !preview && (
         <div className="empty">
           <Icon name="camera" size={44} />
-          <p>Photograph the part on its own, filling most of the frame.</p>
+          <p>{kit ? 'Lay the machine’s parts out, then photograph them one at a time, each filling most of the frame. Tap Add on the right match; the camera opens for the next.' : 'Photograph the part on its own, filling most of the frame.'}</p>
           <p className="muted small">Works best when your parts have photos. Clean-up → No photo → Photo walk adds them quickly.</p>
         </div>
       )}

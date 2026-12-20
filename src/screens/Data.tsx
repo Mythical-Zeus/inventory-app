@@ -304,6 +304,7 @@ export function Data() {
         </button>
         <BackupCheckButton disabled={!!busy} />
         <button className="link center" onClick={() => go('/drill')}>Backup check-up (password and newest backup)…</button>
+        <button className="link center" onClick={async () => { const { recoveryPdf } = await import('../lib/recovery'); await shareOrDownload(await recoveryPdf(s), `recovery-page-${stamp()}.pdf`, 'Recovery page') }}>Print a recovery page (if this phone is lost)…</button>
         <div className="muted small center">Last backup: {when(s.lastBackupAt)}</div>
         <input ref={zipInput} type="file" accept=".zip,.locked,application/zip,application/octet-stream" hidden onChange={(e) => { pickZip(e.target.files?.[0]); e.target.value = '' }} />
         <BackupPasswordRow />

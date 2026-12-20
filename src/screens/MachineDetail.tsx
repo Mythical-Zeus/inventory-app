@@ -116,6 +116,7 @@ export function MachineDetail({ id }: { id: string }) {
       <div className="row-btns wrap machine-tools">
         <button className="btn" disabled={sheetBusy} onClick={printSheet}><Icon name="file" size={18} /> {sheetBusy ? 'Making…' : 'Spares sheet'}</button>
         <button className="btn" onClick={() => setManual(true)}><Icon name="upload" size={18} /> From a manual…</button>
+        <button className="btn" onClick={() => go(`/findphoto?machine=${encodeURIComponent(id)}`)}><Icon name="camera" size={18} /> By photo…</button>
       </div>
 
       {rows.length > 0 && (

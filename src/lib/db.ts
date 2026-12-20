@@ -171,6 +171,8 @@ export interface PartDoc {
   createdAt: number
   /** Words read from the PDF (for search). */
   words?: string
+  /** The words came from OCR of a scan or photo (may have misreadings). */
+  ocr?: boolean
 }
 
 export interface MachineMedia {

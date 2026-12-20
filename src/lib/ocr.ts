@@ -133,3 +133,72 @@ export async function readBoxes(image: HTMLCanvasElement): Promise<BoxWord[][]> 
       }
   return lines
 }
+
+/** Black-and-white copy of a page: pen and print stay, light grey (a sheet's count boxes) drops out. */
+export function inkOnly(src: HTMLCanvasElement, cut = 120): HTMLCanvasElement {
+  const c = document.createElement('canvas')
+  c.width = src.width; c.height = src.height
+  const g = c.getContext('2d', { willReadFrequently: true })!
+  g.drawImage(src, 0, 0)
+  const img = g.getImageData(0, 0, c.width, c.height), d = img.data
+  for (let i = 0; i < d.length; i += 4) { const v = d[i] < cut ? 0 : 255; d[i] = d[i + 1] = d[i + 2] = v }
+  g.putImageData(img, 0, 0)
+  return c
+}
+
+/** Reads only digits inside each rectangle of a page (a count sheet's boxes). A rectangle split into `cells` is read
+ *  a box at a time (one handwritten digit each); empty boxes are skipped without asking OCR. */
+export async function readDigits(page: HTMLCanvasElement, rects: { x0: number; y0: number; x1: number; y1: number; cells?: number }[], onRow?: (n: number) => void): Promise<string[]> {
+  const [w, { PSM }] = await Promise.all([getOcrWorker(), import('tesseract.js')])
+  const g = page.getContext('2d', { willReadFrequently: true })!
+  const clip = (x0: number, y0: number, x1: number, y1: number) => {
+    const left = Math.max(0, Math.round(x0)), top = Math.max(0, Math.round(y0))
+    return { left, top, width: Math.max(0, Math.min(page.width - left, Math.round(x1 - x0))), height: Math.max(0, Math.min(page.height - top, Math.round(y1 - y0))) }
+  }
+  const inked = (r: { left: number; top: number; width: number; height: number }) => {
+    if (r.width < 6 || r.height < 6) return false
+    const px = g.getImageData(r.left, r.top, r.width, r.height).data
+    let ink = 0
+    for (let k = 0; k < px.length; k += 4) if (px[k] < 128) ink++
+    return ink > (r.width * r.height) / 150
+  }
+  const out: string[] = []
+  let mode: unknown
+  // One box holds one digit (a decimal point gets a box of its own only rarely: then the line is typed in).
+  const setMode = async (m: unknown) => { if (m !== mode) { mode = m; await w.setParameters({ tessedit_pageseg_mode: m as typeof PSM.SINGLE_LINE, tessedit_char_whitelist: m === PSM.SINGLE_LINE ? '0123456789.' : '0123456789' }) } }
+  try {
+    for (const [i, r] of rects.entries()) {
+      onRow?.(i)
+      if (!r.cells) {
+        const box = clip(r.x0, r.y0, r.x1, r.y1)
+        if (!inked(box)) { out.push(''); continue }
+        await setMode(PSM.SINGLE_LINE)
+        out.push((await w.recognize(page, { rectangle: box })).data.text.replace(/\s+/g, ''))
+        continue
+      }
+      const cw = (r.x1 - r.x0) / r.cells
+      let text = ''
+      for (let k = 0; k < r.cells; k++) {
+        // A little wider than the box: handwriting spills over the lines.
+        const box = clip(r.x0 + k * cw - cw * 0.08, r.y0, r.x0 + (k + 1) * cw + cw * 0.08, r.y1)
+        const inner = clip(r.x0 + k * cw + cw * 0.15, r.y0 + (r.y1 - r.y0) * 0.12, r.x0 + (k + 1) * cw - cw * 0.15, r.y1 - (r.y1 - r.y0) * 0.12)
+        if (!inked(inner)) continue
+        // OCR reads a lone digit far better with white space around it.
+        const cell = document.createElement('canvas'), pad = Math.round(box.height * 0.4)
+        cell.width = box.width + pad * 2; cell.height = box.height + pad * 2
+        const cg = cell.getContext('2d')!
+        cg.fillStyle = '#fff'; cg.fillRect(0, 0, cell.width, cell.height)
+        cg.drawImage(page, box.left, box.top, box.width, box.height, pad, pad, box.width, box.height)
+        await setMode(PSM.SINGLE_CHAR)
+        let t = (await w.recognize(cell)).data.text.replace(/\s+/g, '')
+        if (!t) { await setMode(PSM.SINGLE_WORD); t = (await w.recognize(cell)).data.text.replace(/\s+/g, '') }
+        // Ink that reads as nothing is marked, never dropped: "1?5" must not become 15.
+        text += t ? t.slice(0, 1) : '?'
+      }
+      out.push(text)
+    }
+  } finally {
+    await w.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT, tessedit_char_whitelist: '' })
+  }
+  return out
+}

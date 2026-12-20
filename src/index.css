@@ -1286,3 +1286,21 @@ body { overflow-wrap: break-word; }
 .sheet-read-list .row-main { flex: 1; min-width: 0; }
 .sheet-read-list .row-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sheet-read-num { width: 84px; flex: none; text-align: right; font-size: 1.1rem; }
+.standin-ask { display: flex; flex-direction: column; gap: 8px; border: 1px solid var(--border); margin-bottom: 14px; }
+.standin-ask-head { display: flex; gap: 10px; align-items: center; }
+.standin-ideas { list-style: none; margin: 0; padding: 0; }
+.standin-ideas li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--border); }
+.standin-ideas .standin-go { flex: 1; min-width: 0; text-align: left; }
+.standin-ideas .btn.small { min-height: 40px; }
+
+/* Glove mode: the small × and tick boxes become really bigger, not only their invisible tap area. */
+:root[data-glove='1'] .machine-chip .x, :root[data-glove='1'] .box-code .x { width: 40px; height: 40px; }
+:root[data-glove='1'] button.checkbox, :root[data-glove='1'] .mini-list .nm-item .checkbox { width: 40px; height: 40px; }
+:root[data-glove='1'] .check-line input[type='checkbox'], :root[data-glove='1'] .sheet-read-list input[type='checkbox'] { width: 30px; height: 30px; }
+:root[data-glove='1'] .standin-box .icon-btn.small, :root[data-glove='1'] .doc-row .icon-btn.small { width: 48px; height: 48px; }
+.more-search { margin: 4px 16px 8px; }
+.share-item { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 10px 16px; }
+.share-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+.shelf-check.same { border-left: 4px solid var(--ok); }
+.shelf-check.some { border-left: 4px solid var(--warn, #d9a400); }
+.shelf-check.changed { border-left: 4px solid var(--danger, #e5484d); }

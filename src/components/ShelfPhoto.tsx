@@ -2,6 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { db, shelfKey, type Cage } from '../lib/db'
 import { processPhoto } from '../lib/image'
+import { comparePhotos, type Verdict } from '../lib/shelfCompare'
 import { toast } from '../lib/toast'
 import { Icon, useBlobUrl } from './Thumb'
 
@@ -19,6 +20,7 @@ export function ShelfPhoto({ cage, loc, compact }: { cage: Cage; loc: string; co
   const [full, setFull] = useState(false)
   const [busy, setBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const [check, setCheck] = useState<{ verdict: Verdict; score: number; since: number; key: string }>()
 
   const take = async (f?: File) => {
     if (!f) return
@@ -26,6 +28,8 @@ export function ShelfPhoto({ cage, loc, compact }: { cage: Cage; loc: string; co
     try {
       const old = await db.shelfPhotos.get(key)
       const { full, thumb } = await processPhoto(f)
+      // With an older photo, say whether the shelf looks the same (a hint for counting, not a count).
+      if (old) { try { setCheck({ ...(await comparePhotos(old.full, full)), since: old.at, key }) } catch { setCheck(undefined) } }
       await db.shelfPhotos.put({ key, cage, loc: loc.trim(), full, thumb, at: Date.now() })
       toast(old ? 'Shelf photo replaced' : 'Shelf photo saved', old ? { label: 'Undo', run: () => db.shelfPhotos.put(old) } : undefined, 7000)
     } finally {
@@ -39,7 +43,7 @@ export function ShelfPhoto({ cage, loc, compact }: { cage: Cage; loc: string; co
     if (old) toast('Shelf photo deleted', { label: 'Undo', run: () => db.shelfPhotos.put(old) }, 7000)
   }
 
-  const input = <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden onChange={(e) => { take(e.target.files?.[0]); e.target.value = '' }} />
+  const input = <input ref={fileRef} type="file" accept="image/*" capture="environment" hidden aria-label="Shelf photo file" onChange={(e) => { take(e.target.files?.[0]); e.target.value = '' }} />
   if (photo === null) return null
 
   if (!photo) {
@@ -53,8 +57,21 @@ export function ShelfPhoto({ cage, loc, compact }: { cage: Cage; loc: string; co
     )
   }
 
+  const when = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  // Only for this shelf: Next/Previous keep this screen and change the shelf.
+  const hint = check?.key === key && (
+    <div className={`hint-bar shelf-check ${check.verdict}`} role="status">
+      {check.verdict === 'same' ? <><strong>Looks the same as on {when(check.since)}.</strong> If nothing was taken or put back, the <strong>looks right</strong> button below counts the parts not counted yet as on record.</>
+        : check.verdict === 'some' ? <><strong>Some changes since {when(check.since)}.</strong> Count the parts that look different; the rest may match.</>
+          : <><strong>Looks different from {when(check.since)}.</strong> Count every part on this shelf.</>}
+      <span className="muted small block">A rough photo check ({Math.round(Math.max(0, check.score) * 100)}% alike): light and angle change it too.</span>
+    </div>
+  )
+
   return (
     <>
+      {compact && <button className="link shelf-photo-add small shelf-check-btn" onClick={() => fileRef.current?.click()} disabled={busy}><Icon name="camera" size={16} /> {busy ? 'Comparing…' : 'Has it changed? Take a photo'}</button>}
+      {hint}
       <button className={`shelf-photo ${compact ? 'compact' : ''}`} onClick={() => setFull(true)} aria-label="View shelf photo">
         {thumbUrl && <img src={compact ? thumbUrl : fullUrl ?? thumbUrl} alt="" />}
         <span className="shelf-photo-cap"><Icon name="camera" size={14} /> Shelf photo · {ago(photo.at)}</span>

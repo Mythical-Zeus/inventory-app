@@ -18,8 +18,8 @@ export function PartDocs({ part }: { part: Part }) {
     for (const f of Array.from(files ?? [])) {
       setBusy(`Adding ${f.name}…`)
       try {
-        const r = await addPartDoc(part.id, f, (n, of) => setBusy(`Reading ${f.name}: page ${n} of ${of}…`))
-        toast(r.scanned ? `${f.name} added (a scan: its words can’t be searched)` : r.words ? `${f.name} added · its words are searchable` : `${f.name} added`)
+        const r = await addPartDoc(part.id, f, (n, of, scan) => setBusy(`${scan ? 'Reading scanned' : 'Reading'} ${f.name}: page ${n} of ${of}…`))
+        toast(r.scanned ? (r.words ? `${f.name} added · read by OCR, its words are searchable` : `${f.name} added (its words couldn’t be read)`) : r.words ? `${f.name} added · its words are searchable` : `${f.name} added`)
       } catch (e) { toast(`Couldn’t add ${f.name}: ${(e as Error).message}`) }
     }
     setBusy('')
@@ -39,7 +39,7 @@ export function PartDocs({ part }: { part: Part }) {
                 <Icon name="file" />
                 <div className="row-main">
                   <div className="row-title">{d.name}</div>
-                  <div className="row-sub">{(d.type.split('/')[1] ?? 'file').toUpperCase()} · {fileSize(d.size)}{d.words ? ' · searchable' : ''}</div>
+                  <div className="row-sub">{(d.type.split('/')[1] ?? 'file').toUpperCase()} · {fileSize(d.size)}{d.words ? (d.ocr ? ' · searchable (read by OCR)' : ' · searchable') : ''}</div>
                 </div>
               </button>
               <button className="icon-btn small" onClick={async () => { if (!(await shareMedia(asMedia(d)))) toast("Can't share files on this device") }} aria-label={`Share ${d.name}`}><Icon name="share" size={18} /></button>

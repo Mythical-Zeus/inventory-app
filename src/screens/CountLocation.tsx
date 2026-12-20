@@ -1,7 +1,7 @@
 import { ping } from '../lib/feedback'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
-import { heard, listen, voiceSupported } from '../lib/voice'
+import { heard, listen, speak, speechSupported, stopSpeaking, voiceSupported } from '../lib/voice'
 import { toast } from '../lib/toast'
 import { Icon, Thumb } from '../components/Thumb'
 import { BoxSheet } from '../components/BoxSheet'
@@ -19,6 +19,9 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   const [voice, setVoice] = useState(() => sessionStorage.getItem('inv.voice') === '1' && voiceSupported())
   const [vState, setVState] = useState<'listening' | 'stopped' | 'denied' | 'error'>('stopped')
   const [lastHeard, setLastHeard] = useState('')
+  // Hands-free: the phone reads each part out, so eyes stay on the shelf.
+  const [talk, setTalk] = useState(() => localStorage.getItem('inv.voiceSpeak') !== '0' && speechSupported())
+  useEffect(() => { localStorage.setItem('inv.voiceSpeak', talk ? '1' : '0'); if (!talk) stopSpeaking() }, [talk])
   const [skipped, setSkipped] = useState<string[]>([])
   const history = useRef<string[]>([])
   // Parts whose first count was off: the first number, waiting for a second count.
@@ -64,8 +67,8 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   const parts0 = data?.run ? data.parts : undefined
   const current = parts0?.find((p) => !data!.byPart!.has(p.id) && !skipped.includes(p.id))
     ?? parts0?.find((p) => !data!.byPart!.has(p.id))
-  const live = useRef({ current, data, submit: (async () => 'saved') as (p: Part, n: number) => Promise<'saved' | 'recount'>, blind: false })
-  live.current = { current, data, submit: (p, n) => submit(p, n), blind: settings.blindCount }
+  const live = useRef({ current, data, submit: (async () => 'saved') as (p: Part, n: number) => Promise<'saved' | 'recount'>, blind: false, talk: false })
+  live.current = { current, data, submit: (p, n) => submit(p, n), blind: settings.blindCount, talk }
 
   useEffect(() => {
     if (!voice) return
@@ -91,7 +94,7 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
       if (h.kind === 'same' && live.current.blind) { setLastHeard('!Blind count: say the number'); return }
       const n = h.kind === 'same' ? (data.byPart.get(current.id)?.expected ?? current.quantity) : h.n
       live.current.submit(current, n).then((r) => {
-        if (r === 'recount') { setLastHeard(`!Heard “${alts[0]}”: doesn't match. Count again.`); return }
+        if (r === 'recount') { setLastHeard(`!Heard “${alts[0]}”: doesn't match. Count again.`); if (live.current.talk) speak('That’s off. Count again.'); return }
         history.current.push(current.id)
         setSkipped((s) => s.filter((x) => x !== current.id))
         navigator.vibrate?.(live.current.blind || n === current.quantity ? 30 : [30, 60, 30])
@@ -112,6 +115,16 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   useEffect(() => {
     if (voice && current) document.getElementById('cr-' + current.id)?.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }, [voice, current?.id])
+
+  // Say the part to count next (what it is first: that's what you look for on the shelf), or that the shelf is done.
+  const shelfDone = !!data?.run && !current
+  useEffect(() => {
+    if (!voice || !talk || !data?.run) return
+    if (current) speak(`${current.description ? current.description.split(',').slice(0, 2).map((w) => w.trim()).join(', ') : ''}. ${current.partNumber}`.replace(/^\. /, ''))
+    else speak(data.nextLoc ? 'Shelf done. Say next.' : 'All counted.')
+  }, [voice, talk, current?.id, shelfDone]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => stopSpeaking(), [])
+  useEffect(() => { if (!voice) stopSpeaking() }, [voice])
 
   if (!data) return <div className="screen" />
   if (!data.run) return <div className="screen"><div className="empty"><p>Count not found.</p></div></div>
@@ -153,6 +166,7 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
       {voice && (
         <div className="voice-bar" role="status">
           <span className={`voice-dot ${vState === 'listening' ? 'on' : ''}`} />
+          {speechSupported() && <button className={`icon-btn small ${talk ? 'mic-on' : ''}`} onClick={() => setTalk(!talk)} aria-pressed={talk} aria-label={talk ? 'Stop reading parts aloud' : 'Read parts aloud'}><Icon name="speaker" size={20} /></button>}
           <div className="voice-text">
             <strong>{current ? `Say the count for ${current.partNumber || 'this part'}` : nextLoc ? 'Shelf done. Say “next”.' : 'All counted. Say “next” to finish.'}</strong>
             <span className="muted small block">{lastHeard ? (lastHeard.startsWith('!') ? lastHeard.slice(1) : `Heard: “${lastHeard}”`) : '“same” = matches · “skip” · “undo” · “next” · “stop”'}</span>

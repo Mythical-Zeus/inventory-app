@@ -132,7 +132,10 @@ export function listen(
       for (let i = e.resultIndex; i < e.results.length; i++) {
         const r = e.results[i]
         if (!r.isFinal) continue
-        onPhrase(Array.from(r, (a) => a.transcript))
+        const alts = Array.from(r, (a) => a.transcript)
+        // The phone's own voice (reading a part out) must not be taken as a count.
+        if (isEcho(alts)) continue
+        onPhrase(alts)
       }
     }
     rec.onerror = (e) => {
@@ -149,6 +152,49 @@ export function listen(
   begin()
   return () => { active = false; try { rec?.abort() } catch { /* already stopped */ } }
 }
+
+// --- Reading parts aloud while counting by voice ---
+
+let quietUntil = 0
+let lastSaid = { at: 0, numbers: new Set<number>() }
+let dropped: number | undefined
+
+/** Heard while (or just after) the phone was speaking, or a number the phone itself just said: an echo, ignored.
+ *  A count can be the same as a number in the part read out ("6205-2RS", then "2"): said a second time, it counts. */
+export function isEcho(alternatives: string[], now = Date.now()): boolean {
+  if (now < quietUntil) return true
+  const h = heard(alternatives)
+  if (now - lastSaid.at > 2500 || h?.kind !== 'num' || !lastSaid.numbers.has(h.n)) { dropped = undefined; return false }
+  if (dropped === h.n) { dropped = undefined; return false }
+  dropped = h.n
+  return true
+}
+
+/** What the phone just said, and when it finished: its numbers are not taken as counts for a moment. */
+export function noteSaid(text: string, endedAt: number): void {
+  const numbers = new Set<number>()
+  for (const m of text.matchAll(/\d+(?:\.\d+)?/g)) numbers.add(Number(m[0]))
+  lastSaid = { at: endedAt, numbers }
+  dropped = undefined
+}
+
+export const speechSupported = () => typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined'
+
+/** Says a short prompt ("Bearing, ball. Shelf C-02."). Listening ignores what is heard until it ends. */
+export function speak(text: string): void {
+  if (!speechSupported() || !text.trim()) return
+  speechSynthesis.cancel()
+  const u = new SpeechSynthesisUtterance(text)
+  u.lang = navigator.language || 'en-US'
+  u.rate = 1.05
+  // Until it ends (or a fair guess at how long it takes, if the end is never reported).
+  quietUntil = Date.now() + 600 + text.length * 70
+  noteSaid(text, quietUntil)
+  u.onend = () => { quietUntil = Date.now() + 350; lastSaid = { ...lastSaid, at: Date.now() } }
+  u.onerror = () => { quietUntil = Date.now() }
+  speechSynthesis.speak(u)
+}
+export const stopSpeaking = () => { if (speechSupported()) speechSynthesis.cancel(); quietUntil = 0 }
 
 /** Listens for one phrase (for search). Shows words as they come; ends after a pause. Returns a cancel function. */
 export function listenOnce(

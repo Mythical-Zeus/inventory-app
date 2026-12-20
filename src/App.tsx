@@ -47,6 +47,8 @@ const More = later(() => import('./screens/More'), 'More')
 const Todo = later(() => import('./screens/Todo'), 'Todo')
 const Changes = later(() => import('./screens/Changes'), 'Changes')
 const Measure = later(() => import('./screens/Measure'), 'Measure')
+const Drill = later(() => import('./screens/Drill'), 'Drill')
+const ShareIn = later(() => import('./screens/ShareIn'), 'ShareIn')
 const VendorDetail = later(() => import('./screens/Vendors'), 'VendorDetail')
 const Vendors = later(() => import('./screens/Vendors'), 'Vendors')
 const PartEdit = later(() => import('./screens/PartEdit'), 'PartEdit')
@@ -157,6 +159,10 @@ function Screen() {
       return <More />
     case 'measure':
       return <Measure />
+    case 'share':
+      return <ShareIn />
+    case 'drill':
+      return <Drill />
     case 'changes':
       return <Changes />
     case 'todo':

@@ -58,3 +58,28 @@ export async function unlinkStandIn(a: string, b: string): Promise<void> {
 
 /** Is `p` listed right under `prev` because `prev` is out and `p` can stand in for it? (for the row tag) */
 export const standsInFor = (prev: Part | undefined, p: Part) => !!prev && prev.id !== p.id && prev.quantity <= 0 && !!prev.standIns?.includes(p.id)
+
+export interface StandInIdea { part: Part; why: string; exact: boolean }
+
+/** Parts that may stand in for this one: the same size by its code (any brand; same seals first), or listed under
+ *  each other's numbers. Only suggestions: the user links the ones that really fit. */
+export function suggestStandIns(part: Part, all: Part[], decode: (p: Part) => { key: string; variant?: string; code: string } | undefined): StandInIdea[] {
+  const linked = new Set([part.id, ...(part.standIns ?? []), part.replacedBy ?? ''])
+  const d = decode(part)
+  const nums = (p: Part) => [p.partNumber, p.mfrPartNumber, ...splitNums(p.altNumbers)].map(numKey).filter((k) => k.length >= 4)
+  const mine = new Set(nums(part))
+  const out: StandInIdea[] = []
+  for (const o of all) {
+    if (linked.has(o.id) || o.obsolete || o.replacedBy) continue
+    const od = d && decode(o)
+    if (d && od && od.key === d.key) {
+      const exact = (od.variant ?? '') === (d.variant ?? '')
+      out.push({ part: o, exact, why: exact ? `Same size and type (${od.code})` : `Same size, ${od.variant || 'open'} not ${d.variant || 'open'} (${od.code})` })
+      continue
+    }
+    if (nums(o).some((k) => mine.has(k))) out.push({ part: o, exact: true, why: 'Listed under the same number' })
+  }
+  return out.sort((a, b) => Number(b.exact) - Number(a.exact) || Number(b.part.quantity > 0) - Number(a.part.quantity > 0) || b.part.quantity - a.part.quantity).slice(0, 5)
+}
+const numKey = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, '')
+const splitNums = (s: string | undefined) => (s ?? '').split(/[;,\n]+/)

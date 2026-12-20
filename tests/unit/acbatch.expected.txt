@@ -1,0 +1,15 @@
+code: {"id":"K7HA","page":2,"pages":3} undefined
+known: {"id":"K7HA","page":1,"pages":1,"known":true} lost: 0 header: true
+   A 4 box 650-830 x 145-178 cells 5
+   B - box 650-830 x 181-214 cells 5
+   C - box 650-830 x 253-286 cells 5
+   D 7 box 650-830 x 289-322 cells 5
+no record: A=4 C=- D=7 | box: false
+ideas: SKF(Same size and type (6205-2RSH)) | XREF(Same size and type (6205-2RS)) | NTN(Same size and type (6205-LLU)) | ZZ(Same size, ZZ not 2RS (6205ZZ))
+height: 0.950 1 1 1
+snap: {"x":119,"y":50} {"x":60,"y":50} {"x":120,"y":50}
+shelf shifted: 1.00 same
+shelf half gone: 0.68 changed
+shelf other: 0.02 changed
+echo: false false
+echo after part read out: said 2: true said 2 again: false 3: false later 2: false

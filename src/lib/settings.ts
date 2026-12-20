@@ -26,6 +26,8 @@ export interface Settings {
   lastExportAt?: number
   listSort: 'pn' | 'shelf' | 'qty' | 'recent'
   backupNagUntil?: number
+  /** Last backup check-up (password remembered, newest backup opens); asked for twice a year. */
+  drillAt?: number
   /** Label print nudge in inches (+ = right / down). */
   labelDx: number
   labelDy: number

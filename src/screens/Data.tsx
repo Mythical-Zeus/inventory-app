@@ -303,6 +303,7 @@ export function Data() {
           Restore from backup…
         </button>
         <BackupCheckButton disabled={!!busy} />
+        <button className="link center" onClick={() => go('/drill')}>Backup check-up (password and newest backup)…</button>
         <div className="muted small center">Last backup: {when(s.lastBackupAt)}</div>
         <input ref={zipInput} type="file" accept=".zip,.locked,application/zip,application/octet-stream" hidden onChange={(e) => { pickZip(e.target.files?.[0]); e.target.value = '' }} />
         <BackupPasswordRow />

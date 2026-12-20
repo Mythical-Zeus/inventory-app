@@ -1,0 +1,1693 @@
+[
+ {
+  "mode": "dark",
+  "r": "#/share",
+  "h1": "Shared to the app",
+  "file": "dark-share.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/drill",
+  "h1": "Backup check-up",
+  "file": "dark-drill.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/",
+  "h1": "Home",
+  "file": "dark-home.png",
+  "flags": [
+   "under tab bar 73px"
+  ]
+ },
+ {
+  "mode": "dark",
+  "r": "#/parts",
+  "h1": "Parts",
+  "file": "dark-parts.png",
+  "flags": [
+   "clipped: button.link \"Cage 1 · A-01\"; button.link \"Cage 1 · A-04\"; button.link \"Cage 1 · A-07\"; button.link \"Cage 1 · B-02\"",
+   "under tab bar 73px"
+  ]
+ },
+ {
+  "mode": "dark",
+  "r": "#/part/P0001",
+  "h1": "A201-2RS",
+  "file": "dark-part_P0001.png",
+  "flags": [
+   "clipped: button.x \"Unlink 012345678905\"",
+   "small taps (1): button.pn-copy \"Copy A201-2RS\" 107×31"
+  ]
+ },
+ {
+  "mode": "dark",
+  "r": "#/part/P0007",
+  "h1": "GR-207-2RS",
+  "file": "dark-part_P0007.png",
+  "flags": [
+   "small taps (1): button.pn-copy \"Copy GR-207-2RS\" 134×31"
+  ]
+ },
+ {
+  "mode": "dark",
+  "r": "#/edit/P0001",
+  "h1": "Edit part",
+  "file": "dark-edit_P0001.png",
+  "flags": [
+   "clipped: button.x \"Remove Boiler #2\""
+  ]
+ },
+ {
+  "mode": "dark",
+  "r": "#/new",
+  "h1": "New part",
+  "file": "dark-new.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/equipment",
+  "h1": "Equipment",
+  "file": "dark-equipment.png",
+  "flags": [
+   "under tab bar 73px"
+  ]
+ },
+ {
+  "mode": "dark",
+  "r": "#/machine/M1",
+  "h1": "Mixer 3 — Ross double planetary, 50 gallon",
+  "file": "dark-machine_M1.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/machine/M1/edit",
+  "h1": "Edit machine",
+  "file": "dark-machine_M1_edit.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/count",
+  "h1": "Cycle count",
+  "file": "dark-count.png",
+  "flags": [
+   "under tab bar 73px"
+  ]
+ },
+ {
+  "mode": "dark",
+  "r": "#/count/R1",
+  "h1": "Cage 2",
+  "file": "dark-count_R1.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/count/R1/loc/A-01",
+  "h1": "A-01",
+  "file": "dark-count_R1_loc_A-01.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/more",
+  "h1": "More",
+  "file": "dark-more.png",
+  "flags": [
+   "under tab bar 73px"
+  ]
+ },
+ {
+  "mode": "dark",
+  "r": "#/changes",
+  "h1": "This week’s changes",
+  "file": "dark-changes.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/labels",
+  "h1": "Labels",
+  "file": "dark-labels.png",
+  "flags": [
+   "under tab bar 73px"
+  ]
+ },
+ {
+  "mode": "dark",
+  "r": "#/todo",
+  "h1": "To-do",
+  "file": "dark-todo.png",
+  "flags": [
+   "clipped: button.checkbox.big \"Mark done\"; button.todo-part \"100-C204-2RS\""
+  ]
+ },
+ {
+  "mode": "dark",
+  "r": "#/putaway",
+  "h1": "Put away",
+  "file": "dark-putaway.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/cleanup",
+  "h1": "Clean-up",
+  "file": "dark-cleanup.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/sizes",
+  "h1": "Size lookup",
+  "file": "dark-sizes.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/sizes?tab=size",
+  "h1": "Size lookup",
+  "file": "dark-sizes_tab_size.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/sizes?tab=thread",
+  "h1": "Size lookup",
+  "file": "dark-sizes_tab_thread.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/sizes?tab=fit",
+  "h1": "Size lookup",
+  "file": "dark-sizes_tab_fit.png",
+  "flags": [
+   "clipped: button.link \"5/16-24\"; button.link \"5/16-24\"; button.link \"3/8-24\"; button.link \"3/8-24\""
+  ]
+ },
+ {
+  "mode": "dark",
+  "r": "#/sizes?tab=grade",
+  "h1": "Size lookup",
+  "file": "dark-sizes_tab_grade.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/shop",
+  "h1": "Shop tables",
+  "file": "dark-shop.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/shop?tab=drive",
+  "h1": "Shop tables",
+  "file": "dark-shop_tab_drive.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/shop?tab=hose",
+  "h1": "Shop tables",
+  "file": "dark-shop_tab_hose.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/shop?tab=motor",
+  "h1": "Shop tables",
+  "file": "dark-shop_tab_motor.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/shop?tab=wire",
+  "h1": "Shop tables",
+  "file": "dark-shop_tab_wire.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/shop?tab=flange",
+  "h1": "Shop tables",
+  "file": "dark-shop_tab_flange.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/shop?tab=fuse",
+  "h1": "Shop tables",
+  "file": "dark-shop_tab_fuse.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/shop?tab=torque",
+  "h1": "Shop tables",
+  "file": "dark-shop_tab_torque.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/lube",
+  "h1": "Lube chart",
+  "file": "dark-lube.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/converter",
+  "h1": "Converter",
+  "file": "dark-converter.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/shelflife",
+  "h1": "Shelf life",
+  "file": "dark-shelflife.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/vendors",
+  "h1": "Vendors",
+  "file": "dark-vendors.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/vendor/Motion",
+  "h1": "Motion",
+  "file": "dark-vendor_Motion.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/data",
+  "h1": "Import & export",
+  "file": "dark-data.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/settings",
+  "h1": "Settings",
+  "file": "dark-settings.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/trash",
+  "h1": "Trash",
+  "file": "dark-trash.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/inbox",
+  "h1": "Photo inbox",
+  "file": "dark-inbox.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/compare?a=P0001&b=P0002",
+  "h1": "Compare",
+  "file": "dark-compare_a_P0001_b_P0002.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/dupes",
+  "h1": "Possible duplicates",
+  "file": "dark-dupes.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/photocheck",
+  "h1": "Photo check",
+  "file": "dark-photocheck.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/due",
+  "h1": "Due for count",
+  "file": "dark-due.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/shelf/1/A-01",
+  "h1": "A-01",
+  "file": "dark-shelf_1_A-01.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/plan",
+  "h1": "Count plan",
+  "file": "dark-plan.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/findphoto",
+  "h1": "Find by photo",
+  "file": "dark-findphoto.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/tidy/cat",
+  "h1": "Sort into categories",
+  "file": "dark-tidy_cat.png",
+  "flags": [
+   "clipped: button.checkbox \"Include BEARING, BALL, D\"; button.checkbox \"Include 6400-205-2RS\"; button.checkbox \"Include 6400-213-2RS\"; button.checkbox \"Include 6400-229-2RS\""
+  ]
+ },
+ {
+  "mode": "dark",
+  "r": "#/tidy/desc",
+  "h1": "Standard descriptions",
+  "file": "dark-tidy_desc.png",
+  "flags": [
+   "clipped: button.checkbox \"Include PROXIMITY SENSOR\"; button.checkbox \"Include FILTER ELEMENT, \"; button.checkbox \"Include PROXIMITY SENSOR\"; button.checkbox \"Include FILTER ELEMENT, \""
+  ]
+ },
+ {
+  "mode": "dark",
+  "r": "#/tidy/loc",
+  "h1": "Shelf names",
+  "file": "dark-tidy_loc.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/mccheck",
+  "h1": "Ready for MC?",
+  "file": "dark-mccheck.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/sync",
+  "h1": "From the PC",
+  "file": "dark-sync.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/scan",
+  "h1": "",
+  "file": "dark-scan.png",
+  "flags": []
+ },
+ {
+  "mode": "dark",
+  "r": "#/measure",
+  "h1": "Measure from a photo",
+  "file": "dark-measure.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/share",
+  "h1": "Shared to the app",
+  "file": "light-share.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/drill",
+  "h1": "Backup check-up",
+  "file": "light-drill.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/",
+  "h1": "Home",
+  "file": "light-home.png",
+  "flags": [
+   "under tab bar 73px"
+  ]
+ },
+ {
+  "mode": "light",
+  "r": "#/parts",
+  "h1": "Parts",
+  "file": "light-parts.png",
+  "flags": [
+   "clipped: button.link \"Cage 1 · A-01\"; button.link \"Cage 1 · A-04\"; button.link \"Cage 1 · A-07\"; button.link \"Cage 1 · B-02\"",
+   "under tab bar 73px"
+  ]
+ },
+ {
+  "mode": "light",
+  "r": "#/part/P0001",
+  "h1": "A201-2RS",
+  "file": "light-part_P0001.png",
+  "flags": [
+   "clipped: button.x \"Unlink 012345678905\"",
+   "small taps (1): button.pn-copy \"Copy A201-2RS\" 107×31"
+  ]
+ },
+ {
+  "mode": "light",
+  "r": "#/part/P0007",
+  "h1": "GR-207-2RS",
+  "file": "light-part_P0007.png",
+  "flags": [
+   "small taps (1): button.pn-copy \"Copy GR-207-2RS\" 134×31"
+  ]
+ },
+ {
+  "mode": "light",
+  "r": "#/edit/P0001",
+  "h1": "Edit part",
+  "file": "light-edit_P0001.png",
+  "flags": [
+   "clipped: button.x \"Remove Boiler #2\""
+  ]
+ },
+ {
+  "mode": "light",
+  "r": "#/new",
+  "h1": "New part",
+  "file": "light-new.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/equipment",
+  "h1": "Equipment",
+  "file": "light-equipment.png",
+  "flags": [
+   "under tab bar 73px"
+  ]
+ },
+ {
+  "mode": "light",
+  "r": "#/machine/M1",
+  "h1": "Mixer 3 — Ross double planetary, 50 gallon",
+  "file": "light-machine_M1.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/machine/M1/edit",
+  "h1": "Edit machine",
+  "file": "light-machine_M1_edit.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/count",
+  "h1": "Cycle count",
+  "file": "light-count.png",
+  "flags": [
+   "under tab bar 73px"
+  ]
+ },
+ {
+  "mode": "light",
+  "r": "#/count/R1",
+  "h1": "Cage 2",
+  "file": "light-count_R1.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/count/R1/loc/A-01",
+  "h1": "A-01",
+  "file": "light-count_R1_loc_A-01.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/more",
+  "h1": "More",
+  "file": "light-more.png",
+  "flags": [
+   "under tab bar 73px"
+  ]
+ },
+ {
+  "mode": "light",
+  "r": "#/changes",
+  "h1": "This week’s changes",
+  "file": "light-changes.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/labels",
+  "h1": "Labels",
+  "file": "light-labels.png",
+  "flags": [
+   "under tab bar 73px"
+  ]
+ },
+ {
+  "mode": "light",
+  "r": "#/todo",
+  "h1": "To-do",
+  "file": "light-todo.png",
+  "flags": [
+   "clipped: button.checkbox.big \"Mark done\"; button.todo-part \"100-C204-2RS\""
+  ]
+ },
+ {
+  "mode": "light",
+  "r": "#/putaway",
+  "h1": "Put away",
+  "file": "light-putaway.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/cleanup",
+  "h1": "Clean-up",
+  "file": "light-cleanup.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/sizes",
+  "h1": "Size lookup",
+  "file": "light-sizes.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/sizes?tab=size",
+  "h1": "Size lookup",
+  "file": "light-sizes_tab_size.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/sizes?tab=thread",
+  "h1": "Size lookup",
+  "file": "light-sizes_tab_thread.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/sizes?tab=fit",
+  "h1": "Size lookup",
+  "file": "light-sizes_tab_fit.png",
+  "flags": [
+   "clipped: button.link \"5/16-24\"; button.link \"5/16-24\"; button.link \"3/8-24\"; button.link \"3/8-24\""
+  ]
+ },
+ {
+  "mode": "light",
+  "r": "#/sizes?tab=grade",
+  "h1": "Size lookup",
+  "file": "light-sizes_tab_grade.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/shop",
+  "h1": "Shop tables",
+  "file": "light-shop.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/shop?tab=drive",
+  "h1": "Shop tables",
+  "file": "light-shop_tab_drive.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/shop?tab=hose",
+  "h1": "Shop tables",
+  "file": "light-shop_tab_hose.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/shop?tab=motor",
+  "h1": "Shop tables",
+  "file": "light-shop_tab_motor.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/shop?tab=wire",
+  "h1": "Shop tables",
+  "file": "light-shop_tab_wire.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/shop?tab=flange",
+  "h1": "Shop tables",
+  "file": "light-shop_tab_flange.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/shop?tab=fuse",
+  "h1": "Shop tables",
+  "file": "light-shop_tab_fuse.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/shop?tab=torque",
+  "h1": "Shop tables",
+  "file": "light-shop_tab_torque.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/lube",
+  "h1": "Lube chart",
+  "file": "light-lube.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/converter",
+  "h1": "Converter",
+  "file": "light-converter.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/shelflife",
+  "h1": "Shelf life",
+  "file": "light-shelflife.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/vendors",
+  "h1": "Vendors",
+  "file": "light-vendors.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/vendor/Motion",
+  "h1": "Motion",
+  "file": "light-vendor_Motion.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/data",
+  "h1": "Import & export",
+  "file": "light-data.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/settings",
+  "h1": "Settings",
+  "file": "light-settings.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/trash",
+  "h1": "Trash",
+  "file": "light-trash.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/inbox",
+  "h1": "Photo inbox",
+  "file": "light-inbox.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/compare?a=P0001&b=P0002",
+  "h1": "Compare",
+  "file": "light-compare_a_P0001_b_P0002.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/dupes",
+  "h1": "Possible duplicates",
+  "file": "light-dupes.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/photocheck",
+  "h1": "Photo check",
+  "file": "light-photocheck.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/due",
+  "h1": "Due for count",
+  "file": "light-due.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/shelf/1/A-01",
+  "h1": "A-01",
+  "file": "light-shelf_1_A-01.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/plan",
+  "h1": "Count plan",
+  "file": "light-plan.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/findphoto",
+  "h1": "Find by photo",
+  "file": "light-findphoto.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/tidy/cat",
+  "h1": "Sort into categories",
+  "file": "light-tidy_cat.png",
+  "flags": [
+   "clipped: button.checkbox \"Include BEARING, BALL, D\"; button.checkbox \"Include 6400-205-2RS\"; button.checkbox \"Include 6400-213-2RS\"; button.checkbox \"Include 6400-229-2RS\""
+  ]
+ },
+ {
+  "mode": "light",
+  "r": "#/tidy/desc",
+  "h1": "Standard descriptions",
+  "file": "light-tidy_desc.png",
+  "flags": [
+   "clipped: button.checkbox \"Include PROXIMITY SENSOR\"; button.checkbox \"Include FILTER ELEMENT, \"; button.checkbox \"Include PROXIMITY SENSOR\"; button.checkbox \"Include FILTER ELEMENT, \""
+  ]
+ },
+ {
+  "mode": "light",
+  "r": "#/tidy/loc",
+  "h1": "Shelf names",
+  "file": "light-tidy_loc.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/mccheck",
+  "h1": "Ready for MC?",
+  "file": "light-mccheck.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/sync",
+  "h1": "From the PC",
+  "file": "light-sync.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/scan",
+  "h1": "",
+  "file": "light-scan.png",
+  "flags": []
+ },
+ {
+  "mode": "light",
+  "r": "#/measure",
+  "h1": "Measure from a photo",
+  "file": "light-measure.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/share",
+  "h1": "Shared to the app",
+  "file": "sun-share.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/drill",
+  "h1": "Backup check-up",
+  "file": "sun-drill.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/",
+  "h1": "Home",
+  "file": "sun-home.png",
+  "flags": [
+   "under tab bar 80px"
+  ]
+ },
+ {
+  "mode": "sun",
+  "r": "#/parts",
+  "h1": "Parts",
+  "file": "sun-parts.png",
+  "flags": [
+   "clipped: button.link \"Cage 1 · A-01\"; button.link \"Cage 1 · A-04\"; button.link \"Cage 1 · A-07\"; button.link \"Cage 1 · B-02\"",
+   "under tab bar 80px"
+  ]
+ },
+ {
+  "mode": "sun",
+  "r": "#/part/P0001",
+  "h1": "A201-2RS",
+  "file": "sun-part_P0001.png",
+  "flags": [
+   "clipped: button.x \"Unlink 012345678905\""
+  ]
+ },
+ {
+  "mode": "sun",
+  "r": "#/part/P0007",
+  "h1": "GR-207-2RS",
+  "file": "sun-part_P0007.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/edit/P0001",
+  "h1": "Edit part",
+  "file": "sun-edit_P0001.png",
+  "flags": [
+   "clipped: button.x \"Remove Boiler #2\""
+  ]
+ },
+ {
+  "mode": "sun",
+  "r": "#/new",
+  "h1": "New part",
+  "file": "sun-new.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/equipment",
+  "h1": "Equipment",
+  "file": "sun-equipment.png",
+  "flags": [
+   "under tab bar 80px"
+  ]
+ },
+ {
+  "mode": "sun",
+  "r": "#/machine/M1",
+  "h1": "Mixer 3 — Ross double planetary, 50 gallon",
+  "file": "sun-machine_M1.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/machine/M1/edit",
+  "h1": "Edit machine",
+  "file": "sun-machine_M1_edit.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/count",
+  "h1": "Cycle count",
+  "file": "sun-count.png",
+  "flags": [
+   "under tab bar 80px"
+  ]
+ },
+ {
+  "mode": "sun",
+  "r": "#/count/R1",
+  "h1": "Cage 2",
+  "file": "sun-count_R1.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/count/R1/loc/A-01",
+  "h1": "A-01",
+  "file": "sun-count_R1_loc_A-01.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/more",
+  "h1": "More",
+  "file": "sun-more.png",
+  "flags": [
+   "under tab bar 80px"
+  ]
+ },
+ {
+  "mode": "sun",
+  "r": "#/changes",
+  "h1": "This week’s changes",
+  "file": "sun-changes.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/labels",
+  "h1": "Labels",
+  "file": "sun-labels.png",
+  "flags": [
+   "under tab bar 80px"
+  ]
+ },
+ {
+  "mode": "sun",
+  "r": "#/todo",
+  "h1": "To-do",
+  "file": "sun-todo.png",
+  "flags": [
+   "clipped: button.checkbox.big \"Mark done\"; button.todo-part \"100-C204-2RS\""
+  ]
+ },
+ {
+  "mode": "sun",
+  "r": "#/putaway",
+  "h1": "Put away",
+  "file": "sun-putaway.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/cleanup",
+  "h1": "Clean-up",
+  "file": "sun-cleanup.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/sizes",
+  "h1": "Size lookup",
+  "file": "sun-sizes.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/sizes?tab=size",
+  "h1": "Size lookup",
+  "file": "sun-sizes_tab_size.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/sizes?tab=thread",
+  "h1": "Size lookup",
+  "file": "sun-sizes_tab_thread.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/sizes?tab=fit",
+  "h1": "Size lookup",
+  "file": "sun-sizes_tab_fit.png",
+  "flags": [
+   "clipped: button.link \"5/16-24\"; button.link \"5/16-24\"; button.link \"3/8-24\"; button.link \"3/8-24\""
+  ]
+ },
+ {
+  "mode": "sun",
+  "r": "#/sizes?tab=grade",
+  "h1": "Size lookup",
+  "file": "sun-sizes_tab_grade.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/shop",
+  "h1": "Shop tables",
+  "file": "sun-shop.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/shop?tab=drive",
+  "h1": "Shop tables",
+  "file": "sun-shop_tab_drive.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/shop?tab=hose",
+  "h1": "Shop tables",
+  "file": "sun-shop_tab_hose.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/shop?tab=motor",
+  "h1": "Shop tables",
+  "file": "sun-shop_tab_motor.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/shop?tab=wire",
+  "h1": "Shop tables",
+  "file": "sun-shop_tab_wire.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/shop?tab=flange",
+  "h1": "Shop tables",
+  "file": "sun-shop_tab_flange.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/shop?tab=fuse",
+  "h1": "Shop tables",
+  "file": "sun-shop_tab_fuse.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/shop?tab=torque",
+  "h1": "Shop tables",
+  "file": "sun-shop_tab_torque.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/lube",
+  "h1": "Lube chart",
+  "file": "sun-lube.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/converter",
+  "h1": "Converter",
+  "file": "sun-converter.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/shelflife",
+  "h1": "Shelf life",
+  "file": "sun-shelflife.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/vendors",
+  "h1": "Vendors",
+  "file": "sun-vendors.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/vendor/Motion",
+  "h1": "Motion",
+  "file": "sun-vendor_Motion.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/data",
+  "h1": "Import & export",
+  "file": "sun-data.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/settings",
+  "h1": "Settings",
+  "file": "sun-settings.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/trash",
+  "h1": "Trash",
+  "file": "sun-trash.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/inbox",
+  "h1": "Photo inbox",
+  "file": "sun-inbox.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/compare?a=P0001&b=P0002",
+  "h1": "Compare",
+  "file": "sun-compare_a_P0001_b_P0002.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/dupes",
+  "h1": "Possible duplicates",
+  "file": "sun-dupes.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/photocheck",
+  "h1": "Photo check",
+  "file": "sun-photocheck.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/due",
+  "h1": "Due for count",
+  "file": "sun-due.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/shelf/1/A-01",
+  "h1": "A-01",
+  "file": "sun-shelf_1_A-01.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/plan",
+  "h1": "Count plan",
+  "file": "sun-plan.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/findphoto",
+  "h1": "Find by photo",
+  "file": "sun-findphoto.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/tidy/cat",
+  "h1": "Sort into categories",
+  "file": "sun-tidy_cat.png",
+  "flags": [
+   "clipped: button.checkbox \"Include BEARING, BALL, D\"; button.checkbox \"Include 6400-205-2RS\"; button.checkbox \"Include 6400-213-2RS\"; button.checkbox \"Include 6400-229-2RS\""
+  ]
+ },
+ {
+  "mode": "sun",
+  "r": "#/tidy/desc",
+  "h1": "Standard descriptions",
+  "file": "sun-tidy_desc.png",
+  "flags": [
+   "clipped: button.checkbox \"Include PROXIMITY SENSOR\"; button.checkbox \"Include FILTER ELEMENT, \"; button.checkbox \"Include PROXIMITY SENSOR\"; button.checkbox \"Include FILTER ELEMENT, \""
+  ]
+ },
+ {
+  "mode": "sun",
+  "r": "#/tidy/loc",
+  "h1": "Shelf names",
+  "file": "sun-tidy_loc.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/mccheck",
+  "h1": "Ready for MC?",
+  "file": "sun-mccheck.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/sync",
+  "h1": "From the PC",
+  "file": "sun-sync.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/scan",
+  "h1": "",
+  "file": "sun-scan.png",
+  "flags": []
+ },
+ {
+  "mode": "sun",
+  "r": "#/measure",
+  "h1": "Measure from a photo",
+  "file": "sun-measure.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/share",
+  "h1": "Shared to the app",
+  "file": "glove-share.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/drill",
+  "h1": "Backup check-up",
+  "file": "glove-drill.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/",
+  "h1": "Home",
+  "file": "glove-home.png",
+  "flags": [
+   "under tab bar 95px"
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/parts",
+  "h1": "Parts",
+  "file": "glove-parts.png",
+  "flags": [
+   "clipped: button.link \"Cage 1 · A-01\"; button.link \"Cage 1 · A-04\"; button.link \"Cage 1 · A-07\"; button.link \"Cage 1 · B-02\"",
+   "under tab bar 95px",
+   "small taps (1): button.link \"Select\" 59×43"
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/part/P0001",
+  "h1": "A201-2RS",
+  "file": "glove-part_P0001.png",
+  "flags": [
+   "clipped: button.x \"Unlink 012345678905\"",
+   "small taps (4): button.pn-copy \"Copy A201-2RS\" 72×40; button.link \"Mark up\" 77×43; button.link.danger-text \"Delete\" 60×43; button.link.move-link \"Move\" 52×43"
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/part/P0007",
+  "h1": "GR-207-2RS",
+  "file": "glove-part_P0007.png",
+  "flags": [
+   "small taps (4): button.pn-copy \"Copy GR-207-2RS\" 72×40; button.link \"Mark up\" 77×43; button.link.danger-text \"Delete\" 60×43; button.link.move-link \"Move\" 52×43"
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/edit/P0001",
+  "h1": "Edit part",
+  "file": "glove-edit_P0001.png",
+  "flags": [
+   "clipped: button.x \"Remove Boiler #2\"",
+   "small taps (3): button.switch \"Critical part\" 70×42; button.switch \"Shop stock\" 70×42; button.switch \"Obsolete\" 70×42"
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/new",
+  "h1": "New part",
+  "file": "glove-new.png",
+  "flags": [
+   "small taps (2): button.switch \"Critical part\" 70×42; button.switch \"Shop stock\" 70×42"
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/equipment",
+  "h1": "Equipment",
+  "file": "glove-equipment.png",
+  "flags": [
+   "under tab bar 95px"
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/machine/M1",
+  "h1": "Mixer 3 — Ross double planetary, 50 gallon",
+  "file": "glove-machine_M1.png",
+  "flags": [
+   "small taps (2): button.link \"Edit list\" 69×43; button.link \"Add point\" 117×44"
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/machine/M1/edit",
+  "h1": "Edit machine",
+  "file": "glove-machine_M1_edit.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/count",
+  "h1": "Cycle count",
+  "file": "glove-count.png",
+  "flags": [
+   "under tab bar 95px"
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/count/R1",
+  "h1": "Cage 2",
+  "file": "glove-count_R1.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/count/R1/loc/A-01",
+  "h1": "A-01",
+  "file": "glove-count_R1_loc_A-01.png",
+  "flags": [
+   "small taps (1): button.link.shelf-photo-add \"Add a shelf photo\" 194×43"
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/more",
+  "h1": "More",
+  "file": "glove-more.png",
+  "flags": [
+   "under tab bar 95px"
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/changes",
+  "h1": "This week’s changes",
+  "file": "glove-changes.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/labels",
+  "h1": "Labels",
+  "file": "glove-labels.png",
+  "flags": [
+   "under tab bar 95px",
+   "small taps (1): button.link \"Select all 293\" 127×43"
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/todo",
+  "h1": "To-do",
+  "file": "glove-todo.png",
+  "flags": [
+   "clipped: button.checkbox.big \"Mark done\"; button.todo-part \"100-C204-2RS\""
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/putaway",
+  "h1": "Put away",
+  "file": "glove-putaway.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/cleanup",
+  "h1": "Clean-up",
+  "file": "glove-cleanup.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/sizes",
+  "h1": "Size lookup",
+  "file": "glove-sizes.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/sizes?tab=size",
+  "h1": "Size lookup",
+  "file": "glove-sizes_tab_size.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/sizes?tab=thread",
+  "h1": "Size lookup",
+  "file": "glove-sizes_tab_thread.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/sizes?tab=fit",
+  "h1": "Size lookup",
+  "file": "glove-sizes_tab_fit.png",
+  "flags": [
+   "clipped: button.link \"5/16-24\"; button.link \"5/16-24\"; button.link \"3/8-24\"; button.link \"3/8-24\""
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/sizes?tab=grade",
+  "h1": "Size lookup",
+  "file": "glove-sizes_tab_grade.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/shop",
+  "h1": "Shop tables",
+  "file": "glove-shop.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/shop?tab=drive",
+  "h1": "Shop tables",
+  "file": "glove-shop_tab_drive.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/shop?tab=hose",
+  "h1": "Shop tables",
+  "file": "glove-shop_tab_hose.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/shop?tab=motor",
+  "h1": "Shop tables",
+  "file": "glove-shop_tab_motor.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/shop?tab=wire",
+  "h1": "Shop tables",
+  "file": "glove-shop_tab_wire.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/shop?tab=flange",
+  "h1": "Shop tables",
+  "file": "glove-shop_tab_flange.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/shop?tab=fuse",
+  "h1": "Shop tables",
+  "file": "glove-shop_tab_fuse.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/shop?tab=torque",
+  "h1": "Shop tables",
+  "file": "glove-shop_tab_torque.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/lube",
+  "h1": "Lube chart",
+  "file": "glove-lube.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/converter",
+  "h1": "Converter",
+  "file": "glove-converter.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/shelflife",
+  "h1": "Shelf life",
+  "file": "glove-shelflife.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/vendors",
+  "h1": "Vendors",
+  "file": "glove-vendors.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/vendor/Motion",
+  "h1": "Motion",
+  "file": "glove-vendor_Motion.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/data",
+  "h1": "Import & export",
+  "file": "glove-data.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/settings",
+  "h1": "Settings",
+  "file": "glove-settings.png",
+  "flags": [
+   "small taps (7): button.switch \"Search at the bottom\" 70×42; button.switch \"Sunlight mode\" 70×42; button.switch.on \"Glove mode\" 70×42; button.switch \"Normal case\" 70×42"
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/trash",
+  "h1": "Trash",
+  "file": "glove-trash.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/inbox",
+  "h1": "Photo inbox",
+  "file": "glove-inbox.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/compare?a=P0001&b=P0002",
+  "h1": "Compare",
+  "file": "glove-compare_a_P0001_b_P0002.png",
+  "flags": [
+   "small taps (1): button.link \"Swap\" 52×43"
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/dupes",
+  "h1": "Possible duplicates",
+  "file": "glove-dupes.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/photocheck",
+  "h1": "Photo check",
+  "file": "glove-photocheck.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/due",
+  "h1": "Due for count",
+  "file": "glove-due.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/shelf/1/A-01",
+  "h1": "A-01",
+  "file": "glove-shelf_1_A-01.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/plan",
+  "h1": "Count plan",
+  "file": "glove-plan.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/findphoto",
+  "h1": "Find by photo",
+  "file": "glove-findphoto.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/tidy/cat",
+  "h1": "Sort into categories",
+  "file": "glove-tidy_cat.png",
+  "flags": [
+   "clipped: button.checkbox \"Include BEARING, BALL, D\"; button.checkbox \"Include 6400-205-2RS\"; button.checkbox \"Include 6400-213-2RS\"; button.checkbox \"Include 6400-229-2RS\"",
+   "small taps (5): button.link \"Untick all in Bearings\" 87×43; button.link \"Untick all in Belts & Sh\" 87×43; button.link \"Untick all in Controls &\" 87×43; button.link \"Untick all in Fittings &\" 87×43"
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/tidy/desc",
+  "h1": "Standard descriptions",
+  "file": "glove-tidy_desc.png",
+  "flags": [
+   "clipped: button.checkbox \"Include PROXIMITY SENSOR\"; button.checkbox \"Include FILTER ELEMENT, \"; button.checkbox \"Include PROXIMITY SENSOR\"; button.checkbox \"Include FILTER ELEMENT, \""
+  ]
+ },
+ {
+  "mode": "glove",
+  "r": "#/tidy/loc",
+  "h1": "Shelf names",
+  "file": "glove-tidy_loc.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/mccheck",
+  "h1": "Ready for MC?",
+  "file": "glove-mccheck.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/sync",
+  "h1": "From the PC",
+  "file": "glove-sync.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/scan",
+  "h1": "",
+  "file": "glove-scan.png",
+  "flags": []
+ },
+ {
+  "mode": "glove",
+  "r": "#/measure",
+  "h1": "Measure from a photo",
+  "file": "glove-measure.png",
+  "flags": []
+ }
+]

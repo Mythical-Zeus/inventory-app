@@ -28,6 +28,9 @@ export function Notices({ partCount, whatsNew = true }: { partCount: number | un
   const lastSafe = Math.max(settings.lastExportAt ?? 0, settings.lastBackupAt ?? 0)
   const days = lastSafe ? Math.floor((Date.now() - lastSafe) / DAY) : Infinity
   const nag = partCount !== undefined && partCount >= 10 && days >= 7 && (settings.backupNagUntil ?? 0) < Date.now()
+  // Twice a year: check the backup password is remembered and the newest backup opens.
+  useEffect(() => { if (settings.drillAt === undefined && settings.lastBackupAt) updateSettings({ drillAt: Date.now() }) }, [settings.drillAt, settings.lastBackupAt])
+  const drill = !nag && partCount !== undefined && partCount >= 10 && !!settings.drillAt && Date.now() - settings.drillAt > 182 * DAY
   // Drive sync: a one-tap reconnect when the hour-long sign-in ran out with something to sync, or conflicts to settle.
   const driveNeedsTap = !!settings.driveOn && sync.status === 'signin' && (hasLocalChanges() || Date.now() - (settings.lastSyncAt ?? 0) > DAY)
 
@@ -62,6 +65,16 @@ export function Notices({ partCount, whatsNew = true }: { partCount: number | un
           </div>
           <button className="btn small primary" onClick={() => go('/data')}>Back up</button>
           <button className="icon-btn small" aria-label="Remind me tomorrow" onClick={() => updateSettings({ backupNagUntil: Date.now() + DAY })}><Icon name="x" size={18} /></button>
+        </div>
+      )}
+      {drill && (
+        <div className="banner drill-banner">
+          <div>
+            <strong>Backup check-up</strong>
+            <span>Twice a year: make sure a backup opens{settings.backupPass ? ' and the password is remembered' : ''}</span>
+          </div>
+          <button className="btn small primary" onClick={() => go('/drill')}>Start</button>
+          <button className="icon-btn small" aria-label="Remind me next week" onClick={() => updateSettings({ drillAt: Date.now() - 175 * DAY })}><Icon name="x" size={18} /></button>
         </div>
       )}
       {whatsNew && !!notes?.length && (

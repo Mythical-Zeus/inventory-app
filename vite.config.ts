@@ -27,6 +27,13 @@ export default defineConfig({
           { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
           { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
+        // Android's Share menu lists the app for PDFs and photos (handled by share-target.js in the service worker).
+        share_target: {
+          action: './share-target',
+          method: 'POST',
+          enctype: 'multipart/form-data',
+          params: { title: 'title', text: 'text', url: 'url', files: [{ name: 'files', accept: ['application/pdf', '.pdf', 'image/*'] }] },
+        },
         // Long-press the home-screen icon for these.
         shortcuts: [
           { name: 'Scan a part', short_name: 'Scan', url: './#/scan', icons: [{ src: 'shortcut-scan.png', sizes: '96x96', type: 'image/png' }] },
@@ -36,6 +43,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ['share-target.js'],
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // jsPDF's optional HTML-rendering helpers; never used, so don't store them offline.
         globIgnores: ['**/html2canvas-*', '**/purify.es-*', '**/index.es-*', 'ocr/**', 'embed/**', '**/assets/pdf-*', '**/pdf.worker.min-*.mjs'],

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from '../components/Thumb'
-import { dist, LOOKUP_WORD, REFERENCES, showMm, tapError, toMm, WHAT, type Pt, type What } from '../lib/measure'
+import { dist, heightFactor, LOOKUP_WORD, REFERENCES, showMm, snapToEdge, tapError, toMm, WHAT, type Gray, type Pt, type What } from '../lib/measure'
 import { back, go } from '../lib/router'
 
 type Line = { a: Pt; b?: Pt }
@@ -20,6 +20,27 @@ export function Measure() {
   const [readings, setReadings] = useState<Reading[]>([])
   const [drag, setDrag] = useState<{ target: 'ref' | 'cur' | number; end: 'a' | 'b'; at: Pt }>()
   const [err, setErr] = useState('')
+  const refSnapped = useRef(false)
+  const [snap, setSnap] = useState(() => localStorage.getItem('inv.measureSnap') !== '0')
+  const [partH, setPartH] = useState('')
+  const [camCm, setCamCm] = useState(() => localStorage.getItem('inv.measureCam') ?? '30')
+  useEffect(() => { localStorage.setItem('inv.measureSnap', snap ? '1' : '0') }, [snap])
+  useEffect(() => { if (Number(camCm) > 0) localStorage.setItem('inv.measureCam', camCm) }, [camCm])
+  const factor = heightFactor(Number(partH.replace(',', '.')), Number(camCm.replace(',', '.')) * 10)
+
+  // Gray copy of the photo (at most ~2400 px across) for snapping dots to edges.
+  const gray = useMemo<Gray | undefined>(() => {
+    if (!img) return undefined
+    const k = Math.min(1, 2400 / Math.max(img.width, img.height))
+    const w = Math.round(img.width * k), h = Math.round(img.height * k)
+    const c = document.createElement('canvas'); c.width = w; c.height = h
+    const g = c.getContext('2d', { willReadFrequently: true })!
+    g.drawImage(img, 0, 0, w, h)
+    const d = g.getImageData(0, 0, w, h).data
+    const v = new Uint8Array(w * h)
+    for (let i = 0, j = 0; j < v.length; i += 4, j++) v[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8
+    return (x, y) => { const xi = Math.round(x * k), yi = Math.round(y * k); return xi < 0 || yi < 0 || xi >= w || yi >= h ? undefined : v[yi * w + xi] }
+  }, [img])
 
   useEffect(() => () => img?.close(), [img])
   const refMm = refKey === 'custom' ? Number(customMm.replace(',', '.')) : REFERENCES.find((r) => r.key === refKey)!.mm
@@ -99,16 +120,29 @@ export function Measure() {
     if (hit) { setDrag({ target: hit.target, end: hit.end, at: p }); return }
     // A new point: the reference first, then measurements.
     if (step === 'ref') {
-      if (!ref || ref.b) { setRef({ a: p }); setDrag({ target: 'ref', end: 'a', at: p }) } else { setRef({ ...ref, b: p }); setDrag({ target: 'ref', end: 'b', at: p }) }
+      if (!ref || ref.b) { refSnapped.current = false; setRef({ a: p }); setDrag({ target: 'ref', end: 'a', at: p }) } else { setRef({ ...ref, b: p }); setDrag({ target: 'ref', end: 'b', at: p }) }
     } else {
       if (!cur) { setCur({ a: p }); setDrag({ target: 'cur', end: 'a', at: p }) } else if (!cur.b) { setCur({ ...cur, b: p }); setDrag({ target: 'cur', end: 'b', at: p }) }
     }
   }
   const moveEv = (e: React.PointerEvent) => { if (!drag) return; const p = toImg(e); move(drag.target, drag.end, p); setDrag({ ...drag, at: p }) }
+  // A dot lands on the nearest edge along its line (within about a fingertip), when snapping is on.
+  const snapLine = <L extends Line>(l: L, only?: 'a' | 'b'): L => {
+    if (!snap || !gray || !l.b) return l
+    const reach = 14 / scale()
+    const a = only === 'b' ? l.a : snapToEdge(gray, l.a, l.b, reach)
+    const b = only === 'a' ? l.b : snapToEdge(gray, l.b, l.a, reach)
+    return { ...l, a, b }
+  }
   const up = () => {
+    const d = drag
     setDrag(undefined)
+    if (!d) return
     // A finished measurement line becomes a reading.
-    if (cur?.b) { setReadings((rs) => [...rs, { what, line: cur as Required<Line> }]); setCur(undefined) }
+    if (d.target === 'cur' && cur?.b) { setReadings((rs) => [...rs, { what, line: snapLine(cur as Required<Line>) }]); setCur(undefined); return }
+    // The reference: both ends the first time it is finished, after that only the end moved.
+    if (d.target === 'ref' && ref?.b) { setRef(snapLine(ref, refSnapped.current ? d.end : undefined)); refSnapped.current = true; return }
+    if (typeof d.target === 'number') setReadings((rs) => rs.map((r, i) => (i === d.target ? { ...r, line: snapLine(r.line, d.end) } : r)))
   }
 
   const k = img ? scale() : 1
@@ -140,7 +174,8 @@ export function Measure() {
         </div>
         {readings.length > 0 && <ul className="card measure-list" aria-label="Measurements">
           {readings.map((r, i) => {
-            const mm = toMm(dist(r.line.a, r.line.b), refPx, refMm)
+            const raw = toMm(dist(r.line.a, r.line.b), refPx, refMm)
+            const mm = raw && raw * factor
             const pm = mm && tapError(dist(r.line.a, r.line.b), refPx, 1 / k) * mm
             return (
               <li key={i}>
@@ -151,7 +186,16 @@ export function Measure() {
             )
           })}
         </ul>}
-        <p className="muted small pad">Good to about ±0.5 mm on a sharp photo taken from straight above. A tilted photo, or a part much thicker than the card, reads larger or smaller.</p>
+        <div className="chips measure-opts">
+          <button className={snap ? 'chip on' : 'chip'} aria-pressed={snap} onClick={() => setSnap(!snap)}>Snap dots to edges</button>
+        </div>
+        <details className="fold measure-height">
+          <summary>Part sticks up above the card?{factor < 1 ? ` · corrected ${((1 - factor) * 100).toFixed(1)}%` : ''}</summary>
+          <p className="muted small">A part’s top is nearer the camera than the card, so it looks bigger. Give how high the measured edge is above the card (e.g. a bearing’s width when lying flat) and about how high the phone was.</p>
+          <label className="measure-custom">Edge height above the card, mm<input className="input" type="number" inputMode="decimal" step="any" value={partH} onChange={(e) => setPartH(e.target.value)} aria-label="Edge height above the card in millimetres" /></label>
+          <label className="measure-custom">Phone height above the card, cm<input className="input" type="number" inputMode="decimal" step="any" value={camCm} onChange={(e) => setCamCm(e.target.value)} aria-label="Phone height above the card in centimetres" /></label>
+        </details>
+        <p className="muted small pad">Good to about ±0.5 mm on a sharp photo taken from straight above, with the part’s height entered if it stands up off the card. A tilted photo reads larger or smaller.</p>
         <div className="row-btns">
           <button className="btn" onClick={() => { setRef(undefined); setCur(undefined); setReadings([]) }}>Start over</button>
           <button className="btn" onClick={() => input.current?.click()}><Icon name="camera" size={18} /> New photo</button>

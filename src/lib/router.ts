@@ -37,6 +37,8 @@ export type Route =
   | { name: 'todo'; partId?: string }
   | { name: 'changes' }
   | { name: 'measure' }
+  | { name: 'share' }
+  | { name: 'drill' }
   | { name: 'vendors' }
   | { name: 'vendor'; name2: string }
   | { name: 'shelf'; cage: string; loc: string }
@@ -85,6 +87,8 @@ function parse(hash: string): Route {
   if (a === 'due') return { name: 'due', days: Number(q.get('days')) || undefined, crit: q.get('crit') === '1' }
   if (a === 'changes') return { name: 'changes' }
   if (a === 'measure') return { name: 'measure' }
+  if (a === 'share') return { name: 'share' }
+  if (a === 'drill') return { name: 'drill' }
   if (a === 'todo') return { name: 'todo', partId: q.get('part') ?? undefined }
   if (a === 'vendors') return { name: 'vendors' }
   if (a === 'vendor' && b) return { name: 'vendor', name2: b }

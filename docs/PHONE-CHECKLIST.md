@@ -252,3 +252,18 @@ Things that can only be tested on the real phone. Note anything that fails and s
 187. [ ] **Measure:** More → **Measure from a photo**, lay a bank card next to a bearing, photo from straight above. Tap the card's two short ends, pick **OD**, tap across the bearing. Compare with calipers. **Look up** opens Sizes.
 188. [ ] **Locked backup:** Import & export → **Set a password**, make a backup: the file ends in .locked. Restore it: it opens on this phone without asking. On another phone (or after Turn off) it asks for the password; a wrong one says so. **Write the password down**: without it the backup can't be opened.
 189. [ ] **Screen stays on:** count a shelf and wait past the screen timeout: the screen stays on. Leave the count: it times out as usual again.
+
+## Added in 0.40.0
+
+190. [ ] **New paper sheet:** Cycle count → Paper count sheet. Each row has five light grey boxes, and the top right says "SHEET XXXX PAGE 1 OF n". Write one digit per box, from the left; leave a part's boxes empty if you didn't count it.
+191. [ ] **Read it back:** Cycle count → **Read a filled sheet** → photograph the page. Every row on the page is listed, even one whose Part # is smudged. A digit it can't read shows **?** with the row unticked: type it in. With several pages it says which pages are still to photograph.
+192. [ ] **None left:** open a part with 0 on hand and nothing linked as "can use instead": a card asks "Can another part be used instead?" with same-size parts. **Link** one (Undo works). On another 0 part tap **Not now**: it doesn't ask again for that part.
+193. [ ] **Find parts that might fit:** part page → Details → Can use instead → **Find parts that might fit** lists same-size parts and parts listed under the same number, or says there are none.
+194. [ ] **Scanned datasheet:** add a scanned PDF (or a photo of a datasheet) to a part. It says "Reading scanned … page 1 of n", then "searchable (read by OCR)". Search a word from it: the part comes up.
+195. [ ] **Glove mode taps:** turn on glove mode. On Edit part, the × on a machine chip is easy to hit with a glove; so are the tick boxes in Clean-up and on Read a filled sheet.
+196. [ ] **Measure, snapping:** Measure from a photo. Tap a little off an edge: the dot jumps onto it (turn **Snap dots to edges** off and it stays where tapped). For a thick bearing lying flat, open "Part sticks up above the card?", enter its width in mm and about how high the phone was: the reading gets a little smaller.
+197. [ ] **More: find a tool:** More → type "torque" in **Find a tool**: Shop tables comes up. Open a tool three times: it moves to **Most used** at the top.
+198. [ ] **Share into the app:** reinstall or update the app from Chrome first. In Gmail, Files or Photos, Share a PDF or photo → pick **Parts**. It opens "Shared to the app": choose Datasheet or Photo, **Add to a part…**, pick the part. It opens the part with the file on it.
+199. [ ] **Has the shelf changed?** On a count shelf with a shelf photo, tap **Has it changed? Take a photo**. Same shelf: "Looks the same as on …". Move or take some parts: "Some changes" or "Looks different". Nothing is counted for you.
+200. [ ] **Backup check-up:** six months after the first backup, Home shows **Backup check-up**. Start: type the backup password from memory (it says right or wrong), check the newest backup opens, then **Done**. × or Next week brings it back in a week.
+201. [ ] **Spoken prompts:** count a shelf by voice (mic button). The phone reads out each part (what it is, then the Part #); say the count after it finishes. The speaker button turns reading off. If your count is a number in the Part # (say "2" for 6205-2RS) and nothing happens, say it again.

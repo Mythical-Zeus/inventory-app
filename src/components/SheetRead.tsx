@@ -2,8 +2,9 @@ import { useRef, useState } from 'react'
 import { Icon } from './Thumb'
 import { db, isActive, recordCount, startRun, type Cage } from '../lib/db'
 import { prep } from '../lib/image'
-import { readBoxes } from '../lib/ocr'
-import { readSheet, readNumber, type SheetRow } from '../lib/sheetRead'
+import { inkOnly, readBoxes, readDigits } from '../lib/ocr'
+import { readSheet, readNumber, sheetCode, type SheetRow } from '../lib/sheetRead'
+import { getSheet } from '../lib/countSheet'
 import { go } from '../lib/router'
 import { toast } from '../lib/toast'
 
@@ -26,21 +27,41 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
   const input = useRef<HTMLInputElement>(null)
   const [rows, setRows] = useState<Row[]>([])
   const [pages, setPages] = useState(0)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState('')
+  const [seen, setSeen] = useState<{ pages: number; got: number[] }>()
   const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
 
   const pick = async (file?: File) => {
     if (input.current) input.current.value = ''
     if (!file) return
-    setBusy(true)
+    setBusy('Reading page…')
     setErr('')
     try {
       const parts = (await db.parts.where('cage').equals(cage).toArray()).filter(isActive)
-      const { rows: got, header } = readSheet(await readBoxes(await pageCanvas(file)), parts)
+      const page = await pageCanvas(file)
+      const lines = await readBoxes(page)
+      const code = sheetCode(lines)
+      const rec = code ? await getSheet(code.id) : undefined
+      const read = readSheet(lines, parts, rec?.cage === cage ? rec : undefined)
+      const got = read.rows
       if (!got.length) {
         setErr("Couldn't find any part numbers in that photo. Take it straight on, in good light, with the whole page in view.")
         return
+      }
+      // Each row's boxes read again on their own, digits only: much better for handwriting.
+      const boxed = got.filter((r) => r.box)
+      if (boxed.length) {
+        const ink = inkOnly(page)
+        const texts = await readDigits(ink, boxed.map((r) => r.box!), (n) => setBusy(`Reading counts ${n + 1} of ${boxed.length}…`))
+        if (localStorage.getItem('inv.debugSheet')) Object.assign(window, { __sheet: { ink: ink.toDataURL('image/png'), rects: boxed.map((r) => r.box), texts } })
+        boxed.forEach((r, i) => {
+          const t = texts[i]
+          // A box that had ink but didn't read: the whole-page read fills it if it saw a number of that length.
+          const fill = t.includes('?') && r.raw && /^\d+$/.test(r.raw) && r.raw.length === t.length && [...t].every((ch, k) => ch === '?' || ch === r.raw![k]) ? r.raw : t
+          const v = fill.includes('?') ? undefined : readNumber(fill)
+          if (v !== undefined) { r.value = v; r.raw = fill } else if (!fill) { delete r.value; delete r.raw } else { delete r.value; r.raw = fill }
+        })
       }
       setRows((prev) => {
         const next = [...prev]
@@ -53,11 +74,19 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
         return next
       })
       setPages((n) => n + 1)
-      if (!header) setErr('The "Counted" heading wasn’t found, so the right side of the page was read. Check the numbers.')
+      if (read.sheet?.known) setSeen((s) => ({ pages: read.sheet!.pages, got: [...new Set([...(s?.got ?? []), read.sheet!.page])].sort((a, b) => a - b) }))
+      const notes: string[] = []
+      const unsure = got.filter((r) => r.raw?.includes('?')).length
+      if (unsure) notes.push(`${unsure} count${unsure === 1 ? '' : 's'} had a digit that couldn’t be read (shown as ?): type ${unsure === 1 ? 'it' : 'them'} in.`)
+      if (!read.header) notes.push('The "Counted" heading wasn’t found, so the right side of the page was read. Check the numbers.')
+      if (rec && rec.cage !== cage) notes.push('This sheet was printed for another cage: only parts of this cage whose Part # read are listed.')
+      else if (read.sheet && !read.sheet.known) notes.push('This sheet was printed on another phone (or long ago), so only rows whose Part # read are listed.')
+      if (read.lost) notes.push(`${read.lost} row${read.lost === 1 ? '' : 's'} on this page couldn’t be placed: type ${read.lost === 1 ? 'it' : 'them'} in on the count screen.`)
+      setErr(notes.join(' '))
     } catch {
       setErr("Couldn't read that photo. Try again.")
     } finally {
-      setBusy(false)
+      setBusy('')
     }
   }
 
@@ -66,7 +95,7 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
   const toggle = (i: number) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, use: !r.use } : r)))
 
   const ready = rows.filter((r) => r.use && r.value !== undefined)
-  const blank = rows.filter((r) => r.value === undefined).length
+  const blank = rows.filter((r) => r.value === undefined && !r.raw).length
 
   const save = async () => {
     setSaving(true)
@@ -91,9 +120,9 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
         <h2>Read a filled sheet</h2>
         <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files?.[0])} aria-label="Photo of the filled sheet" />
         {!rows.length && !busy && (
-          <p className="muted small">Photograph each page of the paper count sheet for {name} once it’s filled in: flat, straight on, whole page in view. Clear, separate digits read best. You check every number before anything is saved.</p>
+          <p className="muted small">Photograph each page of the paper count sheet for {name} once it’s filled in: flat, straight on, whole page in view. Write one digit per box. Sheets printed from this phone read best. You check every number before anything is saved.</p>
         )}
-        {busy && <div className="fill-busy"><div className="spinner" /><span>Reading page…</span></div>}
+        {busy && <div className="fill-busy"><div className="spinner" /><span>{busy}</span></div>}
         {err && <p className="off-text small">{err}</p>}
         {rows.length > 0 && (
           <>
@@ -101,6 +130,9 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
               {pages} page{pages === 1 ? '' : 's'} · {rows.length.toLocaleString()} part{rows.length === 1 ? '' : 's'} found · {ready.length.toLocaleString()} to save
               {blank > 0 && <> · {blank.toLocaleString()} blank</>}
             </p>
+            {seen && seen.pages > 1 && (
+              <p className="small sheet-pages">{seen.got.length === seen.pages ? `All ${seen.pages} pages read` : `Pages read: ${seen.got.join(', ')} of ${seen.pages} · still to photograph: ${Array.from({ length: seen.pages }, (_, i) => i + 1).filter((n) => !seen.got.includes(n)).join(', ')}`}</p>
+            )}
             <ul className="sheet-read-list">
               {rows.map((r, i) => (
                 <li key={r.part.id} className={r.value === undefined ? 'blank' : ''}>
@@ -116,8 +148,8 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
           </>
         )}
         <div className="row-btns">
-          <button className="btn" disabled={busy || saving} onClick={() => input.current?.click()}><Icon name="camera" size={18} /> {pages ? 'Add page' : 'Take photo'}</button>
-          <button className="btn primary" disabled={!ready.length || busy || saving} onClick={save}>Save {ready.length || ''}</button>
+          <button className="btn" disabled={!!busy || saving} onClick={() => input.current?.click()}><Icon name="camera" size={18} /> {pages ? 'Add page' : 'Take photo'}</button>
+          <button className="btn primary" disabled={!ready.length || !!busy || saving} onClick={save}>Save {ready.length || ''}</button>
         </div>
       </div>
     </div>

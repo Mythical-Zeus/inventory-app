@@ -1,6 +1,21 @@
 /** Shown once on the Home tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.40.0',
+    items: [
+      'Paper count sheets have a box for each digit and a sheet code: reading one back finds every row, even smudged ones, and marks any digit it can’t read with ?',
+      'A part with none left asks if another part can be used instead, and suggests same-size parts',
+      'Scanned datasheets and photos of datasheets are read too, so search finds their words',
+      'Share a PDF or photo from Gmail, Files or Photos straight to a part (Share → Parts; reinstall the app once first)',
+      'Counting a shelf: “Has it changed? Take a photo” compares it with the last shelf photo',
+      'Counting by voice reads each part out, so your eyes can stay on the shelf',
+      'Measure: dots snap to edges, and a part sticking up above the card is allowed for',
+      'More: Find a tool, and the tools you use most at the top',
+      'A backup check-up twice a year: is the password remembered, does the newest backup open',
+      'Glove mode: bigger × and tick boxes',
+    ],
+  },
+  {
     v: '0.39.0',
     items: [
       'Can use instead: on a part, Details → add parts that can stand in for it. When it runs out, its page, search, the machine page and the spares sheet point to one that has stock',

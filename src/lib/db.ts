@@ -29,6 +29,8 @@ export interface Part {
   replacedBy?: string
   /** How many come in one box or bag, for Count by the box. App only: not in the CSV. */
   packSize?: number
+  /** App-only: the reel last measured for this part (core, inside width, wire size), so the next count only needs the outside. */
+  reel?: { unit: 'in' | 'mm'; core: number; width: number; thick: number }
   /** Barcodes on the maker's box or bag (UPC, EAN, Code 128…), linked so scanning the box opens the part. App only: not in the CSV. */
   barcodes?: string[]
   /** Everything read off the part's label by Fill from photo, so search finds it. */
@@ -612,6 +614,7 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
       merged.labelAt ??= o.labelAt
       merged.shopStock ||= o.shopStock
       merged.packSize ??= o.packSize
+      merged.reel ??= o.reel
       merged.replacedBy ??= o.replacedBy
       if (o.mc) merged.mc = { ...o.mc, ...(merged.mc ?? {}) }
       // Mixed stock: the earliest use-by date is the one to watch.

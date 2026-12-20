@@ -233,3 +233,13 @@ Things that can only be tested on the real phone. Note anything that fails and s
 172. [ ] **Flanges:** Shop tables → Flanges, bolt circle 7.5, 8 bolts: 4″ Class 150 with its gasket size. Measure a real flange in the plant and check.
 173. [ ] **Phone copies:** Import & export → Copies on this phone → Show copies: a copy from today (made a little after opening the app). Restore one only if needed: photos stay.
 174. [ ] **TalkBack (optional):** turn on TalkBack, count a shelf: each ✓ button says its part number.
+
+## Added in 0.38.0
+175. [ ] **Reel:** count a shelf with wire stocked in FT, tap the box at the top, then **Boxes** on the wire → **Reel**. Measure across the wound wire, the core and the inside width, tap the wire size: the feet show. Compare with a reel whose length you know. Next time only "across the wire" is empty.
+176. [ ] **Spares sheet:** open a machine → **Spares sheet**: a PDF with each part, where on the machine, the shelf and on hand. Print it and scan its QR code.
+177. [ ] **From a manual:** open a machine → **From a manual…** → pick a machine manual PDF from Downloads or Drive. Parts you stock are ticked; **Add**. Tap "Show … numbers you don't stock" to see the rest. A scanned manual says it has no text.
+178. [ ] **This week's changes:** More → This week's changes: today's counts and edits. Undo one edit: the field goes back; the entry then says "changed again since".
+179. [ ] **Bluetooth scale (if you have one):** count by weight → **Read from Bluetooth scale**, pick the scale: weights fill the box you last tapped. Scales with their own app may not show up.
+180. [ ] **Smaller photos:** add a photo to a part: it shows as before. Import & export → MC photos still opens on the PC.
+181. [ ] **Count rows:** count a shelf: rows without a box size have no box button and a wider count box. Box mode at the top gives a **Boxes** button on every row.
+182. [ ] **Large text panels:** Text size Larger and Glove mode on, open Count by the box: the panel scrolls and Cancel/Use are reachable.

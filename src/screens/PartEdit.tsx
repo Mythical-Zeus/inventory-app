@@ -24,7 +24,7 @@ const UNITS = ['EA', 'PR', 'SET', 'KIT', 'BOX', 'PK', 'RL', 'FT', 'IN', 'M', 'LB
 
 type PhotoState = { kind: 'keep' } | { kind: 'new'; full: Blob; thumb: Blob } | { kind: 'remove' }
 
-export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: string; cage?: string; loc?: string; fill?: boolean; machine?: string }) {
+export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine, pn }: { id?: string; cage?: string; loc?: string; fill?: boolean; machine?: string; pn?: string }) {
   const settings = useSettings()
   const existing = useLiveQuery(() => (id ? db.parts.get(id) : undefined), [id], null)
   const [part, setPart] = useState<Part | null>(null)
@@ -52,7 +52,7 @@ export function PartEdit({ id, cage, loc, fill: fillOnOpen, machine }: { id?: st
     if (part) return
     if (!id) {
       const c = (CAGES as readonly string[]).includes(cage ?? '') ? (cage as Cage) : settings.lastCage === 'all' ? '1' : settings.lastCage
-      setPart({ ...emptyPart(c), location: loc ?? '' })
+      setPart({ ...emptyPart(c), location: loc ?? '', partNumber: pn ?? '' })
     }
     else if (existing) { loaded.current = existing; setPart(existing) }
   }, [id, existing, part, settings.lastCage, cage, loc])

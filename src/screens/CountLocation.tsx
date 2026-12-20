@@ -25,6 +25,10 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   const [found, setFound] = useState(false)
   const [weighMode, setWeighMode] = useState(() => sessionStorage.getItem('inv.weigh') === '1')
   useEffect(() => { if (weighMode) sessionStorage.setItem('inv.weigh', '1'); else sessionStorage.removeItem('inv.weigh') }, [weighMode])
+  const [boxPref, setBoxMode] = useState(() => sessionStorage.getItem('inv.boxes') === '1')
+  // Glove mode has the box button on every row (rows wrap anyway), so no box mode there: the header has no room for it.
+  const boxMode = boxPref && !settings.glove
+  useEffect(() => { if (boxPref) sessionStorage.setItem('inv.boxes', '1'); else sessionStorage.removeItem('inv.boxes') }, [boxPref])
 
   const submit = async (part: Part, n: number): Promise<'saved' | 'recount'> => {
     const entry = live.current.data?.byPart?.get(part.id)
@@ -124,7 +128,12 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
           <h1 className="truncate">{loc}</h1>
           <span className="truncate">{cageName(settings, run.cage)} · {done}/{parts.length}</span>
         </div>
-        <button className={`icon-btn ${weighMode ? 'mic-on' : ''}`} onClick={() => setWeighMode(!weighMode)} aria-label={weighMode ? 'Stop counting by weight' : 'Count by weight'} aria-pressed={weighMode}>
+        {!settings.glove && (
+          <button className={`icon-btn ${boxMode ? 'mic-on' : ''}`} onClick={() => { setBoxMode(!boxMode); setWeighMode(false) }} aria-label={boxMode ? 'Stop counting by the box' : 'Count by the box or reel'} aria-pressed={boxMode}>
+            <Icon name="box" />
+          </button>
+        )}
+        <button className={`icon-btn ${weighMode ? 'mic-on' : ''}`} onClick={() => { setWeighMode(!weighMode); setBoxMode(false) }} aria-label={weighMode ? 'Stop counting by weight' : 'Count by weight'} aria-pressed={weighMode}>
           <Icon name="scale" />
         </button>
         {voiceSupported() && (
@@ -149,6 +158,7 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
         </div>
       )}
 
+      {boxMode && <div className="hint-bar">Box mode: tap <strong>Boxes</strong> on a part to count full boxes plus loose, or a reel by its size. Box sizes are kept for next time. Tap the box at the top to type counts again.</div>}
       {weighMode && <div className="hint-bar">Weigh mode: tap <strong>Weigh</strong> on a part. The weight of one piece is kept for next time. Tap the scale at the top to type counts again.</div>}
 
       {loc !== NO_LOCATION && <ShelfPhoto cage={run.cage} loc={loc} compact />}
@@ -157,7 +167,7 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
 
       <ul className="list">
         {parts.map((p) => (
-          <CountRow key={p.id} runId={runId} part={p} entry={byPart.get(p.id)} active={voice && current?.id === p.id} blind={blind} first={recheck[p.id]} onSubmit={submit} weighMode={weighMode} />
+          <CountRow key={p.id} runId={runId} part={p} entry={byPart.get(p.id)} active={voice && current?.id === p.id} blind={blind} first={recheck[p.id]} onSubmit={submit} weighMode={weighMode} boxMode={boxMode} glove={settings.glove} />
         ))}
       </ul>
 
@@ -190,8 +200,8 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   )
 }
 
-function CountRow({ runId, part, entry, active, blind, first, onSubmit, weighMode }: {
-  runId: string; part: Part; entry?: CountEntry; active?: boolean; blind: boolean; first?: number; weighMode: boolean
+function CountRow({ runId, part, entry, active, blind, first, onSubmit, weighMode, boxMode, glove }: {
+  runId: string; part: Part; entry?: CountEntry; active?: boolean; blind: boolean; first?: number; weighMode: boolean; boxMode: boolean; glove: boolean
   onSubmit: (p: Part, n: number) => Promise<'saved' | 'recount'>
 }) {
   const [value, setValue] = useState('')
@@ -242,6 +252,12 @@ function CountRow({ runId, part, entry, active, blind, first, onSubmit, weighMod
           <button className="icon-btn small" aria-label={`Recount ${part.partNumber || part.description}`} onClick={() => { setEditing(true); setValue(String(entry.counted)) }}><Icon name="edit" size={18} /></button>
           <button className="icon-btn small" aria-label={`Undo count of ${part.partNumber || part.description}`} onClick={() => undoCount(runId, part.id)}><Icon name="undo" size={18} /></button>
         </div>
+      ) : boxMode ? (
+        <div className="count-entry">
+          <button type="button" className="weigh-wide" aria-label={`Count ${part.partNumber || 'this part'} by the box or reel`} onClick={() => setBoxes(true)}>
+            <Icon name="box" size={22} /> Boxes
+          </button>
+        </div>
       ) : weighMode ? (
         <div className="count-entry">
           <button type="button" className="weigh-wide" aria-label={`Count ${part.partNumber} by weight`} onClick={() => setWeigh(true)}>
@@ -250,7 +266,7 @@ function CountRow({ runId, part, entry, active, blind, first, onSubmit, weighMod
         </div>
       ) : (
         <form className="count-entry" onSubmit={(e) => { e.preventDefault(); commit() }}>
-          <button type="button" className="box-btn" onClick={() => setBoxes(true)} aria-label={`Count ${part.partNumber || 'this part'} by the box or from a photo`}><Icon name="box" size={22} /></button>
+          {!!(part.packSize || part.reel || glove) && <button type="button" className="box-btn" onClick={() => setBoxes(true)} aria-label={`Count ${part.partNumber || 'this part'} by the box or from a photo`}><Icon name="box" size={22} /></button>}
           <input
             type="number"
             inputMode="decimal"

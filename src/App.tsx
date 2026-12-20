@@ -45,6 +45,7 @@ const PhotoWalk = later(() => import('./screens/PhotoWalk'), 'PhotoWalk')
 const PhotoCheck = later(() => import('./screens/PhotoCheck'), 'PhotoCheck')
 const More = later(() => import('./screens/More'), 'More')
 const Todo = later(() => import('./screens/Todo'), 'Todo')
+const Changes = later(() => import('./screens/Changes'), 'Changes')
 const VendorDetail = later(() => import('./screens/Vendors'), 'VendorDetail')
 const Vendors = later(() => import('./screens/Vendors'), 'Vendors')
 const PartEdit = later(() => import('./screens/PartEdit'), 'PartEdit')
@@ -104,7 +105,7 @@ function Screen() {
     case 'edit':
       return <PartEdit key={'e' + route.id} id={route.id} />
     case 'new':
-      return <PartEdit key="new" cage={route.cage} loc={route.loc} fill={route.fill} machine={route.machine} />
+      return <PartEdit key="new" cage={route.cage} loc={route.loc} fill={route.fill} machine={route.machine} pn={route.pn} />
     case 'count':
       return <Count />
     case 'run':
@@ -153,6 +154,8 @@ function Screen() {
       return <Dupes />
     case 'more':
       return <More />
+    case 'changes':
+      return <Changes />
     case 'todo':
       return <Todo key={route.partId ?? ''} partId={route.partId} />
     case 'vendors':

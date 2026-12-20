@@ -12,11 +12,25 @@ import { linkParts, relink, unlink, updateLink } from '../lib/machines'
 import { back, go } from '../lib/router'
 import { cageName, useSettings, type Settings } from '../lib/settings'
 import { toast } from '../lib/toast'
+import { shareOrDownload, stamp } from '../lib/files'
+import { ManualImport } from '../components/ManualImport'
 
 export function MachineDetail({ id }: { id: string }) {
   const settings = useSettings()
   const [picking, setPicking] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [sheetBusy, setSheetBusy] = useState(false)
+  const [manual, setManual] = useState(false)
+  const printSheet = async () => {
+    setSheetBusy(true)
+    try {
+      const { machineSheetPdf } = await import('../lib/machineSheet')
+      const r = await machineSheetPdf(settings, id)
+      const how = await shareOrDownload(r.blob, `Spares_${r.name.replace(/[^\w-]+/g, '_')}_${stamp()}.pdf`, `${r.name} spare parts`)
+      if (how !== 'cancelled') toast(`Spares sheet ${how === 'shared' ? 'shared' : 'saved to Downloads'} (${r.parts} part${r.parts === 1 ? '' : 's'})`)
+    } catch (e) { toast(`Couldn't make the sheet: ${(e as Error).message}`) }
+    setSheetBusy(false)
+  }
   const data = useLiveQuery(async () => {
     const machine = await db.machines.get(id)
     if (!machine) return { machine }
@@ -91,6 +105,10 @@ export function MachineDetail({ id }: { id: string }) {
         <button className="btn" onClick={() => go(`/labels?machines=${id}`)} aria-label="Machine label"><Icon name="qr" size={18} /> Label</button>
         <NfcButton url={machineUrl(id)} what="this machine's parts list" />
       </div>
+      <div className="row-btns wrap machine-tools">
+        <button className="btn" disabled={sheetBusy} onClick={printSheet}><Icon name="file" size={18} /> {sheetBusy ? 'Making…' : 'Spares sheet'}</button>
+        <button className="btn" onClick={() => setManual(true)}><Icon name="upload" size={18} /> From a manual…</button>
+      </div>
 
       {rows.length > 0 && (
         <div className="select-bar">
@@ -139,6 +157,7 @@ export function MachineDetail({ id }: { id: string }) {
 
       <MachineMediaSection machineId={id} />
 
+      {manual && <ManualImport machineId={id} already={new Set(rows.map((r) => r.part.id))} onClose={() => setManual(false)} />}
       {picking && <PartPicker already={new Set(rows.map((r) => r.part.id))} onDone={add} onClose={() => setPicking(false)} />}
     </div>
   )

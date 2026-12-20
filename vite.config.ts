@@ -38,7 +38,7 @@ export default defineConfig({
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
         // jsPDF's optional HTML-rendering helpers; never used, so don't store them offline.
-        globIgnores: ['**/html2canvas-*', '**/purify.es-*', '**/index.es-*', 'ocr/**', 'embed/**'],
+        globIgnores: ['**/html2canvas-*', '**/purify.es-*', '**/index.es-*', 'ocr/**', 'embed/**', '**/assets/pdf-*', '**/pdf.worker.min-*.mjs'],
         // OCR engine (~4 MB) is cached on first use, not on install; the app warms it up once.
         runtimeCaching: [
           {
@@ -51,6 +51,12 @@ export default defineConfig({
             urlPattern: ({ url }) => url.pathname.includes('/embed/'),
             handler: 'CacheFirst',
             options: { cacheName: 'embed', expiration: { maxEntries: 6 } },
+          },
+          {
+            // PDF reader (~1.8 MB) for "From a manual…", cached the first time it is used.
+            urlPattern: ({ url }) => /\/assets\/pdf(\.worker\.min)?-/.test(url.pathname),
+            handler: 'CacheFirst',
+            options: { cacheName: 'pdf', expiration: { maxEntries: 6 } },
           },
         ],
       },

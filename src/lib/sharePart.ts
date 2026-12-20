@@ -1,4 +1,5 @@
 import { db, splitAlts, type Part } from './db'
+import { toJpeg } from './image'
 import { toast } from './toast'
 
 export function partText(p: Part, cage: string): string {
@@ -19,7 +20,7 @@ export function partText(p: Part, cage: string): string {
 export async function sharePart(p: Part, cage: string): Promise<void> {
   const text = partText(p, cage)
   const photo = p.hasPhoto ? await db.photos.get(p.id) : undefined
-  const files = photo ? [new File([photo.full], `${(p.partNumber || 'part').replace(/[^\w.-]+/g, '_')}.jpg`, { type: 'image/jpeg' })] : []
+  const files = photo ? [new File([await toJpeg(photo.full).catch(() => photo.full)], `${(p.partNumber || 'part').replace(/[^\w.-]+/g, '_')}.jpg`, { type: 'image/jpeg' })] : []
   try {
     if (files.length && navigator.canShare?.({ files, text })) return await navigator.share({ files, text, title: p.partNumber })
     if (navigator.share) return await navigator.share({ text, title: p.partNumber })

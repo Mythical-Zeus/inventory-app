@@ -1,6 +1,7 @@
 import { db, machinesFromText, withReason, type HistoryEntry, type MachineMedia, type ShelfPhoto, type LubePoint, type ExtraPhoto, type CountEntry, type CountRun, type Machine, type Part, type PartMachine, type Todo, type Vendor } from './db'
 import { updateSettings, type Settings } from './settings'
 import { damagedEntries, readZip, ZipWriter } from './zip'
+import { asImage, sniffType } from './image'
 import { mcSent, noteSent, type Sent } from './mc'
 
 const FORMAT = 'parts-inventory-backup'
@@ -144,8 +145,8 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
     const batch = await Promise.all(
       withPhoto.slice(i, i + 40).map(async (p) => ({
         partId: p.id,
-        full: new Blob([await entries.get(`photos/${p.id}.jpg`)!.arrayBuffer()], { type: 'image/jpeg' }),
-        thumb: new Blob([await entries.get(`thumbs/${p.id}.jpg`)!.arrayBuffer()], { type: 'image/jpeg' }),
+        full: await asImage(entries.get(`photos/${p.id}.jpg`)!),
+        thumb: await asImage(entries.get(`thumbs/${p.id}.jpg`)!),
       })),
     )
     await db.photos.bulkPut(batch)
@@ -156,8 +157,8 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
     const batch = await Promise.all(
       extras.slice(i, i + 40).map(async (e) => ({
         ...e,
-        full: new Blob([await entries.get(`extra/${e.id}.jpg`)!.arrayBuffer()], { type: 'image/jpeg' }),
-        thumb: new Blob([await entries.get(`extra-thumbs/${e.id}.jpg`)!.arrayBuffer()], { type: 'image/jpeg' }),
+        full: await asImage(entries.get(`extra/${e.id}.jpg`)!),
+        thumb: await asImage(entries.get(`extra-thumbs/${e.id}.jpg`)!),
       })),
     )
     await db.extraPhotos.bulkPut(batch)
@@ -168,7 +169,7 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
     await db.machineMedia.put({
       ...m,
       ...(blob ? { blob: new Blob([await blob.arrayBuffer()], { type: m.type || 'application/octet-stream' }) } : {}),
-      ...(thumb ? { thumb: new Blob([await thumb.arrayBuffer()], { type: 'image/jpeg' }) } : {}),
+      ...(thumb ? { thumb: await asImage(thumb) } : {}),
     })
   }
   for (const m of manifest.shelfPhotos ?? []) {
@@ -176,7 +177,7 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
     const thumb = entries.get(`shelf-thumbs/${m.n}.jpg`)
     if (!full || !thumb) continue
     const { n: _n, ...meta } = m
-    await db.shelfPhotos.put({ ...meta, full: new Blob([await full.arrayBuffer()], { type: 'image/jpeg' }), thumb: new Blob([await thumb.arrayBuffer()], { type: 'image/jpeg' }) })
+    await db.shelfPhotos.put({ ...meta, full: await asImage(full), thumb: await asImage(thumb) })
   }
   // Keep this phone's own export/backup dates and lock; take everything else from the backup.
   // The fingerprint lock is tied to the old phone, so it is not carried over.
@@ -195,10 +196,10 @@ export interface BackupCheck {
   problems: string[]
 }
 
-async function isJpeg(b: Blob | undefined): Promise<boolean> {
-  if (!b || b.size < 4) return false
-  const h = new Uint8Array(await b.slice(0, 3).arrayBuffer())
-  return h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff
+/** A photo the app can show: JPEG, or WebP (photos taken from v0.38). */
+async function isPhoto(b: Blob | undefined): Promise<boolean> {
+  if (!b || b.size < 12) return false
+  return ['image/jpeg', 'image/webp'].includes(sniffType(new Uint8Array(await b.slice(0, 12).arrayBuffer())))
 }
 
 /** Read a backup end to end without restoring it: every file intact, every photo the list names present. */
@@ -210,7 +211,7 @@ export async function checkBackup(file: Blob, onProgress?: (done: number, total:
   const ids = new Set(manifest.parts.map((p) => p.id))
   const photoIds = [...entries.keys()].filter((k) => k.startsWith('photos/')).map((k) => k.slice(7, -4))
   let unreadable = 0
-  for (const id of photoIds) if (!(await isJpeg(entries.get(`photos/${id}.jpg`))) || !(await isJpeg(entries.get(`thumbs/${id}.jpg`)))) unreadable++
+  for (const id of photoIds) if (!(await isPhoto(entries.get(`photos/${id}.jpg`))) || !(await isPhoto(entries.get(`thumbs/${id}.jpg`)))) unreadable++
   if (unreadable) problems.push(`${unreadable} part photo${unreadable === 1 ? '' : 's'} can’t be opened`)
   const orphan = photoIds.filter((id) => !ids.has(id)).length
   if (orphan) problems.push(`${orphan} photo${orphan === 1 ? ' belongs' : 's belong'} to no part in the backup`)

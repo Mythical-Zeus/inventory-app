@@ -24,7 +24,7 @@ export function QuickCount({ part, onClose }: { part: Part; onClose: () => void 
         <h2 className="truncate">{part.description || part.partNumber}</h2>
         <p className="muted small">{[part.partNumber, part.location].filter(Boolean).join(' · ')} · on record {part.quantity} {part.uom}</p>
         <input className="quick-count-input" type="number" inputMode="decimal" min="0" step="any" autoFocus placeholder="How many are there?" aria-label="Counted quantity" value={value} onChange={(e) => setValue(e.target.value)} />
-        <button type="button" className="btn ghost wide" onClick={() => setBoxes(true)}><Icon name="box" size={18} /> By the box or from a photo…</button>
+        <button type="button" className="btn ghost wide" onClick={() => setBoxes(true)}><Icon name="box" size={18} /> By the box, a reel or a photo…</button>
         <button type="submit" className="btn primary wide" disabled={!ok}>Save count</button>
         <button type="button" className="btn ghost wide" onClick={() => save(part.quantity)}>Matches {part.quantity}</button>
         <button type="button" className="btn ghost wide" onClick={onClose}>Cancel</button>

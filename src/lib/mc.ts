@@ -9,6 +9,7 @@
 import { db, type Cage, type CountEntry, type Part, newId, withReason, emptyPart } from './db'
 import { cageName, needsRecount, type Settings } from './settings'
 import { readZip, ZipWriter } from './zip'
+import { toJpeg } from './image'
 import { guessCategory } from './categories'
 
 export const INV_COLS = ['ItemID', 'ItemName', 'Description', 'ClassificationID', 'Model', 'CategoryID', 'ManufacturerID', 'ShelfLife', 'ShippingWeight', 'InternalPartNum', 'Active', 'Hazardous', 'AveragePrice', 'LastOrderPrice', 'Photo', 'UDF1', 'UDF2', 'UDF3', 'UDF4', 'UDF5', 'UDFDate1', 'UDFDate2', 'UDFCheckbox1', 'UDFCheckbox2', 'Cost', 'Charge Price', 'Apply to all Stock Rooms'] as const
@@ -254,7 +255,7 @@ export async function exportMcPhotos(since?: number, onProgress?: (done: number,
   let n = 0
   for (const [i, { file, partId }] of names.entries()) {
     const ph = await db.photos.get(partId) // one at a time keeps memory flat
-    if (ph) { await zip.add(file, ph.full); n++ }
+    if (ph) { await zip.add(file, await toJpeg(ph.full)); n++ } // MC takes JPEG; photos from v0.38 are WebP
     onProgress?.(i + 1, names.length)
   }
   return { blob: new Blob([zip.finish()], { type: 'application/zip' }), photos: n }

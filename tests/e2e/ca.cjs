@@ -58,14 +58,16 @@ const YEAR = 365 * 864e5
   // 2 Count by the box on a shelf count: 3 boxes × 12 + 4 loose = 40; box size remembered.
   await to('#/count/R1/loc/A-02')
   const fits = await p.$$eval('.count-row', (rs) => rs.map((r) => { const a = r.querySelector('.count-info').getBoundingClientRect(), e = r.querySelector('.count-entry')?.getBoundingClientRect(); return e ? Math.abs(a.top - e.top) < 30 && e.right <= innerWidth : true }))
-  check('count row with box button still one line', fits.every(Boolean))
-  await p.click('#cr-ORING .box-btn')
+  check('count row still one line', fits.every(Boolean))
+  check('no box button on parts without a box size', !(await p.$('#cr-ORING .box-btn')))
+  await p.click('[aria-label="Count by the box or reel"]')
+  await p.click('#cr-ORING .weigh-wide')
   await p.fill('[aria-label="Full boxes"]', '3'); await p.fill('[aria-label="How many in each box"]', '12'); await p.fill('[aria-label="Loose pieces"]', '4')
   const tot = await p.textContent('.box-total'); console.log('2 box total:', tot); check('box total', tot === '40')
   await p.click('.box-sheet button[type=submit]'); await wait(400)
   check('count saved from boxes', /Matches 40/.test(await p.textContent('#cr-ORING')) && (await part('ORING')).packSize === 12)
   // Pile from a photo: 14 dark discs on white paper.
-  await p.click('#cr-FRESH .box-btn')
+  await p.click('#cr-FRESH .weigh-wide')
   check('box size prefilled for another part is empty', (await p.inputValue('[aria-label="How many in each box"]')) === '')
   const png = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 800; c.height = 600; const g = c.getContext('2d'); const grd = g.createLinearGradient(0, 0, 800, 0); grd.addColorStop(0, '#f2f2f2'); grd.addColorStop(1, '#bdbdbd'); g.fillStyle = grd; g.fillRect(0, 0, 800, 600); g.fillStyle = '#333'
     for (let i = 0; i < 12; i++) { g.beginPath(); g.arc(90 + (i % 4) * 190, 110 + Math.floor(i / 4) * 180, 34, 0, 7); g.fill() }
@@ -132,10 +134,11 @@ const YEAR = 365 * 864e5
   check('a before-restore copy was kept', (await p.$$eval('.copy-row', (r) => r.map((x) => x.textContent))).some((t) => /Before restore/.test(t)))
 
   // 7 Screen-reader names: count controls name their part; unit buttons say what they measure.
+  await p.evaluate(() => sessionStorage.removeItem('inv.boxes'))
   await to('#/count/R1/loc/A-02')
   check('recount names the part', !!(await p.$('[aria-label="Recount OR-214"]')) && !!(await p.$('[aria-label="Undo count of OR-214"]')))
   check('confirm names the part', !!(await p.$('[aria-label="Confirm 5 for MV-1"]')))
-  check('dialogs are modal', await p.evaluate(() => { document.querySelector('#cr-FRESH .box-btn').click(); return new Promise((r) => setTimeout(() => r(document.querySelector('[role=dialog]')?.getAttribute('aria-modal') === 'true'), 200)) }))
+  check('dialogs are modal', await p.evaluate(() => { document.querySelector('[aria-label="Count by the box or reel"]').click(); return new Promise((r) => setTimeout(r, 200)).then(() => document.querySelector('#cr-FRESH .weigh-wide').click()).then(() =>  new Promise((r) => setTimeout(() => r(document.querySelector('[role=dialog]')?.getAttribute('aria-modal') === 'true'), 200))) }))
 
   console.log('errors:', JSON.stringify(errs))
   await b.close()

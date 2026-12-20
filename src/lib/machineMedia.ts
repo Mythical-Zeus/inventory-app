@@ -4,7 +4,7 @@ import { processPhoto } from './image'
 
 export async function addMachinePhoto(machineId: string, file: Blob): Promise<void> {
   const { full, thumb } = await processPhoto(file)
-  await db.machineMedia.add({ machineId, kind: 'photo', name: 'Photo', blob: full, thumb, type: 'image/jpeg', size: full.size, createdAt: Date.now() })
+  await db.machineMedia.add({ machineId, kind: 'photo', name: 'Photo', blob: full, thumb, type: full.type || 'image/jpeg', size: full.size, createdAt: Date.now() })
 }
 
 export async function addMachineFile(machineId: string, file: File): Promise<void> {

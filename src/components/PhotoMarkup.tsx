@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Thumb'
+import { encode } from '../lib/image'
 
 type Tool = 'arrow' | 'circle' | 'pen'
 type Shape = { tool: Tool; color: string; pts: [number, number][] }
@@ -107,7 +108,7 @@ export function PhotoMarkup({ photo, onSave, onClose }: { photo: Blob; onSave: (
     const c = canvasRef.current
     if (!c || !shapes.length) return onClose()
     setBusy(true)
-    const blob = await new Promise<Blob | null>((res) => c.toBlob(res, 'image/jpeg', 0.88))
+    const blob = await encode(c, 0.88).catch(() => null)
     if (blob) await onSave(blob)
     setBusy(false)
   }

@@ -1,6 +1,19 @@
 /** Shown once on the Home tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.38.0',
+    items: [
+      'Count a reel by its size: core, width, across the wire and the wire size give the feet left (about ±10%)',
+      'Machines: Spares sheet makes a one-page PDF of the machine’s parts and where they are, with a QR code',
+      'Machines: From a manual… reads a parts list PDF and adds the parts you stock to the machine',
+      'More → This week’s changes: every count and edit from the last 7 days, each with its own Undo',
+      'Count by weight can read a Bluetooth scale (scales using the standard weight-scale profile)',
+      'New photos take about a third less space',
+      'Counting rows have more room: tap the box at the top for box mode',
+      'Large text and glove mode: tall panels now scroll instead of running off the screen',
+    ],
+  },
+  {
     v: '0.37.0',
     items: [
       'Replaced by: on an old part, Details → Replaced by… points it to the new one. Opening, scanning or searching the old number shows the new part',

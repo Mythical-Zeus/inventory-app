@@ -1,12 +1,87 @@
 import { useEffect, useRef, useState } from 'react'
 import { db, type Part } from '../lib/db'
 import { countPileImage, type PileResult } from '../lib/pile'
+import { reelLength, reelOut, THHN_OD, toOut, type ReelUnit } from '../lib/reel'
 import { Icon } from './Thumb'
 
 const num = (s: string) => (s.trim() === '' ? 0 : Number(s.replace(',', '.')))
 
-/** Count by the box: full boxes × how many in a box, plus the loose ones (typed, or counted from a photo). */
+const byLength = (uom: string) => /^(ft|feet|foot|lf|m|mtr|meter|meters|metre|metres)$/i.test(uom.trim())
+
+/** Count by the box (full boxes × how many in a box, plus loose), or by the reel (length from the reel's size). */
 export function BoxSheet({ part, onCount, onClose }: { part: Part; onCount: (n: number) => void; onClose: () => void }) {
+  const [mode, setMode] = useState<'box' | 'reel'>(part.reel || byLength(part.uom) ? 'reel' : 'box')
+  return (
+    <div className="sheet-modal" role="dialog" aria-modal="true" aria-label={mode === 'box' ? 'Count by the box' : 'Count a reel'} onClick={(e) => e.target === e.currentTarget && onClose()}>
+      <div className="sheet-card weigh box-sheet scroll">
+        <div className="seg mode-seg" role="group" aria-label="Count by">
+          <button type="button" className={mode === 'box' ? 'on' : ''} aria-pressed={mode === 'box'} onClick={() => setMode('box')}>Boxes</button>
+          <button type="button" className={mode === 'reel' ? 'on' : ''} aria-pressed={mode === 'reel'} onClick={() => setMode('reel')}>Reel</button>
+        </div>
+        {mode === 'box' ? <BoxCount part={part} onCount={onCount} onClose={onClose} /> : <ReelCount part={part} onCount={onCount} onClose={onClose} />}
+      </div>
+    </div>
+  )
+}
+
+/** Wire, cable, hose or chain on a reel: measure the reel instead of unrolling it. */
+function ReelCount({ part, onCount, onClose }: { part: Part; onCount: (n: number) => void; onClose: () => void }) {
+  const r = part.reel
+  const [unit, setUnit] = useState<ReelUnit>(r?.unit ?? 'in')
+  const [outside, setOutside] = useState('')
+  const [core, setCore] = useState(r ? String(r.core) : '')
+  const [width, setWidth] = useState(r ? String(r.width) : '')
+  const [thick, setThick] = useState(r ? String(r.thick) : '')
+  const out = reelOut(part.uom)
+  const len = reelLength(num(outside), num(core), num(width), num(thick))
+  const total = len === undefined ? undefined : toOut(len, unit, out)
+  const why = !outside || !core || !width || !thick ? 'Enter the four sizes' : num(outside) <= num(core) ? 'The outside of the wire must be bigger than the core' : len === undefined ? 'Check the sizes' : ''
+  const swap = (u: ReelUnit) => {
+    if (u === unit) return
+    const f = u === 'mm' ? 25.4 : 1 / 25.4
+    const conv = (v: string, d: number) => (v.trim() === '' || !Number.isFinite(num(v)) ? v : String(Math.round(num(v) * f * 10 ** d) / 10 ** d))
+    const big = u === 'mm' ? 1 : 3
+    setOutside(conv(outside, big)); setCore(conv(core, big)); setWidth(conv(width, big)); setThick(conv(thick, u === 'mm' ? 2 : 3))
+    setUnit(u)
+  }
+  const save = async () => {
+    if (total === undefined) return
+    const reel = { unit, core: num(core), width: num(width), thick: num(thick) }
+    if (JSON.stringify(reel) !== JSON.stringify(part.reel)) await db.parts.update(part.id, { reel })
+    onCount(total)
+  }
+  return (
+    <form className="weigh" onSubmit={(e) => { e.preventDefault(); save() }}>
+      <h2>Count a reel</h2>
+      <p className="muted small">{part.partNumber || part.description}{r ? ' · reel sizes from last time' : ''}</p>
+      <div className="seg" role="group" aria-label="Reel sizes in">
+        {(['in', 'mm'] as const).map((u) => <button type="button" key={u} className={unit === u ? 'on' : ''} aria-pressed={unit === u} onClick={() => swap(u)} aria-label={u === 'in' ? 'Reel sizes in inches' : 'Reel sizes in millimetres'}>{u}</button>)}
+      </div>
+      <div className="weigh-row">
+        <label>Across the wire (outside)<input type="number" inputMode="decimal" step="any" min={0} value={outside} onChange={(e) => setOutside(e.target.value)} aria-label="Outside of the wound wire" autoFocus /></label>
+        <label>Core (drum)<input type="number" inputMode="decimal" step="any" min={0} value={core} onChange={(e) => setCore(e.target.value)} aria-label="Core diameter" /></label>
+      </div>
+      <div className="weigh-row">
+        <label>Inside width<input type="number" inputMode="decimal" step="any" min={0} value={width} onChange={(e) => setWidth(e.target.value)} aria-label="Inside width between the flanges" /></label>
+        <label>Wire thickness<input type="number" inputMode="decimal" step="any" min={0} value={thick} onChange={(e) => setThick(e.target.value)} aria-label="Wire outside diameter" /></label>
+      </div>
+      <div className="chips" role="group" aria-label="THHN wire size">
+        <span className="muted small">THHN:</span>
+        {THHN_OD.map(([awg, d]) => <button type="button" key={awg} className="chip" onClick={() => setThick(String(unit === 'in' ? d : Math.round(d * 25.4 * 100) / 100))}>{awg} AWG</button>)}
+      </div>
+      <div className="weigh-result" aria-live="polite">
+        {total !== undefined ? <><strong className="box-total">{total}</strong> <span className="muted">{out === 'm' ? 'metres' : 'feet'}, about (±10%)</span></> : <span className="muted">{why}</span>}
+      </div>
+      <p className="muted small">Measure across the wound wire, not the flanges. Thickness is the wire’s outside, insulation included.</p>
+      <div className="row-btns">
+        <button type="button" className="btn" onClick={onClose}>Cancel</button>
+        <button type="submit" className="btn primary" disabled={total === undefined}>{total !== undefined ? `Use ${total}` : 'Use'}</button>
+      </div>
+    </form>
+  )
+}
+
+function BoxCount({ part, onCount, onClose }: { part: Part; onCount: (n: number) => void; onClose: () => void }) {
   const [boxes, setBoxes] = useState('')
   const [per, setPer] = useState(part.packSize ? String(part.packSize) : '')
   const [loose, setLoose] = useState('')
@@ -23,8 +98,8 @@ export function BoxSheet({ part, onCount, onClose }: { part: Part; onCount: (n: 
   }
 
   return (
-    <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Count by the box" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <form className="sheet-card weigh box-sheet" onSubmit={(e) => { e.preventDefault(); save() }}>
+    <>
+      <form className="weigh" onSubmit={(e) => { e.preventDefault(); save() }}>
         <h2>Count by the box</h2>
         <p className="muted small">{part.partNumber || part.description}</p>
         <div className="weigh-row">
@@ -44,7 +119,7 @@ export function BoxSheet({ part, onCount, onClose }: { part: Part; onCount: (n: 
         </div>
       </form>
       {photo && <PileCount onCount={(n) => { setLoose(String(n)); setPhoto(false) }} onClose={() => setPhoto(false)} />}
-    </div>
+    </>
   )
 }
 
@@ -99,7 +174,7 @@ export function PileCount({ onCount, onClose }: { onCount: (n: number) => void; 
 
   return (
     <div className="sheet-modal" role="dialog" aria-modal="true" aria-label="Count from a photo" onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="sheet-card pile-sheet">
+      <div className="sheet-card pile-sheet scroll">
         <h2>Count from a photo</h2>
         <input ref={input} type="file" accept="image/*" capture="environment" hidden onChange={(e) => pick(e.target.files?.[0])} aria-label="Photo of the parts" />
         {!img && !busy && <p className="muted small">Spread the parts on a plain surface (a sheet of paper, the bench) so they don’t overlap, then take the photo from straight above.</p>}

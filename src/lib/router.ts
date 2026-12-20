@@ -5,7 +5,7 @@ export type Route =
   | { name: 'list' }
   | { name: 'part'; id: string }
   | { name: 'edit'; id: string }
-  | { name: 'new'; cage?: string; loc?: string; fill?: boolean; machine?: string }
+  | { name: 'new'; cage?: string; loc?: string; fill?: boolean; machine?: string; pn?: string }
   | { name: 'equipment' }
   | { name: 'converter' }
   | { name: 'lube' }
@@ -35,6 +35,7 @@ export type Route =
   | { name: 'photocheck' }
   | { name: 'due'; days?: number; crit?: boolean }
   | { name: 'todo'; partId?: string }
+  | { name: 'changes' }
   | { name: 'vendors' }
   | { name: 'vendor'; name2: string }
   | { name: 'shelf'; cage: string; loc: string }
@@ -51,7 +52,7 @@ function parse(hash: string): Route {
   const [, a, b, c, d] = path.split('/').map(dec)
   if (a === 'part' && b) return { name: 'part', id: b }
   if (a === 'edit' && b) return { name: 'edit', id: b }
-  if (a === 'new') return { name: 'new', cage: q.get('cage') ?? undefined, loc: q.get('loc') ?? undefined, fill: q.get('fill') === '1', machine: q.get('machine') ?? undefined }
+  if (a === 'new') return { name: 'new', cage: q.get('cage') ?? undefined, loc: q.get('loc') ?? undefined, fill: q.get('fill') === '1', machine: q.get('machine') ?? undefined, pn: q.get('pn') ?? undefined }
   if (a === 'tidy' && b === 'loc') return { name: 'loctidy' }
   if (a === 'mccheck') return { name: 'mccheck' }
   if (a === 'sync') return { name: 'sync' }
@@ -81,6 +82,7 @@ function parse(hash: string): Route {
   if (a === 'photowalk') return { name: 'photowalk', retake: q.get('retake') === '1', cage: q.get('cage') ?? undefined, loc: q.get('loc') ?? undefined }
   if (a === 'photocheck') return { name: 'photocheck' }
   if (a === 'due') return { name: 'due', days: Number(q.get('days')) || undefined, crit: q.get('crit') === '1' }
+  if (a === 'changes') return { name: 'changes' }
   if (a === 'todo') return { name: 'todo', partId: q.get('part') ?? undefined }
   if (a === 'vendors') return { name: 'vendors' }
   if (a === 'vendor' && b) return { name: 'vendor', name2: b }

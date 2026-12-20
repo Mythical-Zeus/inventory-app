@@ -1,0 +1,16 @@
+hits: B@p1 S@p1 V@p2 F@p2 | words: 42
+others: ZZ-99881 ZZ-99882
+pnKey: 62052RSC3 | looks: 6205=n 12345=y 2021=n 04/12/2021=n 230V=n 12.5mm=n ZZ-99881=y A1=n HP=n 1750RPM=n 3.75=n
+lines: ["Part 6205- 2RS","Next line","Third"]
+split pn found: B
+reel in: 33182 | ft: 2765 | m: 843 | mm reel to m: 843
+bad sizes: undefined undefined undefined | out for FT/M/metres/EA: ft m m ft
+weight: {"value":0.1,"unit":"kg"} {"value":1.1,"unit":"lb"} {"value":655.34,"unit":"lb"} undefined undefined
+sniff: image/jpeg image/webp image/png ""
+undo loc: {"kind":"ok","fields":["Location"],"skipped":[]}
+undo loc+notes: {"kind":"ok","fields":["Location"],"skipped":["Notes"]}
+changed since: {"kind":"changed","field":"Location"}
+switch: {"kind":"ok","fields":["Critical"],"skipped":[]} | qty: {"kind":"ok","fields":["Quantity"],"skipped":[]}
+notes only: {"kind":"none","why":""} | added: {"kind":"none","why":""} | deleted: {"kind":"none","why":"Part deleted"}
+shown: Yes No "" 7
+count undo: ok changed none changed

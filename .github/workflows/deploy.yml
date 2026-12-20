@@ -15,7 +15,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # A broken build or a failing quick check stops the deploy, so the phone never updates to it.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx tsc -b
+      - run: npm run lint
+      # Playwright only for the test run (not a project dependency).
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      # Unit snapshots plus a quick set of browser suites; the full set (about 35 minutes) is run before each release.
+      - run: npm test -- unit test count data ca cb
+
   deploy:
+    needs: test
     runs-on: ubuntu-latest
     environment:
       name: github-pages

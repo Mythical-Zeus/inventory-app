@@ -1,29 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { db } from '../lib/db'
 import { linkParts } from '../lib/machines'
-import { matchManual, itemsToLines, type ManualResult } from '../lib/manual'
+import { matchManual, type ManualResult } from '../lib/manual'
+import { pdfLines } from '../lib/pdfText'
 import { go } from '../lib/router'
 import { toast } from '../lib/toast'
 import { Icon } from './Thumb'
-
-/** Reads the text out of a PDF, page by page. pdf.js (~1.8 MB) is only fetched the first time. */
-async function pdfLines(file: File, onPage: (n: number, of: number) => void): Promise<string[][]> {
-  const [pdfjs, worker] = await Promise.all([import('pdfjs-dist'), import('pdfjs-dist/build/pdf.worker.min.mjs?url')])
-  pdfjs.GlobalWorkerOptions.workerSrc = worker.default
-  const task = pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) })
-  const doc = await task.promise
-  const pages: string[][] = []
-  try {
-    for (let i = 1; i <= doc.numPages; i++) {
-      onPage(i, doc.numPages)
-      const page = await doc.getPage(i)
-      const tc = await page.getTextContent()
-      pages.push(itemsToLines(tc.items as { str: string; hasEOL?: boolean; transform?: number[] }[]))
-      page.cleanup()
-    }
-  } finally { await task.destroy() }
-  return pages
-}
 
 /** Pick a machine's manual (PDF): the parts list in it is matched against the parts you stock, and you tick which to add to the machine. */
 export function ManualImport({ machineId, already, onClose }: { machineId: string; already: Set<string>; onClose: () => void }) {

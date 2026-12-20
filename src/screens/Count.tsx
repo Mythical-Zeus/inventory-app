@@ -10,6 +10,7 @@ import { countSheetPdf } from '../lib/countSheet'
 import { shareOrDownload, stamp } from '../lib/files'
 import { toast } from '../lib/toast'
 import { useState } from 'react'
+import { SheetRead } from '../components/SheetRead'
 
 const fmtDate = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 
@@ -35,6 +36,7 @@ export function Count() {
   }, [settings.criticalDays, settings.countPlan])
 
   const [printing, setPrinting] = useState<Cage>()
+  const [reading, setReading] = useState<Cage>()
   const printSheet = async (c: Cage) => {
     setPrinting(c)
     try {
@@ -55,6 +57,7 @@ export function Count() {
 
   return (
     <div className="screen with-tabs">
+      {reading && <SheetRead cage={reading} name={cageName(settings, reading)} onClose={() => setReading(undefined)} />}
       <header className="topbar">
         <h1>Cycle count</h1>
       </header>
@@ -101,7 +104,7 @@ export function Count() {
             <div className="cage-head">
               <div>
                 <div className="cage-title">{cageName(settings, c)}</div>
-                <div className="muted small">{total.toLocaleString()} parts{total > 0 && <> · <button className="link inline count-sheet-link" onClick={() => printSheet(c)} disabled={!!printing} aria-label={`Paper count sheet for ${cageName(settings, c)}`}>{printing === c ? 'Making sheet…' : 'Paper count sheet'}</button></>}</div>
+                <div className="muted small">{total.toLocaleString()} parts{total > 0 && <> · <button className="link inline count-sheet-link" onClick={() => printSheet(c)} disabled={!!printing} aria-label={`Paper count sheet for ${cageName(settings, c)}`}>{printing === c ? 'Making sheet…' : 'Paper count sheet'}</button> · <button className="link inline sheet-read-link" onClick={() => setReading(c)} aria-label={`Read a filled sheet for ${cageName(settings, c)}`}>Read a filled sheet</button></>}</div>
               </div>
               {run ? (
                 <button className="btn primary" onClick={() => go(`/count/${run.id}`)}>Continue</button>

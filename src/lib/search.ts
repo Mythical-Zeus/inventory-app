@@ -14,7 +14,7 @@ export function haystack(p: Part): string {
   return h
 }
 function buildHaystack(p: Part): string {
-  const raw = [p.partNumber, p.description, p.manufacturer, p.mfrPartNumber, p.location, p.notes, p.whereUsed, p.vendor, p.vendorPn, p.altNumbers, p.id, p.labelText ?? '', p.category ?? '', ...(p.barcodes ?? [])]
+  const raw = [p.partNumber, p.description, p.manufacturer, p.mfrPartNumber, p.location, p.notes, p.whereUsed, p.vendor, p.vendorPn, p.altNumbers, p.id, p.labelText ?? '', p.category ?? '', ...(p.barcodes ?? []), p.docWords ?? '']
     .join(' ')
     .toLowerCase()
   return raw + ' ' + norm(raw)

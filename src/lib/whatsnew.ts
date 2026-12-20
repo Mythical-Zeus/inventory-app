@@ -1,6 +1,17 @@
 /** Shown once on the Home tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.39.0',
+    items: [
+      'Can use instead: on a part, Details → add parts that can stand in for it. When it runs out, its page, search, the machine page and the spares sheet point to one that has stock',
+      'Datasheets: add a PDF to a part (part page → Add a datasheet). It opens offline, and search finds words inside it',
+      'Cycle count → Read a filled sheet: photograph a filled-in paper count sheet; check the numbers it read, then save them into the count',
+      'More → Measure from a photo: lay a bank card beside a part, tap the card’s ends, then the part’s edges',
+      'Backups can be locked with a password (Import & export → Full backup)',
+      'The screen stays on while counting',
+    ],
+  },
+  {
     v: '0.38.0',
     items: [
       'Count a reel by its size: core, width, across the wire and the wire size give the feet left (about ±10%)',

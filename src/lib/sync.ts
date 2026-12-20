@@ -9,8 +9,7 @@
 import { useSyncExternalStore } from 'react'
 import { db, deletePart, LOCAL_CHANGE, PART_CHANGED_EVENT, restorePart, withReason, type DeletedPart, type Part } from './db'
 import { createMaster, fileMeta, findMaster, keepNewest, NeedSignIn, readFile, saveToDrive, signedIn, signIn, whoAmI, writeFile } from './drive'
-import { makeBackup } from './backup'
-import { stamp } from './files'
+import { backupFile } from './backup'
 import { setPartMachinesByNames } from './machines'
 import { getSettings, updateSettings, type Settings } from './settings'
 import { csvFieldsOf, EXCEL_DATE, EXCEL_SCI, FIELDS, parsePartsCsv, partsToCsv, sameCsvFields, type CsvPart } from './transfer'
@@ -153,12 +152,12 @@ export async function backupToDrive(onProgress?: (done: number, total: number) =
   if (!signedIn()) { set({ status: 'signin' }); throw new Error('Google’s sign-in ran out. Tap Reconnect, then back up again.') }
   backingUp = true
   try {
-    const blob = await makeBackup(getSettings(), onProgress)
-    await saveToDrive('Backups', `parts-backup_${stamp()}.zip`, blob)
+    const { blob, name, locked } = await backupFile(getSettings(), onProgress)
+    await saveToDrive('Backups', name, blob)
     await keepNewest('Backups', 4).catch(() => undefined)
     const now = Date.now()
     updateSettings({ driveBackupAt: now, lastBackupAt: now })
-    return `Backup saved to Drive: Inventory App › Backups (${(blob.size / 1024 / 1024).toFixed(1)} MB). The newest 4 are kept.`
+    return `${locked ? 'Locked backup' : 'Backup'} saved to Drive: Inventory App › Backups (${(blob.size / 1024 / 1024).toFixed(1)} MB). The newest 4 are kept.`
   } finally {
     backingUp = false
   }

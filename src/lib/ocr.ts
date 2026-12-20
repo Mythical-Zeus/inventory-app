@@ -111,3 +111,25 @@ export async function readLines(image: HTMLCanvasElement): Promise<{ lines: stri
       }
   return { lines, score }
 }
+
+export interface BoxWord { text: string; conf: number; x0: number; y0: number; x1: number; y1: number }
+/** OCR as lines of words with their positions (for reading a filled-in paper count sheet). */
+export async function readBoxes(image: HTMLCanvasElement): Promise<BoxWord[][]> {
+  const [w, { PSM }] = await Promise.all([getOcrWorker(), import('tesseract.js')])
+  // Sparse-text mode (used for labels) drops a lone digit like "7"; a page of rows reads better as a column of lines.
+  await w.setParameters({ tessedit_pageseg_mode: PSM.SINGLE_COLUMN })
+  let data
+  try {
+    data = (await w.recognize(image, {}, { blocks: true })).data
+  } finally {
+    await w.setParameters({ tessedit_pageseg_mode: PSM.SPARSE_TEXT })
+  }
+  const lines: BoxWord[][] = []
+  for (const b of data.blocks ?? [])
+    for (const p of b.paragraphs)
+      for (const l of p.lines) {
+        const ws = l.words.filter((wd) => wd.text.trim()).map((wd) => ({ text: wd.text, conf: wd.confidence, ...wd.bbox }))
+        if (ws.length) lines.push(ws)
+      }
+  return lines
+}

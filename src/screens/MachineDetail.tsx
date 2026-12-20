@@ -9,6 +9,7 @@ import { machineUrl } from '../lib/labels'
 import { Icon, Thumb } from '../components/Thumb'
 import { byLocation, db, locKey, natural, PLATE_FIELDS, type Part, type PartMachine } from '../lib/db'
 import { linkParts, relink, unlink, updateLink } from '../lib/machines'
+import { standInsOf } from '../lib/standins'
 import { back, go } from '../lib/router'
 import { cageName, useSettings, type Settings } from '../lib/settings'
 import { toast } from '../lib/toast'
@@ -40,11 +41,18 @@ export function MachineDetail({ id }: { id: string }) {
       .map((link, i) => ({ link, part: parts[i] }))
       .filter((r): r is { link: PartMachine; part: Part } => !!r.part)
       .sort((a, b) => a.part.cage.localeCompare(b.part.cage) || byLocation(locKey(a.part), locKey(b.part)) || natural(a.part.partNumber, b.part.partNumber))
-    return { machine, rows }
+    // Out-of-stock parts: what can be used instead, if it has some.
+    const subIds = [...new Set(rows.flatMap((r) => (r.part.quantity <= 0 ? r.part.standIns ?? [] : [])))]
+    const subs = new Map((await db.parts.bulkGet(subIds)).filter((p): p is Part => !!p).map((p) => [p.id, p]))
+    const standIn = new Map(rows.flatMap((r) => {
+      const best = r.part.quantity <= 0 ? standInsOf(r.part, subs).filter((p) => p.quantity > 0 && !p.obsolete).sort((a, b) => b.quantity - a.quantity)[0] : undefined
+      return best ? [[r.part.id, best] as const] : []
+    }))
+    return { machine, rows, standIn }
   }, [id])
 
   if (!data) return <div className="screen" />
-  const { machine, rows } = data
+  const { machine, rows, standIn } = data
   if (!machine || !rows) return <div className="screen"><div className="empty"><p>Machine not found.</p><button className="btn" onClick={() => go('/equipment', true)}>Equipment</button></div></div>
 
   const frame = findFrame(`${machine.model} ${machine.notes} ${machine.name}`)
@@ -129,6 +137,7 @@ export function MachineDetail({ id }: { id: string }) {
                   <div className="row-main">
                     <div className="row-title">{part.partNumber || <span className="muted">No part #</span>}{part.critical && <span className="crit-dot" aria-label="Critical" />}</div>
                     <div className="row-sub">{part.description || part.manufacturer || '—'}</div>
+                    {!editing && standIn?.get(part.id) && <div className="used-for standin-line">Use instead: <strong>{standIn.get(part.id)!.partNumber || standIn.get(part.id)!.description}</strong> · {standIn.get(part.id)!.quantity} on {standIn.get(part.id)!.location || cageName(settings, standIn.get(part.id)!.cage)}</div>}
                     {(link.qty || link.note || editing) && <div className="used-for">{[link.qty && `Uses ${link.qty}`, link.note].filter(Boolean).join(' · ') || (editing ? `${cageName(settings, part.cage)} · ${locKey(part)}` : '')}</div>}
                   </div>
                   <div className={`row-qty ${part.quantity <= 0 ? 'qty-zero' : ''}`}><strong>{part.quantity}</strong><span>{part.uom}</span></div>

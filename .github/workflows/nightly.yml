@@ -1,0 +1,31 @@
+name: Nightly full tests
+
+# The whole browser test set (about 35 minutes), every night, so a problem between releases shows up the next morning.
+# A failure shows as a red run on GitHub's Actions tab; it never touches the live app.
+on:
+  schedule:
+    - cron: '17 8 * * *' # 08:17 UTC, about 3 AM in the US Eastern time zone
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  full:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright && npx playwright install --with-deps chromium
+      - run: npm test -- --long
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs
+          path: tests/.work/logs/
+          retention-days: 14

@@ -59,6 +59,8 @@ export interface Settings {
   driveBackup?: boolean
   /** When the last backup went to Drive. */
   driveBackupAt?: number
+  /** Password that locks backup files (Drive and Back up now). Kept on this phone only, never put in a backup. */
+  backupPass?: string
   /** The user's own columns in the Drive CSV, in order (written after the app's columns). */
   extraColumns?: string[]
   /** Ask for a second count when off by more than this % (0 = any difference, -1 = never). */

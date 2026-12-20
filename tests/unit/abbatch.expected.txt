@@ -1,0 +1,17 @@
+standInsOf A: B,C,D
+withStandIns [A,E]: A,B,E
+withStandIns [B,A]: B,A
+withStandIns none out: B,E
+standsInFor: true false false false
+toMm: 52.00 undefined undefined undefined
+showMm: 52.0 mm · 2.047″ | 152 mm · 6.000″ | 3.2 mm · 0.126″
+dist: 5 | tapError: 0.93%
+readNumber: "12"=12 "l2"=12 "O"=0 "5S"=55 "1,5"=1.5 "B0"=80 "|"=1 "12a"=12 ""=undefined "—"=undefined "1234567"=undefined "(7)"=7
+sheet header: true | rows: p1=12(12) p2=17(l7) p3=-() p5=0(O)
+no header: false p1=12 p2=17 p3=- p5=0
+wordsOf: deep groove ball bearing 6205-2rs the of c3 25x52x15 mm and/or
+locked: true false | bigger by: 96
+round trip: true
+wrong password: true
+cut short: error
+empty: 0

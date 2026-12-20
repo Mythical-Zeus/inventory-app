@@ -243,3 +243,12 @@ Things that can only be tested on the real phone. Note anything that fails and s
 180. [ ] **Smaller photos:** add a photo to a part: it shows as before. Import & export → MC photos still opens on the PC.
 181. [ ] **Count rows:** count a shelf: rows without a box size have no box button and a wider count box. Box mode at the top gives a **Boxes** button on every row.
 182. [ ] **Large text panels:** Text size Larger and Glove mode on, open Count by the box: the panel scrolls and Cancel/Use are reachable.
+
+## Added in 0.39.0
+183. [ ] **Can use instead:** open a part → Details → **Add a part that can be used instead…** → pick another → **Link**. Set the first part to 0: its page shows "None left · use instead" with the other part's shelf. Search its number: the stand-in is listed under it with a "Use instead" tag.
+184. [ ] **Stand-ins on machines:** a machine with that part shows "Use instead: …" under it; its **Spares sheet** prints "Use … (qty)" under the shelf.
+185. [ ] **Datasheet:** part page → **Add a datasheet (PDF)** → pick a maker's PDF. It says "searchable". Search a word that is only in the PDF: the part comes up. Turn on airplane mode and open the PDF.
+186. [ ] **Read a filled sheet:** print a Paper count sheet, write counts on a few rows (clear, separate digits), then Cycle count → **Read a filled sheet** → photograph it flat in good light. Fix any wrong numbers, untick rows you don't want, **Save**. The counts show in that cage's count.
+187. [ ] **Measure:** More → **Measure from a photo**, lay a bank card next to a bearing, photo from straight above. Tap the card's two short ends, pick **OD**, tap across the bearing. Compare with calipers. **Look up** opens Sizes.
+188. [ ] **Locked backup:** Import & export → **Set a password**, make a backup: the file ends in .locked. Restore it: it opens on this phone without asking. On another phone (or after Turn off) it asks for the password; a wrong one says so. **Write the password down**: without it the backup can't be opened.
+189. [ ] **Screen stays on:** count a shelf and wait past the screen timeout: the screen stays on. Leave the count: it times out as usual again.

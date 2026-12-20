@@ -14,9 +14,11 @@ export async function spaceByKind(): Promise<SpaceUse[]> {
   const extra = await sum(db.extraPhotos, (p) => p.full.size + p.thumb.size)
   const shelf = await sum(db.shelfPhotos, (p) => p.full.size + p.thumb.size)
   const machine = await sum(db.machineMedia, (m) => (m.blob?.size ?? 0) + (m.thumb?.size ?? 0))
+  const docs = await sum(db.partDocs, (d) => d.blob.size)
   return [
     { label: 'Part photos', bytes: main.bytes + extra.bytes, count: main.count + extra.count },
     { label: 'Shelf photos', bytes: shelf.bytes, count: shelf.count },
     { label: 'Machine photos & documents', bytes: machine.bytes, count: machine.count },
+    { label: 'Part datasheets', bytes: docs.bytes, count: docs.count },
   ]
 }

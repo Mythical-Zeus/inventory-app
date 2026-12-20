@@ -1,7 +1,8 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../components/Thumb'
-import { inspectBackup, makeBackup, restoreBackup } from '../lib/backup'
+import { backupFile, inspectBackup, NeedPassword, openBackupFile, restoreBackup } from '../lib/backup'
+import { BackupPasswordRow, PasswordSheet } from '../components/BackupPassword'
 import { BackupCheckButton } from '../components/BackupCheck'
 import { listPhoneCopies, openPhoneCopy, savePhoneCopy, type PhoneCopy } from '../lib/phoneCopy'
 import { CAGES, db, type Cage } from '../lib/db'
@@ -152,16 +153,23 @@ export function Data() {
   })
 
   const backup = () => run('Making backup…', async () => {
-    const blob = await makeBackup(s, (d, t) => setBusy(`Adding photos ${d}/${t}…`))
-    const r = await shareOrDownload(blob, `parts-backup_${stamp()}.zip`, 'Parts backup')
+    const f = await backupFile(s, (d, t) => setBusy(`Adding photos ${d}/${t}…`))
+    const r = await shareOrDownload(f.blob, f.name, 'Parts backup')
     if (r !== 'cancelled') {
       updateSettings({ lastBackupAt: Date.now() })
-      setMsg(`Backup ${r === 'shared' ? 'shared' : 'saved to Downloads'} (${(blob.size / 1024 / 1024).toFixed(1)} MB).`)
+      setMsg(`${f.locked ? 'Locked backup' : 'Backup'} ${r === 'shared' ? 'shared' : 'saved to Downloads'} (${(f.blob.size / 1024 / 1024).toFixed(1)} MB).`)
     }
   })
 
-  const pickZip = (file?: File) => file && run('Reading backup…', async () => {
-    setRestore({ ...(await inspectBackup(file)), file: file.name })
+  const [askPw, setAskPw] = useState<{ file: File; wrong: boolean }>()
+  const pickZip = (file?: File, password?: string) => file && run('Reading backup…', async () => {
+    setAskPw(undefined)
+    let zip: Blob
+    try { zip = await openBackupFile(file, s, password) } catch (e) {
+      if (e instanceof NeedPassword) { setAskPw({ file, wrong: e.wrong }); return }
+      throw e
+    }
+    setRestore({ ...(await inspectBackup(zip)), file: file.name })
   })
 
   const doRestore = () => restore && run('Restoring…', async () => {
@@ -296,8 +304,10 @@ export function Data() {
         </button>
         <BackupCheckButton disabled={!!busy} />
         <div className="muted small center">Last backup: {when(s.lastBackupAt)}</div>
-        <input ref={zipInput} type="file" accept=".zip,application/zip" hidden onChange={(e) => { pickZip(e.target.files?.[0]); e.target.value = '' }} />
+        <input ref={zipInput} type="file" accept=".zip,.locked,application/zip,application/octet-stream" hidden onChange={(e) => { pickZip(e.target.files?.[0]); e.target.value = '' }} />
+        <BackupPasswordRow />
       </div>
+      {askPw && <PasswordSheet wrong={askPw.wrong} onPassword={(pw) => pickZip(askPw.file, pw)} onClose={() => setAskPw(undefined)} />}
 
       <h2 className="section-title">Copies on this phone</h2>
       <div className="card stack phone-copies">

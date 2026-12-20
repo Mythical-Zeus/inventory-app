@@ -11,8 +11,10 @@ import { ShelfPhoto } from '../components/ShelfPhoto'
 import { byLocation, db, locKey, NO_LOCATION, natural, recordCount, undoCount, type CountEntry, type Part, isActive } from '../lib/db'
 import { back, enc, go } from '../lib/router'
 import { cageName, needsRecount, useSettings } from '../lib/settings'
+import { useWakeLock } from '../lib/useWakeLock'
 
 export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
+  useWakeLock()
   const settings = useSettings()
   const [voice, setVoice] = useState(() => sessionStorage.getItem('inv.voice') === '1' && voiceSupported())
   const [vState, setVState] = useState<'listening' | 'stopped' | 'denied' | 'error'>('stopped')

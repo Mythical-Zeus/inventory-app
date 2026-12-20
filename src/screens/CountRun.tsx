@@ -3,8 +3,10 @@ import { Icon } from '../components/Thumb'
 import { byLocation, db, locKey, isActive } from '../lib/db'
 import { back, enc, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
+import { useWakeLock } from '../lib/useWakeLock'
 
 export function CountRun({ id }: { id: string }) {
+  useWakeLock()
   const settings = useSettings()
   const data = useLiveQuery(async () => {
     const run = await db.runs.get(id)

@@ -1,4 +1,5 @@
-import { db, natural } from './db'
+import { db, natural, type Part } from './db'
+import { standInsOf } from './standins'
 import { machineUrl, pdfSafe } from './labels'
 import { cageName, type Settings } from './settings'
 
@@ -13,6 +14,10 @@ export async function machineSheetPdf(s: Settings, machineId: string): Promise<{
   const parts = await db.parts.bulkGet(links.map((l) => l.partId))
   const rows = links.flatMap((l, i) => (parts[i] && !parts[i]!.obsolete ? [{ l, p: parts[i]! }] : []))
   rows.sort((a, b) => natural(a.p.partNumber, b.p.partNumber))
+  // A part with none left: the in-stock part that can be used instead, printed under its shelf.
+  const subIds = [...new Set(rows.flatMap(({ p }) => (p.quantity <= 0 ? p.standIns ?? [] : [])))]
+  const subs = new Map((await db.parts.bulkGet(subIds)).filter((x): x is Part => !!x).map((x) => [x.id, x]))
+  const standIn = (p: Part) => standInsOf(p, subs).filter((x) => x.quantity > 0 && !x.obsolete).sort((a, b) => b.quantity - a.quantity)[0]
   const [{ jsPDF }, QR] = await Promise.all([import('jspdf'), import('qrcode')])
   const doc = new jsPDF({ unit: 'in', format: 'letter', orientation: 'portrait', compress: true })
   const t = (x: string) => pdfSafe(x)
@@ -65,8 +70,10 @@ export async function machineSheetPdf(s: Settings, machineId: string): Promise<{
     doc.text(fit(l.note || '', X.use - X.note - 0.1), X.note, y)
     doc.text(fit(l.qty || '', X.where - X.use - 0.08), X.use, y)
     doc.text(fit(`${cageName(s, p.cage)} · ${p.location.trim() || 'no shelf'}`, X.oh - X.where - 0.55), X.where, y)
-    doc.setFont('helvetica', p.quantity === 0 ? 'bold' : 'normal')
-    doc.text(p.quantity === 0 ? 'OUT' : `${p.quantity} ${p.uom || ''}`.trim(), X.oh, y, { align: 'right' })
+    const sub = p.quantity <= 0 ? standIn(p) : undefined
+    if (sub) { doc.setFontSize(8); doc.setFont('helvetica', 'bold'); doc.text(fit(`Use ${sub.partNumber || sub.description} · ${sub.location.trim() || cageName(s, sub.cage)} (${sub.quantity})`, X.oh - X.where), X.where, y + 0.15); doc.setFont('helvetica', 'normal'); doc.setFontSize(9) }
+    doc.setFont('helvetica', p.quantity <= 0 ? 'bold' : 'normal')
+    doc.text(p.quantity <= 0 ? 'OUT' : `${p.quantity} ${p.uom || ''}`.trim(), X.oh, y, { align: 'right' })
     doc.setFont('helvetica', 'normal')
     doc.setDrawColor(210); doc.line(L, y + 0.22, R, y + 0.22); doc.setDrawColor(0)
     y += ROW

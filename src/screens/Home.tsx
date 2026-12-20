@@ -11,6 +11,7 @@ import { planLine, planStatus } from '../lib/plan'
 import { noteSearch, recentIds } from '../lib/recent'
 import { go } from '../lib/router'
 import { withReplacements } from '../lib/replaced'
+import { standsInFor, withStandIns } from '../lib/standins'
 import { searchParts } from '../lib/search'
 import { cageName, updateSettings, useSettings } from '../lib/settings'
 import { useOnline } from '../lib/online'
@@ -39,7 +40,7 @@ export function Home() {
   const deferred = useDeferredValue(query)
   const searching = deferred.trim() !== ''
 
-  const hits = useMemo(() => (parts && searching ? withReplacements(searchParts(parts, deferred), parts) : []), [parts, searching, deferred])
+  const hits = useMemo(() => (parts && searching ? withStandIns(withReplacements(searchParts(parts, deferred), parts), parts) : []), [parts, searching, deferred])
   const recent = useMemo(() => {
     if (!parts) return []
     const byId = new Map(parts.map((p) => [p.id, p]))
@@ -95,7 +96,7 @@ export function Home() {
       {searching ? (
         <>
           <ul className="list calm home-hits">
-            {hits.slice(0, HITS).map((p) => <PartRow key={p.id} part={p} sub={[p.description ? p.partNumber : p.manufacturer, p.location].filter(Boolean).join(' · ')} />)}
+            {hits.slice(0, HITS).map((p, i) => <PartRow key={p.id} part={p} standIn={standsInFor(hits[i - 1], p)} sub={[p.description ? p.partNumber : p.manufacturer, p.location].filter(Boolean).join(' · ')} />)}
           </ul>
           {hits.length === 0 && parts && <div className="empty no-hits"><p>No match for “{deferred.trim()}”.</p><button className="btn small" onClick={seeAll}>Search in Parts</button></div>}
           {hits.length > 0 && <button className="link home-more" onClick={seeAll}>{hits.length > HITS ? `See all ${hits.length.toLocaleString()} in Parts ›` : 'Open in Parts ›'}</button>}

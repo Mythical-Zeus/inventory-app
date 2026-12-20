@@ -31,7 +31,7 @@ jobs:
       # Playwright only for the test run (not a project dependency).
       - run: npm install --no-save playwright && npx playwright install --with-deps chromium
       # Unit snapshots plus a quick set of browser suites; the full set (about 35 minutes) is run before each release.
-      - run: npm test -- unit test count data ca cb
+      - run: npm test -- unit test count data ca cb cc
 
   deploy:
     needs: test

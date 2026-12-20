@@ -31,6 +31,10 @@ export interface Part {
   packSize?: number
   /** App-only: the reel last measured for this part (core, inside width, wire size), so the next count only needs the outside. */
   reel?: { unit: 'in' | 'mm'; core: number; width: number; thick: number }
+  /** App-only: parts that can be used in place of this one (both stay stocked). Kept on both parts. */
+  standIns?: string[]
+  /** App-only: words from the part's attached datasheets, so search finds them. */
+  docWords?: string
   /** Barcodes on the maker's box or bag (UPC, EAN, Code 128…), linked so scanning the box opens the part. App only: not in the CSV. */
   barcodes?: string[]
   /** Everything read off the part's label by Fill from photo, so search finds it. */
@@ -156,6 +160,19 @@ export interface Machine {
 }
 
 /** A machine's photo, stored file (manual, drawing) or web link. */
+/** A datasheet or drawing kept with a part (works offline). Words from a PDF's text go into the part's docWords for search. */
+export interface PartDoc {
+  id?: number
+  partId: string
+  name: string
+  blob: Blob
+  type: string
+  size: number
+  createdAt: number
+  /** Words read from the PDF (for search). */
+  words?: string
+}
+
 export interface MachineMedia {
   id?: number
   machineId: string
@@ -220,6 +237,7 @@ export const db = new Dexie('inventory') as Dexie & {
   history: EntityTable<HistoryEntry, 'id'>
   embeddings: EntityTable<Embedding, 'key'>
   machineMedia: EntityTable<MachineMedia, 'id'>
+  partDocs: EntityTable<PartDoc, 'id'>
   shelfPhotos: EntityTable<ShelfPhoto, 'key'>
   lube: EntityTable<LubePoint, 'id'>
   /** Small app state too big for localStorage (the last CSV synced with Drive). */
@@ -289,6 +307,7 @@ db.version(12).stores({ lube: '++id, machineId, partId' })
 db.version(13).stores({ kv: 'key' })
 db.version(14).stores({ trash: '++id, at' })
 db.version(15).stores({ seen: 'partId' })
+db.version(16).stores({ partDocs: '++id, partId' })
 db.version(10).stores({}).upgrade(async (tx) => {
   const hist: HistoryEntry[] = await tx.table('history').toArray()
   const byPart = new Map<string, HistoryEntry[]>()
@@ -447,13 +466,15 @@ export async function savePart(part: Part): Promise<void> {
   await db.parts.put({ ...part, updatedAt: Date.now() })
 }
 
-export interface DeletedPart { part: Part; photo?: Photo; counts: CountEntry[]; links?: PartMachine[]; extras?: ExtraPhoto[]; history?: HistoryEntry[] }
+export interface DeletedPart { part: Part; photo?: Photo; counts: CountEntry[]; links?: PartMachine[]; extras?: ExtraPhoto[]; history?: HistoryEntry[]; docs?: PartDoc[] }
 
 /** Deletes a part and returns everything removed, so it can be undone. */
 export async function deletePart(id: string): Promise<DeletedPart | undefined> {
-  return db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines, db.extraPhotos, db.history], async () => {
+  return db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines, db.extraPhotos, db.history, db.partDocs], async () => {
     const part = await db.parts.get(id)
     if (!part) return undefined
+    const docs = await db.partDocs.where('partId').equals(id).toArray()
+    await db.partDocs.where('partId').equals(id).delete()
     const history = await db.history.where('partId').equals(id).toArray()
     await db.history.where('partId').equals(id).delete()
     const photo = await db.photos.get(id)
@@ -465,13 +486,14 @@ export async function deletePart(id: string): Promise<DeletedPart | undefined> {
     await db.photos.delete(id)
     await db.counts.where('partId').equals(id).delete()
     await db.partMachines.where('partId').equals(id).delete()
-    return { part, photo, counts, links, extras, history }
+    return { part, photo, counts, links, extras, history, docs }
   })
 }
 
 export async function restorePart(d: DeletedPart): Promise<void> {
-  await withReason(null, () => db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines, db.extraPhotos, db.history], async () => {
+  await withReason(null, () => db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines, db.extraPhotos, db.history, db.partDocs], async () => {
     if (d.history?.length) await db.history.bulkPut(d.history)
+    if (d.docs?.length) await db.partDocs.bulkPut(d.docs)
     if (d.extras?.length) await db.extraPhotos.bulkPut(d.extras)
     await db.parts.put({ ...d.part, updatedAt: Date.now() }) // back again: counts as a change for the next MC file
     if (d.photo) await db.photos.put(d.photo)
@@ -554,7 +576,7 @@ export async function requestPersistentStorage(): Promise<boolean> {
 
 export const splitAlts = (s: string | undefined) => (s ?? '').split(/[;,\n]+/).map((x) => x.trim()).filter(Boolean)
 
-export interface PartSnapshot { parts: Part[]; photos: Photo[]; counts: CountEntry[]; todos: Todo[]; links: PartMachine[]; extras: ExtraPhoto[]; history?: HistoryEntry[]; lube?: LubePoint[] }
+export interface PartSnapshot { parts: Part[]; photos: Photo[]; counts: CountEntry[]; todos: Todo[]; links: PartMachine[]; extras: ExtraPhoto[]; history?: HistoryEntry[]; lube?: LubePoint[]; docs?: PartDoc[] }
 
 /** Everything about these parts, so a merge or bulk change can be undone. */
 export async function snapshot(ids: string[]): Promise<PartSnapshot> {
@@ -568,11 +590,16 @@ export async function snapshot(ids: string[]): Promise<PartSnapshot> {
     db.history.where('partId').anyOf(ids).toArray(),
     db.lube.where('partId').anyOf(ids).toArray(),
   ])
-  return { parts: parts.filter((p): p is Part => !!p), photos: photos.filter((p): p is Photo => !!p), counts, todos, links, extras, history, lube }
+  const docs = await db.partDocs.where('partId').anyOf(ids).toArray()
+  return { parts: parts.filter((p): p is Part => !!p), photos: photos.filter((p): p is Photo => !!p), counts, todos, links, extras, history, lube, docs }
 }
 
 export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []): Promise<void> {
-  await withReason('Undone', () => db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.extraPhotos, db.history, db.lube], async () => {
+  await withReason('Undone', () => db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.extraPhotos, db.history, db.lube, db.partDocs], async () => {
+    if (s.docs) {
+      await db.partDocs.where('partId').anyOf([...s.parts.map((p) => p.id), ...alsoRemove]).delete()
+      await db.partDocs.bulkPut(s.docs)
+    }
     if (s.history) {
       await db.history.where('partId').anyOf([...s.parts.map((p) => p.id), ...alsoRemove]).delete()
       await db.history.bulkPut(s.history)
@@ -598,7 +625,9 @@ export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []
  */
 export async function mergeParts(keepId: string, others: string[]): Promise<PartSnapshot> {
   const snap = await snapshot([keepId, ...others])
-  await withReason('Merged', () => db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.machines, db.extraPhotos, db.history, db.lube], async () => {
+  await withReason('Merged', () => db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.machines, db.extraPhotos, db.history, db.lube, db.partDocs], async () => {
+    // Datasheets go with the part that is kept.
+    await db.partDocs.where('partId').anyOf(others).modify({ partId: keepId })
     const keep = (await db.parts.get(keepId))!
     const rest = (await db.parts.bulkGet(others)).filter((p): p is Part => !!p)
     const merged: Part = { ...keep }
@@ -616,6 +645,8 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
       merged.packSize ??= o.packSize
       merged.reel ??= o.reel
       merged.replacedBy ??= o.replacedBy
+      if (o.docWords) merged.docWords = [...new Set(`${merged.docWords ?? ''} ${o.docWords}`.split(' ').filter(Boolean))].join(' ')
+      if (o.standIns?.length) merged.standIns = [...new Set([...(merged.standIns ?? []), ...o.standIns])]
       if (o.mc) merged.mc = { ...o.mc, ...(merged.mc ?? {}) }
       // Mixed stock: the earliest use-by date is the one to watch.
       if (o.useBy && (!merged.useBy || o.useBy < merged.useBy)) merged.useBy = o.useBy
@@ -632,7 +663,10 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
     }
     merged.updatedAt = Date.now()
     if (merged.replacedBy === keepId || others.includes(merged.replacedBy ?? '')) delete merged.replacedBy
+    if (merged.standIns) { merged.standIns = merged.standIns.filter((id) => id !== keepId && !others.includes(id)); if (!merged.standIns.length) delete merged.standIns }
     await db.parts.put(merged)
+    // Stand-in links to a merged-away part now point at the one kept.
+    await db.parts.filter((p) => p.id !== keepId && !!p.standIns?.some((id) => others.includes(id))).modify((p) => { p.standIns = [...new Set(p.standIns!.map((id) => (others.includes(id) ? keepId : id)))] })
     // Parts replaced by one of the merged-away parts now point at the one kept.
     await db.parts.filter((p) => !!p.replacedBy && others.includes(p.replacedBy)).modify((p) => { p.replacedBy = keepId })
     // Count entries move over; two in the same count become one (their numbers add up, like the quantities).

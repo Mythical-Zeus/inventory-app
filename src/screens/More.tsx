@@ -29,6 +29,7 @@ export function More() {
     ] },
     { name: 'Reference', rows: [
       { icon: 'search', title: 'Size lookup', sub: 'Bearings, belts, seals, chain, motors, threads, fittings', to: '/sizes' },
+      { icon: 'ruler', title: 'Measure from a photo', sub: 'Bearing, seal or bolt sizes · with a card for scale', to: '/measure' },
       { icon: 'wrench', title: 'Shop tables', sub: 'V-belt ID, belt length, hose, motor amps, fuses, bolt torque', to: '/shop' },
       { icon: 'drop', title: 'Lube chart', sub: lubeCount ? `${lubeCount} lube point${lubeCount === 1 ? '' : 's'} · by oil and grease` : 'Which oil or grease each machine takes', to: '/lube' },
       { icon: 'ruler', title: 'Converter', sub: 'Inch/mm and fractions, pressure, torque, temp, flow…', to: '/converter' },

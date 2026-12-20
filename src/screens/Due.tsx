@@ -8,12 +8,14 @@ import { agoText, isDue, lastCountedMap } from '../lib/due'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 import { toast } from '../lib/toast'
+import { useWakeLock } from '../lib/useWakeLock'
 
 const SPANS = [30, 60, 90, 180]
 const PAGE = 150
 
 /** Parts not counted lately (or ever). Count them right here; each count joins the cage's open count. */
 export function Due({ days: initialDays, crit: initialCrit }: { days?: number; crit?: boolean }) {
+  useWakeLock()
   const settings = useSettings()
   const [crit, setCrit] = useState(!!initialCrit)
   const [days, setDays] = useState<number>(initialDays ?? (initialCrit ? settings.criticalDays : 90))

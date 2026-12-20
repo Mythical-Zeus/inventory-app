@@ -1,7 +1,8 @@
-import { db, machinesFromText, withReason, type HistoryEntry, type MachineMedia, type ShelfPhoto, type LubePoint, type ExtraPhoto, type CountEntry, type CountRun, type Machine, type Part, type PartMachine, type Todo, type Vendor } from './db'
+import { db, machinesFromText, withReason, type HistoryEntry, type MachineMedia, type PartDoc, type ShelfPhoto, type LubePoint, type ExtraPhoto, type CountEntry, type CountRun, type Machine, type Part, type PartMachine, type Todo, type Vendor } from './db'
 import { updateSettings, type Settings } from './settings'
 import { damagedEntries, readZip, ZipWriter } from './zip'
 import { asImage, sniffType } from './image'
+import { stamp } from './files'
 import { mcSent, noteSent, type Sent } from './mc'
 
 const FORMAT = 'parts-inventory-backup'
@@ -23,13 +24,17 @@ interface Manifest {
   machineMedia?: Omit<MachineMedia, 'blob' | 'thumb'>[]
   lube?: LubePoint[]
   shelfPhotos?: (Omit<ShelfPhoto, 'full' | 'thumb'> & { n: number })[]
+  /** Datasheets on parts (files in docs/<id>). */
+  partDocs?: Omit<PartDoc, 'blob'>[]
   /** What Maintenance Connection already has (for Retire in MC). */
   mcSent?: Sent
   /** A copy kept on the phone without photos: restoring it keeps the photos already on the phone. */
   noPhotos?: boolean
 }
 
-export async function makeBackup(settings: Settings, onProgress?: (done: number, total: number) => void, opts: { photos?: boolean } = {}): Promise<Blob> {
+export async function makeBackup(allSettings: Settings, onProgress?: (done: number, total: number) => void, opts: { photos?: boolean } = {}): Promise<Blob> {
+  // The backup password never goes inside a backup.
+  const { backupPass: _bp, ...settings } = allSettings
   if (opts.photos === false) {
     const [parts, runs, counts, vendors, todos, machines, partMachines, history, lube] = await Promise.all([db.parts.toArray(), db.runs.toArray(), db.counts.toArray(), db.vendors.toArray(), db.todos.toArray(), db.machines.toArray(), db.partMachines.toArray(), db.history.toArray(), db.lube.toArray()])
     const zip = new ZipWriter()
@@ -57,6 +62,12 @@ export async function makeBackup(settings: Settings, onProgress?: (done: number,
   for (const [n, k] of shelfKeys.entries()) {
     const sp = await db.shelfPhotos.get(k)
     if (sp) manifest.shelfPhotos.push({ key: sp.key, cage: sp.cage, loc: sp.loc, at: sp.at, n })
+  }
+  const docKeys = (await db.partDocs.toCollection().primaryKeys()) as number[]
+  manifest.partDocs = []
+  for (const k of docKeys) {
+    const d = await db.partDocs.get(k)
+    if (d) { const { blob: _b, ...meta } = d; manifest.partDocs.push(meta) }
   }
   await zip.add('data.json', JSON.stringify(manifest))
   let i = 0
@@ -88,6 +99,10 @@ export async function makeBackup(settings: Settings, onProgress?: (done: number,
       await zip.add(`shelf-thumbs/${m.n}.jpg`, sp.thumb)
     }
   }
+  for (const k of docKeys) {
+    const d = await db.partDocs.get(k)
+    if (d) await zip.add(`docs/${k}`, d.blob)
+  }
   return zip.finish()
 }
 
@@ -106,7 +121,7 @@ export async function inspectBackup(file: Blob): Promise<{ info: BackupInfo; ent
 /** Replaces everything on this phone with the backup's contents. */
 export async function restoreBackup(entries: Map<string, Blob>, manifest: Manifest, onProgress?: (done: number, total: number) => void): Promise<void> {
   const keepPhotos = !!manifest.noPhotos
-  await withReason(null, () => db.transaction('rw', [db.parts, db.photos, db.runs, db.counts, db.vendors, db.todos, db.machines, db.partMachines, db.extraPhotos, db.history, db.machineMedia, db.embeddings, db.shelfPhotos, db.lube], async () => {
+  await withReason(null, () => db.transaction('rw', [db.parts, db.photos, db.runs, db.counts, db.vendors, db.todos, db.machines, db.partMachines, db.extraPhotos, db.history, db.machineMedia, db.embeddings, db.shelfPhotos, db.lube, db.partDocs], async () => {
     await Promise.all([db.lube.clear(), db.history.clear(), db.parts.clear(), db.runs.clear(), db.counts.clear(), db.vendors.clear(), db.todos.clear(), db.machines.clear(), db.partMachines.clear()])
     // A phone copy has no photos: the ones on the phone stay (only those of parts it doesn't have go).
     if (keepPhotos) {
@@ -114,7 +129,8 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
       await db.photos.filter((ph) => !ids.has(ph.partId)).delete()
       await db.extraPhotos.filter((e) => !ids.has(e.partId)).delete()
       await db.embeddings.filter((e) => !ids.has(e.partId)).delete()
-    } else await Promise.all([db.shelfPhotos.clear(), db.machineMedia.clear(), db.embeddings.clear(), db.extraPhotos.clear(), db.photos.clear()])
+      await db.partDocs.filter((d) => !ids.has(d.partId)).delete()
+    } else await Promise.all([db.shelfPhotos.clear(), db.machineMedia.clear(), db.embeddings.clear(), db.extraPhotos.clear(), db.photos.clear(), db.partDocs.clear()])
     const parts = manifest.parts.map((p) => ({ ...p, whereUsed: p.whereUsed ?? '', vendor: p.vendor ?? '', vendorPn: p.vendorPn ?? '', leadTime: p.leadTime ?? '', altNumbers: p.altNumbers ?? '', critical: !!p.critical, specUrl: p.specUrl ?? '' }))
     if (manifest.machines) {
       await db.machines.bulkAdd(manifest.machines)
@@ -129,6 +145,10 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
     if (keepPhotos) {
       const have = new Set((await db.photos.toCollection().primaryKeys()) as string[])
       for (const p of parts) p.hasPhoto = have.has(p.id)
+      // Datasheets stay on the phone too: the parts keep their words for search.
+      const words = new Map<string, Set<string>>()
+      await db.partDocs.each((d) => { if (d.words) { const w = words.get(d.partId) ?? new Set(); d.words.split(' ').forEach((x) => w.add(x)); words.set(d.partId, w) } })
+      for (const p of parts) { const w = words.get(p.id); if (w) p.docWords = [...w].join(' ').slice(0, 12000); else delete p.docWords }
     }
     await db.parts.bulkAdd(parts)
     await db.vendors.bulkAdd(manifest.vendors ?? [])
@@ -172,6 +192,10 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
       ...(thumb ? { thumb: await asImage(thumb) } : {}),
     })
   }
+  for (const d of manifest.partDocs ?? []) {
+    const f = entries.get(`docs/${d.id}`)
+    if (f) await db.partDocs.put({ ...d, blob: new Blob([await f.arrayBuffer()], { type: d.type || 'application/octet-stream' }) })
+  }
   for (const m of manifest.shelfPhotos ?? []) {
     const full = entries.get(`shelf/${m.n}.jpg`)
     const thumb = entries.get(`shelf-thumbs/${m.n}.jpg`)
@@ -181,7 +205,7 @@ export async function restoreBackup(entries: Map<string, Blob>, manifest: Manife
   }
   // Keep this phone's own export/backup dates and lock; take everything else from the backup.
   // The fingerprint lock is tied to the old phone, so it is not carried over.
-  const { lastExportAt: _e, lastBackupAt: _b, backupNagUntil: _n, lockCred: _l, lastMcExportAt: _m, driveOn: _d1, driveFileId: _d2, driveEmail: _d3, driveModified: _d4, lastSyncAt: _d5, driveBackup: _d6, driveBackupAt: _d7, ...rest } = manifest.settings
+  const { lastExportAt: _e, lastBackupAt: _b, backupNagUntil: _n, lockCred: _l, lastMcExportAt: _m, driveOn: _d1, driveFileId: _d2, driveEmail: _d3, driveModified: _d4, lastSyncAt: _d5, driveBackup: _d6, driveBackupAt: _d7, backupPass: _bp, ...rest } = manifest.settings
   updateSettings(rest)
   // The parts were all replaced: the next Drive sync compares afresh (differences are shown, not guessed).
   await db.kv.delete('syncBase')
@@ -219,6 +243,8 @@ export async function checkBackup(file: Blob, onProgress?: (done: number, total:
   if (missExtra) problems.push(`${missExtra} extra photo${missExtra === 1 ? ' is' : 's are'} missing`)
   const missMedia = (manifest.machineMedia ?? []).filter((m) => !entries.get(`machine/${m.id}`)?.size).length
   if (missMedia) problems.push(`${missMedia} machine file${missMedia === 1 ? ' is' : 's are'} missing`)
+  const missDocs = (manifest.partDocs ?? []).filter((d) => !entries.get(`docs/${d.id}`)?.size).length
+  if (missDocs) problems.push(`${missDocs} datasheet${missDocs === 1 ? ' is' : 's are'} missing`)
   const missShelf = (manifest.shelfPhotos ?? []).filter((m) => !entries.has(`shelf/${m.n}.jpg`)).length
   if (missShelf) problems.push(`${missShelf} shelf photo${missShelf === 1 ? ' is' : 's are'} missing`)
   const [parts, photos, extra, machines, media, counts] = await Promise.all([db.parts.count(), db.photos.count(), db.extraPhotos.count(), db.machines.count(), db.machineMedia.count(), db.counts.count()])
@@ -229,8 +255,33 @@ export async function checkBackup(file: Blob, onProgress?: (done: number, total:
       { what: 'Part photos', backup: photoIds.length + (manifest.extraPhotos?.length ?? 0), phone: photos + extra },
       { what: 'Machines', backup: manifest.machines?.length ?? 0, phone: machines },
       { what: 'Machine files', backup: manifest.machineMedia?.length ?? 0, phone: media },
+      { what: 'Datasheets', backup: manifest.partDocs?.length ?? 0, phone: await db.partDocs.count() },
       { what: 'Counts', backup: manifest.counts.length, phone: counts },
     ],
     problems,
   }
+}
+
+/** A backup file for saving or sending: locked with the backup password when one is set. */
+export async function backupFile(s: Settings, onProgress?: (done: number, total: number) => void): Promise<{ blob: Blob; name: string; locked: boolean }> {
+  const zip = await makeBackup(s, onProgress)
+  if (!s.backupPass) return { blob: zip, name: `parts-backup_${stamp()}.zip`, locked: false }
+  const { lockBlob } = await import('./crypt')
+  return { blob: await lockBlob(zip, s.backupPass), name: `parts-backup_${stamp()}.locked`, locked: true }
+}
+
+/** The .zip inside a backup file: unlocked with `password` (or the phone's backup password) if it is locked.
+ * Throws NeedPassword when it is locked and no password fits. */
+export class NeedPassword extends Error {
+  wrong: boolean
+  constructor(wrong: boolean) { super(wrong ? 'Wrong password for this backup.' : 'This backup is locked with a password.'); this.wrong = wrong }
+}
+export async function openBackupFile(file: Blob, s: Settings, password?: string): Promise<Blob> {
+  const { isLocked, unlockBlob, WrongPassword } = await import('./crypt')
+  if (!(await isLocked(file))) return file
+  const tries = [password, s.backupPass].filter((x): x is string => !!x)
+  for (const pw of tries) {
+    try { return await unlockBlob(file, pw) } catch (e) { if (!(e instanceof WrongPassword)) throw e }
+  }
+  throw new NeedPassword(!!password)
 }

@@ -14,6 +14,7 @@ import { recentIds } from '../lib/recent'
 import { enc, go } from '../lib/router'
 import { searchParts, suggest } from '../lib/search'
 import { withReplacements } from '../lib/replaced'
+import { standsInFor, withStandIns } from '../lib/standins'
 import { lastMoved, STALE_CHOICES, staleBefore, staleText } from '../lib/stale'
 import { noteSearch } from '../lib/recent'
 import { RecentSearches, useNoteSearchOnLeave } from '../components/RecentSearches'
@@ -89,7 +90,8 @@ export function PartList() {
     const rest = hits.slice(exact.length)
     const seen = rest.filter((p) => rank.has(p.id)).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!)
     // An old number leads to the part that replaced it, right under it.
-    return withReplacements([...exact, ...seen, ...rest.filter((p) => !rank.has(p.id))], parts)
+    // …and a part with none left leads to the ones that can be used instead.
+    return withStandIns(withReplacements([...exact, ...seen, ...rest.filter((p) => !rank.has(p.id))], parts), parts)
   }, [parts, cage, deferred, searching, settings.listSort, showObsolete, catFilter, staleMonths, moved])
 
   // Nothing found: say so, offer other cages, a corrected spelling and look-alike Part #s.
@@ -321,7 +323,7 @@ export function PartList() {
                   {p.hasPhoto && <Thumb partId={p.id} hasPhoto />}
                   <div className="row-main">
                     {/* Description on top (what you recognize on the shelf), Part # under it. */}
-                    <div className="row-title row-desc">{desc(p.description) || p.partNumber || <span className="muted">No description</span>}{p.replacedBy ? <span className="obs-tag">Replaced</span> : p.obsolete && <span className="obs-tag">Obsolete</span>}</div>
+                    <div className="row-title row-desc">{desc(p.description) || p.partNumber || <span className="muted">No description</span>}{p.replacedBy ? <span className="obs-tag">Replaced</span> : p.obsolete && <span className="obs-tag">Obsolete</span>}{searching && standsInFor(shown[i - 1], p) && <span className="obs-tag standin-tag">Use instead</span>}</div>
                     <div className="row-sub row-pn">{sub || (p.description ? <span className="muted">No part #</span> : '—')}</div>
                   </div>
                   <div className={`row-qty ${p.quantity === 0 ? 'out' : ''}`}>

@@ -85,3 +85,14 @@ export async function comparePhotos(before: Blob, after: Blob): Promise<{ score:
   const { score, dx, dy } = align(a, b)
   return { score, verdict: verdict(score), blocks: changedBlocks(a, b, dx, dy) }
 }
+
+/** Tagged parts that sit in a changed area of the photo, in tag order, each once. */
+export function checkThese(tags: { partId: string; x: number; y: number }[] | undefined, blocks: boolean[]): string[] {
+  const out: string[] = []
+  for (const t of tags ?? []) {
+    const bx = Math.min(BLOCKS_W - 1, Math.max(0, Math.floor(t.x * BLOCKS_W)))
+    const by = Math.min(BLOCKS_H - 1, Math.max(0, Math.floor(t.y * BLOCKS_H)))
+    if (blocks[by * BLOCKS_W + bx] && !out.includes(t.partId)) out.push(t.partId)
+  }
+  return out
+}

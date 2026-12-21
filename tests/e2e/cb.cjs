@@ -147,7 +147,7 @@ const pdfText = async (file) => {
   const seal = await part('SEAL'); console.log('   seal location:', seal.location)
   check('undo puts the location back', seal.location === 'B-07')
   check('undo logged', (await all('history')).some((h) => h.partId === 'SEAL' && h.reason === 'Undo'))
-  check('undone entry now changed since', /Location changed again since/.test(await p.textContent('.changes')))
+  check('undone entry now changed since', /Location changed again since/.test(await p.textContent('.screen'))) // all days: just after midnight the entry sits under Yesterday
   await p.click('[aria-label^="Undo counted of THHN-12-BLK"]'); await wait(400)
   check('count undone', (await part('WIRE')).quantity === 2700)
 

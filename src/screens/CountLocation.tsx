@@ -22,6 +22,8 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   // Hands-free: the phone reads each part out, so eyes stay on the shelf.
   const [talk, setTalk] = useState(() => localStorage.getItem('inv.voiceSpeak') !== '0' && speechSupported())
   useEffect(() => { localStorage.setItem('inv.voiceSpeak', talk ? '1' : '0'); if (!talk) stopSpeaking() }, [talk])
+  // Opened from a count card: Chrome won't speak until a tap, so a big Start comes first.
+  const [card, setCard] = useState(() => sessionStorage.getItem('inv.voiceCard') === '1')
   const [skipped, setSkipped] = useState<string[]>([])
   const history = useRef<string[]>([])
   // Parts whose first count was off: the first number, waiting for a second count.
@@ -118,11 +120,16 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
 
   // Say the part to count next (what it is first: that's what you look for on the shelf), or that the shelf is done.
   const shelfDone = !!data?.run && !current
-  useEffect(() => {
-    if (!voice || !talk || !data?.run) return
+  const prompt = () => {
+    if (!data?.run) return
     if (current) speak(`${current.description ? current.description.split(',').slice(0, 2).map((w) => w.trim()).join(', ') : ''}. ${spokenPn(current.partNumber)}`.replace(/^\. /, ''))
     else speak(data.nextLoc ? 'Shelf done. Say next.' : 'All counted.')
-  }, [voice, talk, current?.id, shelfDone]) // eslint-disable-line react-hooks/exhaustive-deps
+  }
+  useEffect(() => {
+    if (!voice || !talk || card) return
+    prompt()
+  }, [voice, talk, current?.id, shelfDone, card]) // eslint-disable-line react-hooks/exhaustive-deps
+  const startCard = () => { sessionStorage.removeItem('inv.voiceCard'); setCard(false) }
   useEffect(() => () => stopSpeaking(), [])
   useEffect(() => { if (!voice) stopSpeaking() }, [voice])
 
@@ -163,6 +170,9 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
         </div>
       )}
 
+      {voice && card && (
+        <button className="btn primary wide card-start" onClick={startCard}><Icon name="mic" size={22} /> Start counting {loc}</button>
+      )}
       {voice && (
         <div className="voice-bar" role="status">
           <span className={`voice-dot ${vState === 'listening' ? 'on' : ''}`} />

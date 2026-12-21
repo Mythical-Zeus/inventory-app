@@ -26,6 +26,7 @@ export type Route =
   | { name: 'data' }
   | { name: 'scan'; streak?: boolean; link?: string }
   | { name: 'trash' }
+  | { name: 'lent' }
   | { name: 'inbox' }
   | { name: 'compare'; a?: string; b?: string }
   | { name: 'more' }
@@ -77,6 +78,7 @@ function parse(hash: string): Route {
   if (a === 'data') return { name: 'data' }
   if (a === 'scan') return { name: 'scan', streak: q.get('streak') === '1', link: q.get('link') ?? undefined }
   if (a === 'trash') return { name: 'trash' }
+  if (a === 'lent') return { name: 'lent' }
   if (a === 'inbox') return { name: 'inbox' }
   if (a === 'compare') return { name: 'compare', a: q.get('a') ?? undefined, b: q.get('b') ?? undefined }
   if (a === 'more') return { name: 'more' }

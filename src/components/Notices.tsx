@@ -3,7 +3,6 @@ import { go } from '../lib/router'
 import { updateSettings, useSettings } from '../lib/settings'
 import { hasLocalChanges, reconnect, useSync } from '../lib/sync'
 import { toast } from '../lib/toast'
-import { markSeen, unseenNotes } from '../lib/whatsnew'
 import { Icon } from './Thumb'
 
 const DAY = 86_400_000
@@ -15,14 +14,20 @@ export function Notices({ partCount, whatsNew = true }: { partCount: number | un
   const [reconnecting, setReconnecting] = useState(false)
 
   // What's new since this phone last opened the app (once per update).
-  const [notes, setNotes] = useState<ReturnType<typeof unseenNotes>>()
+  const [notes, setNotes] = useState<{ v: string; items: string[] }[]>()
   useEffect(() => {
     if (partCount === undefined || notes) return
-    const n = unseenNotes(__APP_VERSION__, partCount > 0)
-    if (!n.length) markSeen(__APP_VERSION__)
-    setNotes(n)
+    // The notes grow every release: loaded on their own, after the first screen.
+    let live = true
+    void import('../lib/whatsnew').then(({ markSeen, unseenNotes }) => {
+      if (!live) return
+      const n = unseenNotes(__APP_VERSION__, partCount > 0)
+      if (!n.length) markSeen(__APP_VERSION__)
+      setNotes(n)
+    })
+    return () => { live = false }
   }, [partCount, notes])
-  const closeNotes = () => { markSeen(__APP_VERSION__); setNotes([]) }
+  const closeNotes = () => { localStorage.setItem('inv.seenVersion', __APP_VERSION__); setNotes([]) }
 
   // Backup reminder until Drive sync takes over.
   const lastSafe = Math.max(settings.lastExportAt ?? 0, settings.lastBackupAt ?? 0)

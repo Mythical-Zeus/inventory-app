@@ -7,6 +7,7 @@ import { TabBar } from '../components/TabBar'
 import { Icon } from '../components/Thumb'
 import { db, isActive, natural, type Part } from '../lib/db'
 import { isDue, lastCountedMap } from '../lib/due'
+import { LONG_DAYS } from '../lib/borrow'
 import { planLine, planStatus } from '../lib/plan'
 import { noteSearch, recentIds } from '../lib/recent'
 import { go } from '../lib/router'
@@ -57,7 +58,8 @@ export function Home() {
     const plan = settings.countPlan ? planStatus(settings.countPlan, all, last, now) : undefined
     // Open counts, newest first, with how far along each is.
     const open = await Promise.all(runs.sort((a, b) => b.startedAt - a.startedAt).map(async (r) => ({ run: r, done: await db.counts.where('runId').equals(r.id).count(), total: all.filter((p) => p.cage === r.cage).length })))
-    return { critical: critical.length, critDue, todos, plan, open }
+    const lentLong = all.filter((p) => p.borrowed?.some((b) => now - b.at >= LONG_DAYS * 86_400_000)).length
+    return { critical: critical.length, critDue, todos, plan, open, lentLong }
   }, [settings.criticalDays, settings.countPlan])
 
   useNoteSearchOnLeave(query, hits.length > 0)
@@ -152,13 +154,19 @@ export function Home() {
                     <strong className="need-num">{needs.todos}</strong>
                   </button></li>
                 )}
+                {!!needs?.lentLong && (
+                  <li><button className="row" onClick={() => go('/lent')}>
+                    <div className="row-main"><div className="row-title">Lent out over a week</div></div>
+                    <strong className="need-num">{needs.lentLong}</strong>
+                  </button></li>
+                )}
                 {settings.driveOn && dot && dot.tone !== 'ok' && (
                   <li><button className="row" onClick={() => go(sync.status === 'conflicts' ? '/sync' : '/data')}>
                     <div className="row-main"><div className="row-title">Drive sync</div></div>
                     <strong className={`need-num ${dot.tone}`}>{dot.label.replace(/^Drive( sync)?: /, '')}</strong>
                   </button></li>
                 )}
-                {needs && !needs.open.length && !needs.critDue && !(needs.plan && !needs.plan.finished) && !needs.todos && !(settings.driveOn && dot && dot.tone !== 'ok') && (
+                {needs && !needs.open.length && !needs.critDue && !(needs.plan && !needs.plan.finished) && !needs.todos && !needs.lentLong && !(settings.driveOn && dot && dot.tone !== 'ok') && (
                   <li className="caught-up"><Icon name="check" size={18} /> All caught up</li>
                 )}
               </ul>

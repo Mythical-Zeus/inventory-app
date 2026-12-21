@@ -1,8 +1,6 @@
 import { daysLeft, lifeStatus, lifeText } from '../lib/shelflife'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState, useMemo } from 'react'
-import { MachinePicker } from '../components/Pickers'
-import { MoveSheet } from '../components/MoveSheet'
+import { lazy, Suspense, useEffect, useState, useMemo } from 'react'
 import { Gallery } from '../components/Gallery'
 import { toast } from '../lib/toast'
 import { decodePart } from '../lib/sizes'
@@ -11,9 +9,16 @@ import { useDesc } from '../lib/caseText'
 
 /** Long facts left off the one-line size summary (shown on the Size lookup page). */
 const BRIEF_SKIP = new Set(['Type', 'Standard', 'Also sold as', 'Seal', 'Not the same as', 'Same thread as', 'Fitting ends', 'Fine thread', 'Coarse thread', 'Fine pitch', 'Note', 'TS', 'U-frame', 'Pump motor', 'Heavy', 'Series', 'Hub', 'Outside dia. (approx.)', 'Mounting holes (2E × 2F)', 'Shaft end to first hole (BA)', 'Shaft height (D)'])
-import { PartHistory } from '../components/PartHistory'
-import { PartDocs } from '../components/PartDocs'
 import { VoiceNoteStrip } from '../components/VoiceNote'
+import { BorrowedBanner } from '../components/Borrowed'
+
+// Lower on the page or opened on demand: kept out of the first download.
+const PartDocs = lazy(() => import('../components/PartDocs').then((m) => ({ default: m.PartDocs })))
+const MoveSheet = lazy(() => import('../components/MoveSheet').then((m) => ({ default: m.MoveSheet })))
+const MachinePicker = lazy(() => import('../components/Pickers').then((m) => ({ default: m.MachinePicker })))
+const PartHistory = lazy(() => import('../components/PartHistory').then((m) => ({ default: m.PartHistory })))
+const LendSheet = lazy(() => import('../components/LendSheet').then((m) => ({ default: m.LendSheet })))
+import { HeadsUp } from '../components/HeadsUp'
 import { NfcButton } from '../components/NfcButton'
 import { partUrl } from '../lib/labels'
 import { linkParts, unlink } from '../lib/machines'
@@ -48,6 +53,7 @@ export function PartDetail({ id }: { id: string }) {
   const [pickMachines, setPickMachines] = useState(false)
   const [moving, setMoving] = useState(false)
   const [looking, setLooking] = useState(false)
+  const [lending, setLending] = useState(false)
   const burst = useRef<{ id: string; start: number; at: number } | undefined>(undefined)
   const desc = useDesc()
   // When this part was last counted (null: never), shown under the quantity.
@@ -157,6 +163,8 @@ export function PartDetail({ id }: { id: string }) {
       <section className={`part-main ${slide ? 'slide-' + slide : ''}`}>
         <ReplacedBanner part={part} />
         <StandInBanner part={part} />
+        <BorrowedBanner part={part} />
+        <HeadsUp part={part} />
         <VoiceNoteStrip part={part} />
         {(part.critical || part.obsolete || part.shopStock) && (
           <div className="badges">
@@ -228,6 +236,11 @@ export function PartDetail({ id }: { id: string }) {
         <button className="btn" onClick={() => go(`/todo?part=${part.id}`)}>
           <Icon name="list" size={18} /> To-do
         </button>
+        {part.quantity > 0 && (
+          <button className="btn" onClick={() => setLending(true)}>
+            <Icon name="truck" size={18} /> Lend
+          </button>
+        )}
         <button className="btn" onClick={() => go(`/compare?a=${enc(part.id)}`)}>
           <Icon name="columns" size={18} /> Compare
         </button>
@@ -271,7 +284,7 @@ export function PartDetail({ id }: { id: string }) {
           </button></li>
         )}
       </ul>
-      <PartDocs part={part} />
+      <Suspense fallback={<div className="part-docs-wait" />}><PartDocs part={part} /></Suspense>
 
       <details className="fold part-details">
         <summary>Details</summary>
@@ -310,16 +323,17 @@ export function PartDetail({ id }: { id: string }) {
 
       <details className="fold part-history">
         <summary>History</summary>
-        <PartHistory part={part} />
+        <Suspense fallback={null}><PartHistory part={part} /></Suspense>
       </details>
-      {moving && <MoveSheet part={part} onClose={() => setMoving(false)} />}
+      {moving && <Suspense fallback={null}><MoveSheet part={part} onClose={() => setMoving(false)} /></Suspense>}
       {pickMachines && (
-        <MachinePicker
+        <Suspense fallback={null}><MachinePicker
           selected={(machines ?? []).map((m) => m.id)}
           onToggle={(mid, on) => (on ? linkParts(mid, [id]) : unlink(id, mid))}
           onClose={() => setPickMachines(false)}
-        />
+        /></Suspense>
       )}
+      {lending && <Suspense fallback={null}><LendSheet part={part} onClose={() => setLending(false)} /></Suspense>}
     </div>
   )
 }

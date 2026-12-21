@@ -2,8 +2,9 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useRef, useState } from 'react'
 import { db, type Part, type PartDoc } from '../lib/db'
 import { fileSize, openMedia, shareMedia } from '../lib/machineMedia'
-import { addPartDoc, putBackPartDoc, removePartDoc } from '../lib/partDocs'
+import { addPartDoc, putBackPartDoc, removePartDoc, renamePartDoc } from '../lib/partDocs'
 import { toast } from '../lib/toast'
+import { AskDocs } from './AskDocs'
 import { Icon } from './Thumb'
 import { isAudio, playNote, VoiceNoteRecorder } from './VoiceNote'
 
@@ -14,6 +15,14 @@ export function PartDocs({ part }: { part: Part }) {
   const docs = useLiveQuery(() => db.partDocs.where('partId').equals(part.id).sortBy('createdAt'), [part.id], [] as PartDoc[])
   const input = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState('')
+  const [naming, setNaming] = useState<{ id: number; text: string }>()
+  const saveName = async () => {
+    if (!naming) return
+    const old = await renamePartDoc(naming.id, naming.text)
+    const id = naming.id
+    setNaming(undefined)
+    if (old) toast('Renamed', { label: 'Undo', run: () => { void db.partDocs.update(id, { name: old }) } }, 6000)
+  }
 
   const add = async (files: FileList | null) => {
     for (const f of Array.from(files ?? [])) {
@@ -32,10 +41,18 @@ export function PartDocs({ part }: { part: Part }) {
 
   return (
     <section className="part-docs" aria-label="Datasheets">
+      <AskDocs docs={docs} />
       {docs.length > 0 && (
         <ul className="list calm">
           {docs.map((d) => (
             <li key={d.id} className="doc-row">
+              {naming?.id === d.id ? (
+                <form className="doc-name-form" onSubmit={(e) => { e.preventDefault(); void saveName() }}>
+                  <input className="input" autoFocus value={naming?.text ?? ""} onChange={(e) => setNaming({ id: d.id!, text: e.target.value })} aria-label={`New name for ${d.name}`} />
+                  <button type="submit" className="btn small primary" disabled={!naming?.text.trim()}>Save</button>
+                  <button type="button" className="btn small" onClick={() => setNaming(undefined)}>Cancel</button>
+                </form>
+              ) : <>
               <button className="row simple" onClick={() => (isAudio(d) ? playNote(d) : openMedia(asMedia(d)))}>
                 <Icon name={isAudio(d) ? 'speaker' : 'file'} />
                 <div className="row-main">
@@ -44,7 +61,9 @@ export function PartDocs({ part }: { part: Part }) {
                 </div>
               </button>
               <button className="icon-btn small" onClick={async () => { if (!(await shareMedia(asMedia(d)))) toast("Can't share files on this device") }} aria-label={`Share ${d.name}`}><Icon name="share" size={18} /></button>
+              <button className="icon-btn small" onClick={() => setNaming({ id: d.id!, text: d.name.replace(/\.[A-Za-z0-9]{1,5}$/, '') })} aria-label={`Rename ${d.name}`}><Icon name="edit" size={18} /></button>
               <button className="icon-btn small" onClick={() => remove(d)} aria-label={`Remove ${d.name}`}><Icon name="trash" size={18} /></button>
+              </>}
             </li>
           ))}
         </ul>

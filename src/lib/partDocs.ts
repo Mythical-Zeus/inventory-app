@@ -1,5 +1,6 @@
 import { db, type PartDoc } from './db'
 import { wordsOf } from './docWords'
+import { packText } from './askDocs'
 
 export const MAX_DOC = 50 * 1024 * 1024
 const MAX_WORDS = 12000 // characters of words kept per part for search
@@ -16,13 +17,13 @@ async function refreshWords(partId: string): Promise<void> {
 
 const SCAN_PAGES = 8
 
-/** Text of scanned pages or a photo of a datasheet, by OCR (the first few pages: enough for a datasheet). */
-async function ocrWords(file: File, pdf: boolean, onPage?: (n: number, of: number, scan?: boolean) => void): Promise<string[]> {
+/** Lines of scanned pages or a photo of a datasheet, page by page, by OCR (the first few pages: enough for a datasheet). */
+async function ocrPages(file: Blob, pdf: boolean, onPage?: (n: number, of: number, scan?: boolean) => void): Promise<string[][]> {
   const { readLines } = await import('./ocr')
-  const text: string[] = []
+  const pages: string[][] = []
   if (pdf) {
     const { eachPdfPage } = await import('./pdfText')
-    await eachPdfPage(file, SCAN_PAGES, 2000, async (c, n, of) => { onPage?.(n, of, true); text.push(...(await readLines(c)).lines) })
+    await eachPdfPage(file, SCAN_PAGES, 2000, async (c, n, of) => { onPage?.(n, of, true); pages.push((await readLines(c)).lines) })
   } else {
     const { prep } = await import('./image')
     const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
@@ -32,32 +33,62 @@ async function ocrWords(file: File, pdf: boolean, onPage?: (n: number, of: numbe
       c = prep(bmp.width * k, bmp.height * k, (g) => g.drawImage(bmp, 0, 0, bmp.width * k, bmp.height * k))
     } finally { bmp.close() }
     onPage?.(1, 1, true)
-    text.push(...(await readLines(c)).lines)
+    pages.push((await readLines(c)).lines)
   }
-  return wordsOf(text.join(' '))
+  return pages
+}
+
+const isPdf = (name: string, type: string) => type === 'application/pdf' || /\.pdf$/i.test(name)
+const isImage = (name: string, type: string) => !isPdf(name, type) && (type.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(name))
+
+/** A file's text, page by page: the PDF's own text, else OCR for a scan or a photo. */
+async function readText(file: Blob, name: string, type: string, onPage?: (n: number, of: number, scan?: boolean) => void): Promise<{ pages: string[][]; scanned: boolean }> {
+  const pdf = isPdf(name, type)
+  let pages: string[][] = []
+  if (pdf) {
+    try {
+      const { pdfLines } = await import('./pdfText')
+      pages = await pdfLines(file, onPage, 60)
+    } catch { /* unreadable PDF: kept, just not searchable */ }
+  }
+  if ((pdf && !pages.some((p) => p.some((l) => l.trim()))) || isImage(name, type)) {
+    try { return { pages: await ocrPages(file, pdf, onPage), scanned: true } } catch { return { pages: [], scanned: true } /* OCR not available (first use with no signal) */ }
+  }
+  return { pages, scanned: false }
 }
 
 /** Adds a file to a part. A PDF's text is read so searching finds words inside it; a scanned PDF or a photo is read
  *  by OCR instead (slower, and less exact). Returns how many words were found. */
 export async function addPartDoc(partId: string, file: File, onPage?: (n: number, of: number, scan?: boolean) => void): Promise<{ words: number; scanned: boolean }> {
   if (file.size > MAX_DOC) throw new Error(`${file.name} is over 50 MB`)
-  let words: string[] = []
-  const pdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name)
-  const image = !pdf && (file.type.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(file.name))
-  let scanned = false
-  if (pdf) {
-    try {
-      const { pdfLines } = await import('./pdfText')
-      words = wordsOf((await pdfLines(file, onPage, 60)).map((p) => p.join(' ')).join(' '))
-    } catch { /* unreadable PDF: kept, just not searchable */ }
-  }
-  if ((pdf && !words.length) || image) {
-    scanned = true
-    try { words = await ocrWords(file, pdf, onPage) } catch { /* OCR not available (first use with no signal): kept, not searchable */ }
-  }
-  await db.partDocs.add({ partId, name: file.name, blob: file, type: file.type || (pdf ? 'application/pdf' : 'application/octet-stream'), size: file.size, createdAt: Date.now(), ...(words.length ? { words: words.join(' ') } : {}), ...(scanned && words.length ? { ocr: true } : {}) })
+  const audio = file.type.startsWith('audio/')
+  const { pages, scanned } = audio ? { pages: [], scanned: false } : await readText(file, file.name, file.type, onPage)
+  const words = wordsOf(pages.map((p) => p.join(' ')).join(' '))
+  const text = packText(pages)
+  await db.partDocs.add({ partId, name: file.name, blob: file, type: file.type || (isPdf(file.name, file.type) ? 'application/pdf' : 'application/octet-stream'), size: file.size, createdAt: Date.now(), ...(words.length ? { words: words.join(' ') } : {}), ...(scanned && words.length ? { ocr: true } : {}), ...(text ? { text } : {}) })
   await refreshWords(partId)
   return { words: words.length, scanned }
+}
+
+/** Reads the text of a file added before the app kept page text (0.42), so it can be asked. */
+export async function readDocText(id: number): Promise<boolean> {
+  const d = await db.partDocs.get(id)
+  if (!d || d.text !== undefined || d.type.startsWith('audio/')) return false
+  const { pages } = await readText(d.blob, d.name, d.type)
+  // An empty string marks "read, nothing found" so it isn't read again.
+  await db.partDocs.update(id, { text: packText(pages) })
+  return true
+}
+
+/** A new name for a datasheet or voice note; the file type ending stays as it was. */
+export async function renamePartDoc(id: number, name: string): Promise<string | undefined> {
+  const d = await db.partDocs.get(id)
+  const t = name.trim().replace(/[\\/:*?"<>|]/g, '-')
+  if (!d || !t) return undefined
+  const ext = d.name.match(/\.[A-Za-z0-9]{1,5}$/)?.[0] ?? ''
+  const next = ext && !t.toLowerCase().endsWith(ext.toLowerCase()) ? t + ext : t
+  await db.partDocs.update(id, { name: next })
+  return d.name
 }
 
 export async function removePartDoc(id: number): Promise<PartDoc | undefined> {

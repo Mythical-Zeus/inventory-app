@@ -31,6 +31,8 @@ export interface Part {
   packSize?: number
   /** App-only: the reel last measured for this part (core, inside width, wire size), so the next count only needs the outside. */
   reel?: { unit: 'in' | 'mm'; core: number; width: number; thick: number }
+  /** App-only: taken off the shelf for someone, not yet back or used (who, how many, when). The quantity already left. */
+  borrowed?: { who: string; qty: number; at: number }[]
   /** App-only: parts that can be used in place of this one (both stay stocked). Kept on both parts. */
   standIns?: string[]
   /** App-only: words from the part's attached datasheets, so search finds them. */
@@ -169,6 +171,8 @@ export interface PartDoc {
   type: string
   size: number
   createdAt: number
+  /** The text, page by page (lines by \n, pages by \f), capped at 300k characters: for "Ask the datasheets". Empty: read, nothing found. */
+  text?: string
   /** Words read from the PDF (for search). */
   words?: string
   /** The words came from OCR of a scan or photo (may have misreadings). */
@@ -213,7 +217,11 @@ export interface ShelfPhoto {
   full: Blob
   thumb: Blob
   at: number
+  /** Where parts sit in the photo (0-1 across and down), so a changed area can name them. Kept when the photo is retaken. */
+  tags?: ShelfTag[]
 }
+
+export interface ShelfTag { partId: string; x: number; y: number }
 
 /** "This part is used on this machine", with how many it takes. */
 export interface PartMachine {
@@ -649,6 +657,7 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
       merged.replacedBy ??= o.replacedBy
       if (o.docWords) merged.docWords = [...new Set(`${merged.docWords ?? ''} ${o.docWords}`.split(' ').filter(Boolean))].join(' ')
       if (o.standIns?.length) merged.standIns = [...new Set([...(merged.standIns ?? []), ...o.standIns])]
+      if (o.borrowed?.length) merged.borrowed = [...(merged.borrowed ?? []), ...o.borrowed]
       if (o.mc) merged.mc = { ...o.mc, ...(merged.mc ?? {}) }
       // Mixed stock: the earliest use-by date is the one to watch.
       if (o.useBy && (!merged.useBy || o.useBy < merged.useBy)) merged.useBy = o.useBy

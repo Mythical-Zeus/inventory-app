@@ -3,7 +3,7 @@ import { updateSettings, type Settings } from './settings'
 import { damagedEntries, readZip, ZipWriter } from './zip'
 import { asImage, sniffType } from './image'
 import { stamp } from './files'
-import { mcSent, noteSent, type Sent } from './mc'
+import { mcSent, noteSent, type Sent } from './mcSent'
 
 const FORMAT = 'parts-inventory-backup'
 
@@ -61,7 +61,7 @@ export async function makeBackup(allSettings: Settings, onProgress?: (done: numb
   manifest.shelfPhotos = []
   for (const [n, k] of shelfKeys.entries()) {
     const sp = await db.shelfPhotos.get(k)
-    if (sp) manifest.shelfPhotos.push({ key: sp.key, cage: sp.cage, loc: sp.loc, at: sp.at, n })
+    if (sp) manifest.shelfPhotos.push({ key: sp.key, cage: sp.cage, loc: sp.loc, at: sp.at, n, ...(sp.tags?.length ? { tags: sp.tags } : {}) })
   }
   const docKeys = (await db.partDocs.toCollection().primaryKeys()) as number[]
   manifest.partDocs = []

@@ -44,7 +44,7 @@ export function Shelf({ cage, loc, count }: { cage: string; loc: string; count?:
 
   const countShelf = async (voice = false, replace = false) => {
     const run = await startRun(cage as Cage)
-    if (voice) sessionStorage.setItem('inv.voice', '1')
+    if (voice) { sessionStorage.setItem('inv.voice', '1'); sessionStorage.setItem('inv.voiceCard', '1') }
     go(`/count/${run.id}/loc/${enc(parts?.[0]?.location.trim() || loc)}`, replace)
   }
   // A count card (shelf label made with "QR starts a voice count"): straight into counting this shelf, mic on.

@@ -3,9 +3,10 @@ import { ping } from '../lib/feedback'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Icon, Thumb } from '../components/Thumb'
-import { byLocation, CAGES, db, locKey, natural, recordCount, startRun, undoCount, type Cage, type Part, isActive } from '../lib/db'
+import { byLocation, CAGES, db, locKey, natural, recordCount, restoreSnapshot, snapshot, startRun, undoCount, withReason, type Cage, type Part, isActive } from '../lib/db'
 import { agoText, DAY, isDue, lastCountedMap } from '../lib/due'
 import { lastMoved } from '../lib/stale'
+import { byWalk, walkOrder } from '../lib/walkorder'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 import { toast } from '../lib/toast'
@@ -26,13 +27,13 @@ export function Due({ days: initialDays, crit: initialCrit, ghost: initialGhost 
   const [limit, setLimit] = useState(PAGE)
 
   const data = useLiveQuery(async () => {
-    const [parts, last, moved] = await Promise.all([db.parts.filter(isActive).toArray(), lastCountedMap(), ghost ? lastMoved() : undefined])
+    const [parts, last, moved, walk] = await Promise.all([db.parts.filter(isActive).toArray(), lastCountedMap(), ghost ? lastMoved() : undefined, walkOrder()])
     const now = Date.now()
     const due = parts
       .filter((p) => (cage === 'all' || p.cage === cage) && (!crit || p.critical))
       .filter((p) => (ghost ? isDue(p, last, 365, now) && now - (moved!.get(p.id) ?? 0) >= 365 * DAY : days === 0 ? !last.has(p.id) : isDue(p, last, days, now)))
-      .sort((a, b) => a.cage.localeCompare(b.cage) || byLocation(locKey(a), locKey(b)) || natural(a.partNumber, b.partNumber))
-    return { due, last, shelves: new Set(due.map((p) => `${p.cage}|${locKey(p)}`)).size }
+      .sort((a, b) => a.cage.localeCompare(b.cage) || byWalk(walk, a.cage, locKey(a), locKey(b), byLocation) || natural(a.partNumber, b.partNumber))
+    return { walked: walk.size > 0, due, last, shelves: new Set(due.map((p) => `${p.cage}|${locKey(p)}`)).size }
   }, [days, crit, cage, ghost])
 
   const shown = data?.due.slice(0, limit) ?? []
@@ -61,6 +62,7 @@ export function Due({ days: initialDays, crit: initialCrit, ghost: initialGhost 
         <button className={`chip crit ${crit ? 'on' : ''}`} onClick={() => setCrit(!crit)} aria-pressed={crit}>Critical only</button>
       </div>
 
+      {data?.walked && !!data.due.length && <p className="muted small due-note walk-note">Shelves in the order you usually walk them (learned from your counts).</p>}
       {ghost && <p className="small due-note">No count and no quantity change in a year: are they still there? Walk the shelves in this order. Count what you find; a part that’s gone can be counted as 0, then retired.</p>}
       <p className="muted small due-note">Counts here go into the cage's open count (started for you if needed) and update the quantity.</p>
 
@@ -73,7 +75,7 @@ export function Due({ days: initialDays, crit: initialCrit, ghost: initialGhost 
           const prev = shown[i - 1]
           const head = !prev || prev.cage !== p.cage || locKey(prev) !== locKey(p)
           return (
-            <DueGroupRow key={p.id} part={p} head={head ? `${cageName(settings, p.cage)} · ${locKey(p)}` : undefined} last={data!.last.get(p.id)} />
+            <DueGroupRow key={p.id} ghost={ghost} part={p} head={head ? `${cageName(settings, p.cage)} · ${locKey(p)}` : undefined} last={data!.last.get(p.id)} />
           )
         })}
       </ul>
@@ -84,7 +86,7 @@ export function Due({ days: initialDays, crit: initialCrit, ghost: initialGhost 
   )
 }
 
-function DueGroupRow({ part, head, last }: { part: Part; head?: string; last?: number }) {
+function DueGroupRow({ part, head, last, ghost }: { part: Part; head?: string; last?: number; ghost?: boolean }) {
   const [value, setValue] = useState('')
   const desc = useDesc()
   const [busy, setBusy] = useState(false)
@@ -98,6 +100,17 @@ function DueGroupRow({ part, head, last }: { part: Part; head?: string; last?: n
     ping(v === part.quantity ? 'ok' : 'warn')
     const diff = v - part.quantity
     toast(`${part.partNumber || 'Part'}: ${v} ${part.uom}${diff ? ` (${diff > 0 ? '+' : ''}${diff})` : ' ✓'}`, { label: 'Undo', run: () => undoCount(run.id, part.id) }, 6000)
+  }
+  // Ghost walk: not on the shelf at all. Counted as 0 and marked obsolete in one tap (Undo puts both back).
+  const gone = async () => {
+    if (busy) return
+    setBusy(true)
+    const run = await startRun(part.cage)
+    const before = await snapshot([part.id])
+    await recordCount(run.id, part, 0)
+    await withReason('Gone (ghost walk)', () => db.parts.update(part.id, { obsolete: true, updatedAt: Date.now() }))
+    ping('warn')
+    toast(`${part.partNumber || 'Part'}: gone, counted 0 and marked obsolete`, { label: 'Undo', run: async () => { await undoCount(run.id, part.id); await restoreSnapshot(before) } }, 8000)
   }
 
   return (
@@ -113,6 +126,7 @@ function DueGroupRow({ part, head, last }: { part: Part; head?: string; last?: n
             <div className={`due-ago ${last === undefined ? 'never' : ''}`}>{agoText(last)}</div>
           </div>
         </button>
+        {ghost && <button className="btn small ghost-gone" disabled={busy} onClick={gone} aria-label={`Gone: ${part.partNumber || part.description} isn't on the shelf`}>Gone</button>}
         <form className="count-entry" onSubmit={(e) => { e.preventDefault(); commit() }}>
           <input type="number" inputMode="decimal" min={0} step="any" placeholder={String(part.quantity)} value={value}
             onChange={(e) => setValue(e.target.value)} aria-label={`Counted quantity for ${part.partNumber || part.description}`} enterKeyHint="done" />

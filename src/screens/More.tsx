@@ -14,6 +14,7 @@ const noteUse = (to: string) => { const u = uses(); u[to] = (u[to] ?? 0) + 1; lo
 export function More() {
   const [q, setQ] = useState('')
   const open = useLiveQuery(() => db.todos.filter((t) => !t.done).count(), [])
+  const lent = useLiveQuery(() => db.parts.filter((p) => !!p.borrowed?.length).count(), [])
   const vendors = useLiveQuery(async () => new Set([...(await db.vendors.toCollection().primaryKeys()), ...(await db.parts.toArray()).map((p) => p.vendor).filter(Boolean)]).size, [])
   const life = useLiveQuery(async () => {
     const ds = (await db.parts.filter((p) => !p.obsolete && !!p.useBy).toArray()).map((p) => daysLeft(p.useBy!)).filter((d): d is number => d !== undefined)
@@ -27,6 +28,7 @@ export function More() {
   const groups: { name: string; rows: Row[] }[] = [
     { name: 'Everyday', rows: [
       { icon: 'qr', title: 'Labels', sub: 'Parts, shelves and machines · Avery 5160', to: '/labels' },
+      { icon: 'truck', title: 'Lent out', sub: lent ? `${lent} part${lent === 1 ? '' : 's'} with someone` : 'Parts taken without a work order', to: '/lent' },
       { icon: 'history', title: 'This week’s changes', sub: 'Counts and edits from the last 7 days · undo one', to: '/changes' },
       { icon: 'list', title: 'To-do', sub: open ? `${open} open` : 'Nothing open', to: '/todo' },
       { icon: 'camera', title: 'Photo inbox', sub: 'Many label photos at once · matched to parts', to: '/inbox' },

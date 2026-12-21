@@ -5,10 +5,21 @@ import { prep } from '../lib/image'
 import { inkOnly, readBoxes, readDigits } from '../lib/ocr'
 import { readSheet, readNumber, sheetCode, type SheetRow } from '../lib/sheetRead'
 import { getSheet } from '../lib/countSheet'
+import { forgetSamples, learnSamples, loadSamples, suggestDigit, type DigitSample } from '../lib/handwriting'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { go } from '../lib/router'
 import { toast } from '../lib/toast'
 
-interface Row extends SheetRow { text: string; use: boolean; crop?: string }
+interface Row extends SheetRow {
+  text: string
+  use: boolean
+  crop?: string
+  /** One digit picture per box with ink, and what OCR read in each (for learning the handwriting). */
+  feats?: (number[] | undefined)[]
+  read?: string
+  /** Some '?' boxes were filled from the user's own handwriting samples: a suggestion, left unticked. */
+  suggested?: boolean
+}
 
 /** A small picture of a row's boxes, shown beside the number read, to check it against the handwriting. */
 function cropOf(page: HTMLCanvasElement, b: { x0: number; y0: number; x1: number; y1: number }): string {
@@ -42,6 +53,7 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
   const [seen, setSeen] = useState<{ pages: number; got: number[] }>()
   const [err, setErr] = useState('')
   const [saving, setSaving] = useState(false)
+  const learned = useLiveQuery(async () => (await loadSamples()).length, [])
 
   const pick = async (file?: File) => {
     if (input.current) input.current.value = ''
@@ -55,7 +67,7 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
       const code = sheetCode(lines)
       const rec = code ? await getSheet(code.id) : undefined
       const read = readSheet(lines, parts, rec?.cage === cage ? rec : undefined)
-      const got: (SheetRow & { crop?: string })[] = read.rows
+      const got: (SheetRow & Pick<Row, 'crop' | 'feats' | 'read' | 'suggested'>)[] = read.rows
       if (!got.length) {
         setErr("Couldn't find any part numbers in that photo. Take it straight on, in good light, with the whole page in view.")
         return
@@ -64,13 +76,21 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
       const boxed = got.filter((r) => r.box)
       if (boxed.length) {
         const ink = inkOnly(page)
-        const texts = await readDigits(ink, boxed.map((r) => r.box!), (n) => setBusy(`Reading counts ${n + 1} of ${boxed.length}…`))
+        const feats: (number[] | undefined)[][] = []
+        const [texts, samples] = await Promise.all([readDigits(ink, boxed.map((r) => r.box!), (n) => setBusy(`Reading counts ${n + 1} of ${boxed.length}…`), feats), loadSamples()])
         if (localStorage.getItem('inv.debugSheet')) Object.assign(window, { __sheet: { ink: ink.toDataURL('image/png'), rects: boxed.map((r) => r.box), texts } })
         boxed.forEach((r, i) => {
           ;(r as Row).crop = cropOf(page, r.box!) || undefined
           const t = texts[i]
+          const f = feats[i] ?? []
+          if (f.length === t.length) { r.feats = f; r.read = t }
           // A box that had ink but didn't read: the whole-page read fills it if it saw a number of that length.
-          const fill = t.includes('?') && r.raw && /^\d+$/.test(r.raw) && r.raw.length === t.length && [...t].every((ch, k) => ch === '?' || ch === r.raw![k]) ? r.raw : t
+          let fill = t.includes('?') && r.raw && /^\d+$/.test(r.raw) && r.raw.length === t.length && [...t].every((ch, k) => ch === '?' || ch === r.raw![k]) ? r.raw : t
+          // Still unread: offer the digit the user's own corrected samples agree on (left unticked to check).
+          if (fill.includes('?') && f.length === fill.length) {
+            const s = [...fill].map((ch, k) => (ch === '?' && f[k] ? suggestDigit(f[k]!, samples) ?? '?' : ch)).join('')
+            if (!s.includes('?')) { fill = s; r.suggested = true }
+          }
           const v = fill.includes('?') ? undefined : readNumber(fill)
           if (v !== undefined) { r.value = v; r.raw = fill } else if (!fill) { delete r.value; delete r.raw } else { delete r.value; r.raw = fill }
         })
@@ -79,7 +99,7 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
         const next = [...prev]
         for (const g of got) {
           const i = next.findIndex((r) => r.part.id === g.part.id)
-          const row: Row = { ...g, text: g.value !== undefined ? String(g.value) : g.raw ?? '', use: g.value !== undefined }
+          const row: Row = { ...g, text: g.value !== undefined ? String(g.value) : g.raw ?? '', use: g.value !== undefined && !g.suggested }
           if (i < 0) next.push(row)
           else if (g.value !== undefined && next[i].value === undefined) next[i] = row
         }
@@ -89,6 +109,8 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
       if (read.sheet?.known) setSeen((s) => ({ pages: read.sheet!.pages, got: [...new Set([...(s?.got ?? []), read.sheet!.page])].sort((a, b) => a - b) }))
       const notes: string[] = []
       const unsure = got.filter((r) => r.raw?.includes('?')).length
+      const sug = got.filter((r) => r.suggested).length
+      if (sug) notes.push(`${sug} count${sug === 1 ? ' was' : 's were'} filled from your handwriting (marked “suggested”, not ticked): check and tick ${sug === 1 ? 'it' : 'them'}.`)
       if (unsure) notes.push(`${unsure} count${unsure === 1 ? '' : 's'} had a digit that couldn’t be read (shown as ?): type ${unsure === 1 ? 'it' : 'them'} in.`)
       if (!read.header) notes.push('The "Counted" heading wasn’t found, so the right side of the page was read. Check the numbers.')
       if (rec && rec.cage !== cage) notes.push('This sheet was printed for another cage: only parts of this cage whose Part # read are listed.')
@@ -103,8 +125,8 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
   }
 
   const edit = (i: number, text: string) =>
-    setRows((rs) => rs.map((r, j) => (j === i ? { ...r, text, value: readNumber(text), use: readNumber(text) !== undefined } : r)))
-  const toggle = (i: number) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, use: !r.use } : r)))
+    setRows((rs) => rs.map((r, j) => (j === i ? { ...r, text, value: readNumber(text), use: readNumber(text) !== undefined, suggested: false } : r)))
+  const toggle = (i: number) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, use: !r.use, suggested: r.use ? r.suggested : false } : r)))
 
   const ready = rows.filter((r) => r.use && r.value !== undefined)
   const blank = rows.filter((r) => r.value === undefined && !r.raw).length
@@ -117,6 +139,14 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
         const fresh = await db.parts.get(r.part.id)
         if (fresh) await recordCount(run.id, fresh, r.value!)
       }
+      // Learn the handwriting from what was saved: one digit per box, and the user saw every number.
+      const now = Date.now()
+      const learn: DigitSample[] = []
+      for (const r of ready) {
+        if (!r.feats || !/^\d+$/.test(r.text) || r.text.length !== r.feats.length) continue
+        r.feats.forEach((f, k) => { if (f) learn.push({ d: r.text[k], f, at: now }) })
+      }
+      try { await learnSamples(learn) } catch { /* learning is a bonus: never block the save */ }
       toast(`${ready.length.toLocaleString()} count${ready.length === 1 ? '' : 's'} added to ${name}`)
       onClose()
       go(`/count/${run.id}`)
@@ -134,6 +164,9 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
         {!rows.length && !busy && (
           <p className="muted small">Photograph each page of the paper count sheet for {name} once it’s filled in: flat, straight on, whole page in view. Write one digit per box. Sheets printed from this phone read best. You check every number before anything is saved.</p>
         )}
+        {!rows.length && !busy && !!learned && (
+          <p className="muted small">Learned from your corrections: {learned} handwritten digit{learned === 1 ? '' : 's'}, used to suggest boxes OCR can’t read. <button className="link inline" onClick={async () => { await forgetSamples(); toast('Handwriting samples forgotten') }}>Forget them</button></p>
+        )}
         {busy && <div className="fill-busy"><div className="spinner" /><span>{busy}</span></div>}
         {err && <p className="off-text small">{err}</p>}
         {rows.length > 0 && (
@@ -150,7 +183,7 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
                 <li key={r.part.id} className={r.value === undefined ? 'blank' : ''}>
                   <input type="checkbox" checked={r.use} disabled={r.value === undefined} onChange={() => toggle(i)} aria-label={`Save ${r.part.partNumber}`} />
                   <div className="row-main">
-                    <div className="row-title">{r.part.partNumber}</div>
+                    <div className="row-title">{r.part.partNumber}{r.suggested && <span className="suggest-tag">suggested</span>}</div>
                     <div className="row-sub">{r.part.description || r.part.location}</div>
                     {r.crop && <img className="sheet-read-crop" src={r.crop} alt={`Handwriting for ${r.part.partNumber}`} />}
                   </div>

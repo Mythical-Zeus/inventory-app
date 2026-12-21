@@ -1,6 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Fragment, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
-import { BulkEdit } from '../components/BulkEdit'
+import { Fragment, lazy, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { TabBar } from '../components/TabBar'
 import { Icon, Thumb } from '../components/Thumb'
 import { byLocation, CAGES, db, locKey, natural, NO_LOCATION, type Cage, type Part } from '../lib/db'
@@ -23,6 +22,9 @@ import { Notices } from '../components/Notices'
 import { SCAN_EVENT } from '../lib/scanner'
 import { listenOnce, spokenQuery, voiceSupported } from '../lib/voice'
 import { toast } from '../lib/toast'
+
+// Opened on demand: kept out of the first download.
+const BulkEdit = lazy(() => import('../components/BulkEdit').then((m) => ({ default: m.BulkEdit })))
 import { cageName, updateSettings, useSettings, type Settings } from '../lib/settings'
 
 const PAGE = 60
@@ -364,7 +366,7 @@ export function PartList() {
           </div>
         </div>
       )}
-      {bulk && <BulkEdit ids={[...sel]} onClose={(changed) => { setBulk(false); if (changed) endSelect() }} />}
+      {bulk && <Suspense fallback={null}><BulkEdit ids={[...sel]} onClose={(changed) => { setBulk(false); if (changed) endSelect() }} /></Suspense>}
       <TabBar active="parts" />
     </div>
   )

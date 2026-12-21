@@ -148,7 +148,9 @@ export function inkOnly(src: HTMLCanvasElement, cut = 120): HTMLCanvasElement {
 
 /** Reads only digits inside each rectangle of a page (a count sheet's boxes). A rectangle split into `cells` is read
  *  a box at a time (one handwritten digit each); empty boxes are skipped without asking OCR. */
-export async function readDigits(page: HTMLCanvasElement, rects: { x0: number; y0: number; x1: number; y1: number; cells?: number }[], onRow?: (n: number) => void): Promise<string[]> {
+/** `feats`, when given, gets each row's per-box digit pictures (see handwriting.ts), one per character of its text. */
+export async function readDigits(page: HTMLCanvasElement, rects: { x0: number; y0: number; x1: number; y1: number; cells?: number }[], onRow?: (n: number) => void, feats?: (number[] | undefined)[][]): Promise<string[]> {
+  const { digitFeature } = await import('./handwriting')
   const [w, { PSM }] = await Promise.all([getOcrWorker(), import('tesseract.js')])
   const g = page.getContext('2d', { willReadFrequently: true })!
   const clip = (x0: number, y0: number, x1: number, y1: number) => {
@@ -170,6 +172,7 @@ export async function readDigits(page: HTMLCanvasElement, rects: { x0: number; y
     for (const [i, r] of rects.entries()) {
       onRow?.(i)
       if (!r.cells) {
+        feats?.push([])
         const box = clip(r.x0, r.y0, r.x1, r.y1)
         if (!inked(box)) { out.push(''); continue }
         await setMode(PSM.SINGLE_LINE)
@@ -178,11 +181,19 @@ export async function readDigits(page: HTMLCanvasElement, rects: { x0: number; y
       }
       const cw = (r.x1 - r.x0) / r.cells
       let text = ''
+      const rowFeats: (number[] | undefined)[] = []
+      feats?.push(rowFeats)
       for (let k = 0; k < r.cells; k++) {
         // A little wider than the box: handwriting spills over the lines.
         const box = clip(r.x0 + k * cw - cw * 0.08, r.y0, r.x0 + (k + 1) * cw + cw * 0.08, r.y1)
         const inner = clip(r.x0 + k * cw + cw * 0.15, r.y0 + (r.y1 - r.y0) * 0.12, r.x0 + (k + 1) * cw - cw * 0.15, r.y1 - (r.y1 - r.y0) * 0.12)
         if (!inked(inner)) continue
+        if (feats) {
+          const px = g.getImageData(inner.left, inner.top, inner.width, inner.height).data
+          const grey = new Uint8ClampedArray(inner.width * inner.height)
+          for (let q = 0; q < grey.length; q++) grey[q] = px[q * 4]
+          rowFeats.push(digitFeature(grey, inner.width, inner.height))
+        }
         // OCR reads a lone digit far better with white space around it.
         const cell = document.createElement('canvas'), pad = Math.round(box.height * 0.4)
         cell.width = box.width + pad * 2; cell.height = box.height + pad * 2

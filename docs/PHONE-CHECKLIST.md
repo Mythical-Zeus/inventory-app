@@ -280,3 +280,16 @@ Things that can only be tested on the real phone. Note anything that fails and s
 209. [ ] **Share a link:** in Chrome on a maker's page, Share → **Parts** → **Save as a part's spec link…** → pick the part. Its spec link opens that page.
 210. [ ] **Ideas without a size code:** a filter (or fuse, belt) with 0 on hand: "Might fit" lists parts of the same kind with the same numbers in the description (10 micron, 20 in), not a different micron.
 211. [ ] **Machine parts by photo:** machine page → **By photo…** → photograph a part from the machine's kit. Tap **Add** on the right match: it's added and the camera opens for the next one. **Undo** in the bar takes it off.
+
+## Added in 0.42.0
+
+212. [ ] **Count card Start:** scan a shelf label printed with **QR starts a voice count**. The count opens with a big **Start counting** button; tap it and the phone reads the first part out.
+213. [ ] **Rename a voice note or datasheet:** part page → the pencil beside a file → type a name → Save. The ending (.pdf, .webm) stays. **Undo** puts the old name back.
+214. [ ] **Gone on the ghost walk:** Cycle count → Ghost parts walk → **Gone** on a part that isn't there. It's counted as 0 and marked obsolete. **Undo** brings it back.
+215. [ ] **Lend:** part page → **Lend** → who has it and how many. The quantity drops and a card shows who has it. **Back** puts them on the shelf again; **Used** leaves them used. After a week, Home shows **Lent out over a week**; More → **Lent out** lists them all.
+216. [ ] **Heads-up:** a part with an open to-do, a loan over a week, a last count that was off, or no movement in a year shows a short heads-up near the top. The to-do line opens the to-dos.
+217. [ ] **Walking order:** after two or three counts of a cage, Due for a count lists its shelves in the order you walked them ("in the order you usually walk them").
+218. [ ] **Ask the datasheets:** part page with a datasheet → type a question (e.g. "max pressure") → the best matching lines show, with the file and page. Files added before 0.42 offer **read them now** first.
+219. [ ] **Year-end count pack:** Cycle count → Year-end → **Count pack** → PDF: a page per cage with every count that was off (Part #, location, expected, counted, difference, date) and lines for Counted by / Reviewed by.
+220. [ ] **Tag parts on a shelf photo:** open a shelf photo → **Tag parts** → tap where a part sits → pick it. Later, a new photo that changed there says **Check these:** with that Part #. Tags stay when the photo is retaken.
+221. [ ] **Handwriting learned:** read a filled sheet and fix a few misread numbers, then save. After about 20 digits, a box OCR can't read may be filled from your handwriting, marked **suggested** and left unticked: check it, then tick. Read a filled sheet shows how many digits were learned, with **Forget them**.

@@ -9,8 +9,10 @@ import { cageName, useSettings } from '../lib/settings'
 import { countSheetPdf } from '../lib/countSheet'
 import { shareOrDownload, stamp } from '../lib/files'
 import { toast } from '../lib/toast'
-import { useState } from 'react'
-import { SheetRead } from '../components/SheetRead'
+import { lazy, Suspense, useState } from 'react'
+
+// Opened on demand: kept out of the first download.
+const SheetRead = lazy(() => import('../components/SheetRead').then((m) => ({ default: m.SheetRead })))
 
 const fmtDate = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 
@@ -57,7 +59,7 @@ export function Count() {
 
   return (
     <div className="screen with-tabs">
-      {reading && <SheetRead cage={reading} name={cageName(settings, reading)} onClose={() => setReading(undefined)} />}
+      {reading && <Suspense fallback={null}><SheetRead cage={reading} name={cageName(settings, reading)} onClose={() => setReading(undefined)} /></Suspense>}
       <header className="topbar">
         <h1>Cycle count</h1>
       </header>
@@ -149,7 +151,49 @@ export function Count() {
           </ul>
         </>
       )}
+      <CountPackRow />
       <TabBar active="count" />
+    </div>
+  )
+}
+
+/** Year-end count pack: pick a year, get a PDF with every difference by cage and lines to sign. */
+function CountPackRow() {
+  const settings = useSettings()
+  const years = useLiveQuery(async () => {
+    const { packYears } = await import('../lib/countPack')
+    return packYears(await db.counts.toArray())
+  }, [])
+  const [year, setYear] = useState<number>()
+  const [busy, setBusy] = useState(false)
+  if (!years?.length) return null
+  const y = year ?? years[0]
+  const make = async () => {
+    setBusy(true)
+    try {
+      const { countPackPdf } = await import('../lib/countPack')
+      const r = await countPackPdf(y, settings)
+      const res = await shareOrDownload(r.blob, `Count_pack_${y}.pdf`, `Count pack ${y}`)
+      if (res === 'downloaded') toast(`Count pack ${y} saved to Downloads`)
+    } catch {
+      toast("Couldn't make the count pack")
+    } finally { setBusy(false) }
+  }
+  return (
+    <div className="count-pack">
+      <h2 className="home-label">Year-end</h2>
+      <div className="card count-pack-card">
+        <div className="row-main">
+          <div className="row-title">Count pack</div>
+          <div className="muted small">Every difference by cage, with lines to sign</div>
+        </div>
+        {years.length > 1 && (
+          <select className="input" value={y} onChange={(e) => setYear(Number(e.target.value))} aria-label="Year">
+            {years.map((v) => <option key={v} value={v}>{v}</option>)}
+          </select>
+        )}
+        <button className="btn" onClick={make} disabled={busy}>{busy ? 'Making…' : years.length > 1 ? 'PDF' : `${y} PDF`}</button>
+      </div>
     </div>
   )
 }

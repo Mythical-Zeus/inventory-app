@@ -68,6 +68,9 @@ const shot = async (pg, n) => { if (process.env.SHOTS) await pg.screenshot({ pat
     check('count-card option', (await p.getAttribute('button:has-text("QR starts a voice count")', 'aria-pressed')) === 'true')
     await p.evaluate(() => { window.__spoken = [] })
     await to('#/shelf/2/C-05?count=voice'); await wait(800)
+    // 0.42: a count card waits for one tap (phones only speak after a tap), then reads the part out.
+    check('count card waits for Start', !!(await p.$('.card-start')))
+    await p.click('.card-start'); await wait(400)
     const url = p.url(); const said = await p.evaluate(() => window.__spoken); console.log('1 card →', url.split('#')[1], JSON.stringify(said))
     check('count card opens counting this shelf', /#\/count\/[^/]+\/loc\/C-05$/.test(url))
     check('mic on', !!(await p.$('.voice-bar')))

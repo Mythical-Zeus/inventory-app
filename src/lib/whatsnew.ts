@@ -1,6 +1,19 @@
 /** Shown once on the Home tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.42.0',
+    items: [
+      'Lend: note who took a part without a work order; Home reminds you after a week (More → Lent out)',
+      'Part pages show a short heads-up: an open to-do, a loan, a count that was off, a part nobody has touched in a year',
+      'Due for a count lists shelves in the order you actually walk them, learned from your counts',
+      'Ask the datasheets: type a question on a part (“max pressure”) and see the matching lines, with the page',
+      'Cycle count → Year-end count pack: a PDF per cage of every difference, with lines to sign',
+      'Tag parts on a shelf photo: a later photo that changed there says “Check these” with the Part #',
+      'Read a filled sheet learns your handwriting from your fixes and suggests digits it couldn’t read (never ticked for you)',
+      'Count cards wait for one tap on Start counting, then speak; rename voice notes and datasheets; one-tap Gone on the ghost walk',
+    ],
+  },
+  {
     v: '0.41.0',
     items: [
       'Count cards: shelf labels whose QR starts counting that shelf by voice (Labels → Shelves → QR starts a voice count)',

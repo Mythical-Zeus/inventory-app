@@ -34,7 +34,7 @@ export function VoiceNoteStrip({ part }: { part: Part }) {
   return (
     <button className="voice-note-strip" onClick={() => { if (on) { stop.current?.(); return } setOn(true); stop.current = playNote(n, () => setOn(false)) }} aria-label={on ? 'Stop voice note' : 'Play voice note'}>
       <Icon name={on ? 'x' : 'speaker'} size={18} />
-      <span>{on ? 'Playing voice note…' : `Voice note · ${new Date(n.createdAt).toLocaleDateString()}`}{notes.length > 1 ? ` (+${notes.length - 1} more below)` : ''}</span>
+      <span>{on ? 'Playing voice note…' : /^Voice note \d/.test(n.name) ? `Voice note · ${new Date(n.createdAt).toLocaleDateString()}` : `Voice note: ${n.name.replace(/\.[A-Za-z0-9]{1,5}$/, '')}`}{notes.length > 1 ? ` (+${notes.length - 1} more below)` : ''}</span>
     </button>
   )
 }

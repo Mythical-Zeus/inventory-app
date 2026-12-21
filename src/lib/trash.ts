@@ -1,4 +1,4 @@
-import { addPhoto, db, restorePart, withReason, type DeletedPart, type MachineMedia, type TrashItem } from './db'
+import { addPhoto, db, deletePart, restorePart, withReason, type DeletedPart, type MachineMedia, type TrashItem } from './db'
 import { restoreMachine, type DeletedMachine } from './machines'
 
 export const TRASH_DAYS = 30
@@ -11,6 +11,17 @@ export interface TrashedMachine { d: DeletedMachine; retired: string[] }
 export async function putInTrash(kind: TrashItem['kind'], label: string, data: unknown, thumb?: Blob): Promise<number> {
   return (await db.trash.add({ kind, label, data, thumb, at: Date.now() })) as number
 }
+
+/** Deletes a part into the trash. If the trash can't take it (storage full), it's handed back without a trash id, so an
+ *  Undo still has everything. */
+export interface Trashed { d: DeletedPart; trashId?: number }
+export async function trashPart(id: string): Promise<Trashed | undefined> {
+  const d = await deletePart(id)
+  if (!d) return undefined
+  const trashId = await putInTrash('part', d.part.partNumber || d.part.description || d.part.id, d, d.photo?.thumb).catch(() => undefined)
+  return { d, trashId }
+}
+export const untrashPart = async (t: Trashed): Promise<unknown> => (t.trashId === undefined ? restorePart(t.d) : restoreFromTrash(t.trashId))
 
 /** Drops anything in the trash longer than 30 days (run when the app starts). */
 export async function purgeTrash(now = Date.now()): Promise<number> {

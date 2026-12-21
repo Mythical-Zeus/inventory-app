@@ -57,6 +57,40 @@ const { U, wait, toText, many, seed, getAll, edit, status, fresh } = require('./
     await ctx.close()
   })
 
+  // 3 Counted on the phone while the CSV was downloading, and the PC changed the same part: asked, the count isn't lost.
+  await scenario('edit during download', async () => {
+    const { ctx, g, p, d, sync } = await fresh(b, many(6), errs)
+    const rows = d.rows(); rows.find((r) => r[0] === 'RT1')[2] = 'PC words'; g.pcSave(toText(rows))
+    g.beforeRead = () => edit(p, 'RT1', { quantity: 77, borrowed: [{ who: 'Sam', qty: 1, at: 5 }] })
+    await sync(2500)
+    const r = (await getAll(p, 'parts')).find((x) => x.id === 'RT1')
+    console.log('3 edit during download:', await status(p), '| phone qty', r.quantity, '| loan kept', r.borrowed?.length === 1)
+    if (r.quantity !== 77 || r.borrowed?.length !== 1) errs.push('edit during download: the phone’s count was overwritten')
+    if (!/pick/i.test(await status(p))) errs.push('edit during download: not asked')
+
+    await p.goto(U + '#/sync'); await wait(600)
+    await p.click('button:has-text("All: this phone")')
+    await p.click('button:has-text("Apply and sync")'); await wait(2000)
+    await p.goto(U + '#/data'); await wait(500)
+    console.log('  picked the phone’s:', await status(p), '| Drive qty', d.row('RT1')?.[7], d.row('RT1')?.[2])
+    if (d.row('RT1')?.[7] !== '77') errs.push('the phone’s count didn’t reach Drive')
+    await ctx.close()
+  })
+
+  // 4 Deleted on the PC: goes to the phone's Trash, and Undo brings it back everywhere.
+  await scenario('PC delete goes to Trash', async () => {
+    const { ctx, g, p, d, sync } = await fresh(b, many(8), errs)
+    g.pcSave(toText(d.rows().filter((r) => r[0] !== 'RT2')))
+    await sync()
+    const t = await getAll(p, 'trash')
+    console.log('4 PC delete: on phone', (await getAll(p, 'parts')).some((x) => x.id === 'RT2'), '| in Trash', t.map((x) => x.label).join(','))
+    if (t.length !== 1 || t[0].label !== 'PN-2') errs.push('PC delete: not in Trash')
+    await p.click('.toast button:has-text("Undo")'); await wait(2500)
+    console.log('  undone: on phone', (await getAll(p, 'parts')).some((x) => x.id === 'RT2'), '| on Drive', !!d.row('RT2'), '| Trash', (await getAll(p, 'trash')).length)
+    if (!(await getAll(p, 'parts')).some((x) => x.id === 'RT2') || !d.row('RT2') || (await getAll(p, 'trash')).length) errs.push('PC delete: Undo incomplete')
+    await ctx.close()
+  })
+
   console.log('errors:', errs)
   await b.close()
 })()

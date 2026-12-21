@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, type ComponentType } from 'react'
+import { Oops } from './components/Oops'
 import { ToastHost } from './components/ToastHost'
 import { LockScreen } from './components/LockScreen'
 import { useLocked } from './lib/lock'
@@ -77,9 +78,11 @@ export default function App() {
   if (locked) return <LockScreen />
   return (
     <>
-      <Suspense fallback={<div className="screen" />}>
-        <Screen />
-      </Suspense>
+      <Oops>
+        <Suspense fallback={<div className="screen" />}>
+          <Screen />
+        </Suspense>
+      </Oops>
       <ToastHost />
     </>
   )

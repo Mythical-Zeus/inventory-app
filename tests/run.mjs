@@ -26,7 +26,7 @@ const args = process.argv.slice(2)
 const flags = new Set(args.filter((a) => a.startsWith('--')))
 const names = args.filter((a) => !a.startsWith('--'))
 
-/** In order: later suites don't depend on earlier ones, but this is the order they were written and checked in. */
+/** In order. A few use files an earlier one saved, so name both when running them alone: bp3 and bq4 need bp; mc2 needs xl and r1. */
 const E2E = ['test', 'count', 'data', 'labels', 'b1', 'b2', 'bb', 'fp', 'ed', 'ee', 'ef', 'eg', 'eh1', 'eh2', 'ei', 'ej', 'ek', 'el', 'em', 'en', 'eo', 'sweep', 'xl', 'r1', 'r2', 'hist', 'mc', 'mc2', 'vend', 'bp', 'bp2', 'bp3', 'bq', 'bq2', 'bq3', 'bq4', 'bq5', 'br', 'br2', 'bd', 'bd2', 'bd3', 'bs', 'rt-drive', 'rt-drive2', 'rt-drive3', 'rt-drive-cols', 'bt', 'bu', 'bv', 'bw', 'bx', 'by', 'bz', 'ca', 'cb', 'cc', 'cd', 'ce', 'cf']
 const LONG = { monkey: ['23', '400'], sweepz: [], 'monkey-drive': ['31', '400'] }
 

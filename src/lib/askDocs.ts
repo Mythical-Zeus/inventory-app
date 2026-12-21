@@ -8,7 +8,14 @@ export function terms(q: string): string[] {
   return [...new Set(out)]
 }
 
-const stem = (w: string) => w.length > 4 ? w.replace(/(ing|ings|ed|es|s)$/, '') : w
+/** Singular and plural, and -ing / -ed forms, down to one spelling: speed(s), grease(s), rating(s), sealed. */
+export function stem(w: string): string {
+  if (w.length < 4 || /\d/.test(w)) return w
+  let s = /ss$/.test(w) ? w : w.replace(/ies$/, 'y').replace(/(x|ch|sh|ss)es$/, '$1').replace(/s$/, '')
+  const cut = s.replace(/(ing|ed)$/, '')
+  if (cut !== s && cut.length >= 4) s = cut
+  return s.length > 4 ? s.replace(/e$/, '') : s
+}
 
 export interface Answer { doc: string; page: number; line: string; next?: string; score: number }
 
@@ -41,9 +48,9 @@ export function askDocs(docs: { name: string; text: string }[], q: string, max =
     scored.push({ doc: l.doc, page: l.page, line: l.line, next: header ? l.next : undefined, score: Math.round(s * 100) / 100 })
   }
   scored.sort((a, b) => b.score - a.score)
-  // One answer per line text (a header repeated on every page shows once).
+  // One answer per line text (a header repeated on every page shows once, unless a different value follows it).
   const seen = new Set<string>()
-  return scored.filter((a) => !seen.has(a.line) && seen.add(a.line)).slice(0, max)
+  return scored.filter((a) => !seen.has(`${a.line}\n${a.next ?? ''}`) && seen.add(`${a.line}\n${a.next ?? ''}`)).slice(0, max)
 }
 
 const MAX_TEXT = 300_000 // characters of page text kept per file

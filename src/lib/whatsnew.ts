@@ -1,6 +1,19 @@
 /** Shown once on the Home tab after an update. Newest first; keep each line short and plain. */
 export const NOTES: { v: string; items: string[] }[] = [
   {
+    v: '0.42.1',
+    items: [
+      'Fixed: a count or edit made while Drive sync was downloading could be overwritten by the PC’s version',
+      'Parts deleted by Drive sync or a CSV import now go to Trash for 30 days',
+      'Lend: a double tap no longer lends or returns twice; parts of a foot or pound can be lent',
+      'Quick taps on − and + all count; differences no longer show long decimals',
+      'Due for a count: new shelves sit next to their neighbours, and long lists open faster',
+      'Ask the datasheets: finds plurals, and a file that couldn’t be read offline can be read later',
+      'Merging duplicates keeps their tags on shelf photos',
+      'A screen that can’t load now says so, with Try again, instead of going blank',
+    ],
+  },
+  {
     v: '0.42.0',
     items: [
       'Lend: note who took a part without a work order; Home reminds you after a week (More → Lent out)',

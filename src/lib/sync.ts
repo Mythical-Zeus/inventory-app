@@ -7,12 +7,13 @@
  * from the PC become conflicts too, so nothing like that lands without being seen.
  */
 import { useSyncExternalStore } from 'react'
-import { db, deletePart, LOCAL_CHANGE, PART_CHANGED_EVENT, restorePart, withReason, type DeletedPart, type Part } from './db'
+import { db, LOCAL_CHANGE, PART_CHANGED_EVENT, withReason, type Part } from './db'
 import { createMaster, fileMeta, findMaster, keepNewest, NeedSignIn, readFile, saveToDrive, signedIn, signIn, whoAmI, writeFile } from './drive'
 import { backupFile } from './backup'
 import { setPartMachinesByNames } from './machines'
 import { getSettings, updateSettings, type Settings } from './settings'
-import { csvFieldsOf, EXCEL_DATE, EXCEL_SCI, FIELDS, parsePartsCsv, partsToCsv, sameCsvFields, type CsvPart } from './transfer'
+import { trashPart, untrashPart, type Trashed } from './trash'
+import { changedOnly, csvFieldsOf, EXCEL_DATE, EXCEL_SCI, FIELDS, parsePartsCsv, partsToCsv, sameCsvFields, type CsvPart } from './transfer'
 import { machineNames } from './db'
 import { parseCsv, toCsv } from './csv'
 import { toast } from './toast'
@@ -268,14 +269,14 @@ async function run(choices?: Record<string, 'phone' | 'drive'>): Promise<void> {
   if (!signedIn()) { set({ status: 'signin' }); return }
   set({ ...state, status: 'syncing', message: undefined })
   // Parts this run deleted because the PC deleted them, across every attempt: Undo is offered for them however the run ends.
-  const removed: DeletedPart[] = []
+  const removed: Trashed[] = []
   try {
     for (let attempt = 0; attempt < 3; attempt++) {
       const file = await findMaster(s.driveFileId)
       // Phone edits after this moment aren't in what gets uploaded, so they still count as waiting.
       let snapAt = Date.now() - 1
-      const parts = await db.parts.toArray()
       if (!file) {
+        const parts = await db.parts.toArray()
         // First sync, or the file was deleted on Drive: the phone's list becomes the master.
         const text = partsToCsv(parts, getSettings())
         const made = await createMaster(text)
@@ -286,7 +287,9 @@ async function run(choices?: Record<string, 'phone' | 'drive'>): Promise<void> {
       // Choices were made against the version shown; if the PC saved a newer one since, ask again.
       if (choices && pending && file.modifiedTime !== pending.modified) choices = undefined
       const driveText = await readFile(file.id)
-      const plan = planSync(await readBase(), driveText, parts, getSettings())
+      const base = await readBase()
+      // Read the phone's parts after the download: one counted or edited while it ran must not be seen as it was before.
+      const plan = planSync(base, driveText, await db.parts.toArray(), getSettings())
       // A conflict that turned up after the picks were made hasn't been picked: ask again rather than guess.
       if (choices && plan.conflicts.some((c) => !(c.id in choices!))) choices = undefined
       if (plan.conflicts.length && !choices) {
@@ -320,9 +323,9 @@ async function run(choices?: Record<string, 'phone' | 'drive'>): Promise<void> {
   } finally {
     // Also when the upload failed or the run started over: the deletions on the phone have already happened.
     if (removed.length) {
-      toast(`Drive sync removed ${removed.length} part${removed.length === 1 ? '' : 's'} deleted on the PC`, {
+      toast(`Drive sync removed ${removed.length} part${removed.length === 1 ? '' : 's'} deleted on the PC (kept in Trash for 30 days)`, {
         label: 'Undo',
-        run: async () => { for (const d of removed) await restorePart(d); await forgetInBase(removed.map((d) => d.part.id)); syncNow() },
+        run: async () => { for (const r of removed) await untrashPart(r); await forgetInBase(removed.map((r) => r.d.part.id)); syncNow() },
       }, 12000)
     }
   }
@@ -348,7 +351,7 @@ function done(fileId: string, modified: string, snapAt: number) {
 }
 
 /** Drive's changes onto the phone (plus conflicts the user gave to Drive). Returns deleted parts, for undo. */
-async function applyToPhone(plan: SyncPlan, choices?: Record<string, 'phone' | 'drive'>): Promise<DeletedPart[]> {
+async function applyToPhone(plan: SyncPlan, choices?: Record<string, 'phone' | 'drive'>): Promise<Trashed[]> {
   const add = [...plan.add]
   const update = [...plan.update]
   const remove = [...plan.remove]
@@ -363,13 +366,17 @@ async function applyToPhone(plan: SyncPlan, choices?: Record<string, 'phone' | '
   }
   if (!add.length && !update.length && !remove.length) return []
   const now = Date.now()
-  const removed: DeletedPart[] = []
+  const removed: Trashed[] = []
   await withReason('Drive sync', async () => {
     await db.transaction('rw', db.parts, db.history, async () => {
       if (add.length) await db.parts.bulkAdd(add.map((p) => ({ ...p, hasPhoto: false, createdAt: now, updatedAt: now })))
-      if (update.length) await db.parts.bulkPut(update.map(({ before, after }) => ({ ...before, ...after, id: before.id, updatedAt: now })))
+      // Only the fields Drive changed, so nothing else saved on the phone meanwhile (a loan, a photo) is put back.
+      if (update.length) await db.parts.bulkUpdate(update.map(({ before, after }) => ({ key: before.id, changes: { ...changedOnly(before, after), updatedAt: now } })))
     })
-    for (const id of remove) { const d = await deletePart(id); if (d) removed.push(d) }
+    for (const id of remove) {
+      const t = await trashPart(id)
+      if (t) removed.push(t)
+    }
   })
   // "Where used" is the machine list: keep the machine links in step where Drive changed it.
   const sameMachines = (a: string, b: string) => machineNames(a).map((x) => x.toLowerCase()).sort().join('\n') === machineNames(b).map((x) => x.toLowerCase()).sort().join('\n')
@@ -379,7 +386,7 @@ async function applyToPhone(plan: SyncPlan, choices?: Record<string, 'phone' | '
     at: now,
     added: add.map((p) => ({ id: p.id, pn: p.partNumber, desc: p.description })),
     changed: update.map(({ before, after }) => ({ id: before.id, pn: after.partNumber, desc: after.description, fields: differing(csvFieldsOf(before), after) })).filter((c) => c.fields.length),
-    removed: removed.map(({ part: p }) => ({ id: p.id, pn: p.partNumber, desc: p.description })),
+    removed: removed.map(({ d: { part: p } }) => ({ id: p.id, pn: p.partNumber, desc: p.description })),
   })
   return removed
 }
@@ -408,6 +415,8 @@ async function applyExtras(plan: SyncPlan) {
 
 /** The user's picks for every conflict ('phone' or 'drive'), then the rest of the sync. */
 export async function resolve(choices: Record<string, 'phone' | 'drive'>): Promise<void> {
+  // A sync already under way (started by an edit or by coming back to the app) finishes first, or the picks would be lost.
+  while (running) await running
   if (!pending) return syncNow()
   running ??= run(choices).finally(() => { running = undefined })
   return running

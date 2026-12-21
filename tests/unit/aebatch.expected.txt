@@ -1,9 +1,12 @@
 heads-up quiet: (none)
 heads-up busy: [warn] To-do: Order more | [warn] To-do: Check seal | [warn] 1 more to-dos | [warn] Lent over a week: Sam | [info] Last count was off by -2 | [info] No movement in 2 years — still needed?
+heads-up unknown date, fractions: [info] Last count was off by -0.2
 heads-up idle but empty: (none)
 walk: 2|X-9=0.00 2|Y-1=0.50 2|Z-1=1.00 1|C-1=0.00 1|A-1=0.50 1|B-1=1.00
-walk sort cage 1: C-1 A-1 A-5 B-1 D-1
+walk sort cage 1: C-1 D-1 A-1 A-5 B-1
 walk sort cage 3 (nothing learned): A-1 B-1
+walk sort new shelves: D-1 E-1 C-1 C-2 B-1 B-2 A-1 A-2 (no location)
+walk sort 6000 parts under a second: true
 packed: "Model 6205-2RS\nDeep groove ball bearing\nDynamic load rating 14.8 kN\fLimiting speed\n18,000 rpm\nMax operating temperature 120 C\nSeal material NBR\f6205-2RS"
 packed capped: true
 terms: speed,rpm
@@ -12,9 +15,12 @@ ask "what temperature?": Max operating temperature 120 C (p2)
 ask "seal": Seal material NBR (p2)
 ask "load rating kN": Dynamic load rating 14.8 kN (p1)
 ask "color": (none)
+stems: speed greas voltag tube box assembly seal class 6205s
+same header, two values: 25 Nm | 40 Nm
 years: 2026,2025
 pack cage 1: 3 lines, 2 parts, 1 matched, net -2: P-2 SEAL A-2 10->7 (-3) | P-2 SEAL A-2 7->8 (1)
-pack cage 2: 1 lines, 1 parts, 0 matched, net -2: gone (deleted part) X-9 2->0 (-2)
+pack cage 2: 1 lines, 1 parts, 0 matched, net -2: (deleted) Part no longer in the app X-9 2->0 (-2)
+pack fractions: 0.1: -0.2,0.3
 pack 2024: 0
 check these: a,c | none: 0
 handwriting: 9 right, 1 no suggestion, 0 wrong of 10

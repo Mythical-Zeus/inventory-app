@@ -8,7 +8,7 @@ import { BoxSheet } from '../components/BoxSheet'
 import { WeighSheet } from '../components/WeighSheet'
 import { FoundSheet } from '../components/FoundSheet'
 import { ShelfPhoto } from '../components/ShelfPhoto'
-import { byLocation, db, locKey, NO_LOCATION, natural, recordCount, undoCount, type CountEntry, type Part, isActive } from '../lib/db'
+import { byLocation, db, locKey, NO_LOCATION, natural, recordCount, tidyNum, undoCount, type CountEntry, type Part, isActive } from '../lib/db'
 import { back, enc, go } from '../lib/router'
 import { cageName, needsRecount, useSettings } from '../lib/settings'
 import { useWakeLock } from '../lib/useWakeLock'
@@ -75,6 +75,7 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
   useEffect(() => {
     if (!voice) return
     sessionStorage.setItem('inv.voice', '1')
+    if (card) return // the microphone waits for Start too
     const stop = listen((alts) => {
       const h = heard(alts)
       setLastHeard(alts[0] ?? '')
@@ -103,7 +104,7 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
       })
     }, setVState)
     return () => { stop(); setVState('stopped') }
-  }, [voice, runId])
+  }, [voice, runId, card])
 
   useEffect(() => {
     if (!voice) sessionStorage.removeItem('inv.voice')
@@ -129,6 +130,9 @@ export function CountLocation({ runId, loc }: { runId: string; loc: string }) {
     if (!voice || !talk || card) return
     prompt()
   }, [voice, talk, current?.id, shelfDone, card]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Left (or voice stopped) without tapping Start: the next voice count isn't from a card.
+  useEffect(() => () => sessionStorage.removeItem('inv.voiceCard'), [])
+  useEffect(() => { if (!voice) { sessionStorage.removeItem('inv.voiceCard'); setCard(false) } }, [voice])
   const startCard = () => { sessionStorage.removeItem('inv.voiceCard'); setCard(false) }
   useEffect(() => () => stopSpeaking(), [])
   useEffect(() => { if (!voice) stopSpeaking() }, [voice])
@@ -246,7 +250,7 @@ function CountRow({ runId, part, entry, active, blind, first, onSubmit, weighMod
   }
 
   const counted = entry && !editing
-  const diff = entry ? entry.counted - entry.expected : 0
+  const diff = entry ? tidyNum(entry.counted - entry.expected) : 0
 
   return (
     <li id={'cr-' + part.id} className={`count-row ${counted ? (diff === 0 ? 'match' : 'off') : first !== undefined ? 'recheck' : ''} ${active ? 'voice-active' : ''}`}>

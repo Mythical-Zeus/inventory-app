@@ -1,6 +1,7 @@
 import { CAGES, db, machineNames, newId, type Cage, type Part, withReason } from './db'
 import { setPartMachinesByNames } from './machines'
 import { parseCsv, toCsv } from './csv'
+import { trashPart } from './trash'
 import { cageName, getSettings, updateSettings, type Settings } from './settings'
 
 /** Column order agreed for V1 (Maintenance Connection mapping comes later). ID must stay first. */
@@ -136,6 +137,11 @@ export function parsePartsCsv(text: string, s: Settings): ParsedCsv {
   return { present: [...has] as Field[], rows, errors, missingColumns, extraColumns: extraAt.map(([h]) => h) }
 }
 
+/** The CSV fields that differ between a part and its new version. */
+export const changedOnly = (before: Part, after: CsvPart): Partial<CsvPart> => {
+  const was = csvFieldsOf(before)
+  return Object.fromEntries(FIELDS.filter((f) => was[f] !== after[f]).map((f) => [f, after[f]])) as Partial<CsvPart>
+}
 export const FIELDS: Exclude<Field, 'id'>[] = ['partNumber', 'description', 'manufacturer', 'mfrPartNumber', 'cage', 'location', 'quantity', 'uom', 'notes', 'whereUsed', 'vendor', 'vendorPn', 'leadTime', 'altNumbers', 'critical', 'specUrl', 'obsolete', 'category']
 export const sameCsvFields = (a: CsvPart, b: CsvPart) => FIELDS.every((f) => a[f] === b[f])
 export const csvFieldsOf = (p: Part): CsvPart => ({ id: p.id, partNumber: p.partNumber, description: p.description, manufacturer: p.manufacturer, mfrPartNumber: p.mfrPartNumber, cage: p.cage, location: p.location, quantity: p.quantity, uom: p.uom, notes: p.notes, whereUsed: p.whereUsed ?? '', vendor: p.vendor ?? '', vendorPn: p.vendorPn ?? '', leadTime: p.leadTime ?? '', altNumbers: p.altNumbers ?? '', critical: !!p.critical, specUrl: p.specUrl ?? '', obsolete: !!p.obsolete, category: p.category ?? '' })
@@ -192,21 +198,15 @@ export async function applyImport(plan: ImportPlan, deleteMissing: boolean): Pro
 
 async function importNow(plan: ImportPlan, deleteMissing: boolean): Promise<void> {
   const now = Date.now()
-  await db.transaction('rw', [db.parts, db.photos, db.counts, db.partMachines, db.extraPhotos, db.partDocs], async () => {
+  await db.transaction('rw', [db.parts, db.history], async () => {
     if (plan.add.length)
       await db.parts.bulkAdd(plan.add.map((p) => ({ ...p, hasPhoto: false, createdAt: now, updatedAt: now })))
     if (plan.update.length)
-      await db.parts.bulkPut(plan.update.map(({ before, after }) => ({ ...before, ...after, updatedAt: now })))
-    if (deleteMissing && plan.notInFile.length) {
-      const ids = plan.notInFile.map((p) => p.id)
-      await db.parts.bulkDelete(ids)
-      await db.photos.bulkDelete(ids)
-      await db.counts.where('partId').anyOf(ids).delete()
-      await db.partMachines.where('partId').anyOf(ids).delete()
-      await db.extraPhotos.where('partId').anyOf(ids).delete()
-      await db.partDocs.where('partId').anyOf(ids).delete()
-    }
+      // Only what the file changes: anything else saved while the plan was on screen stays.
+      await db.parts.bulkUpdate(plan.update.map(({ before, after }) => ({ key: before.id, changes: { ...changedOnly(before, after), updatedAt: now } })))
   })
+  // Deleted parts go to the Trash with their photos, counts and history, like any other delete.
+  if (deleteMissing) for (const p of plan.notInFile) await trashPart(p.id)
   // "Where used" in the file is the list of machines: link (creating machines as needed) where it changed.
   const same = (a: string, b: string) => machineNames(a).map((x) => x.toLowerCase()).sort().join('\n') === machineNames(b).map((x) => x.toLowerCase()).sort().join('\n')
   for (const p of plan.add) if (machineNames(p.whereUsed).length) await setPartMachinesByNames(p.id, p.whereUsed)

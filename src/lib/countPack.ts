@@ -1,4 +1,4 @@
-import { CAGES, db, type CountEntry, type CountRun, type Part } from './db'
+import { CAGES, db, tidyNum, type CountEntry, type CountRun, type Part } from './db'
 import { pdfSafe } from './labels'
 import type { Settings } from './settings'
 import { cageName } from './settings'
@@ -11,7 +11,7 @@ export const packYears = (counts: Pick<CountEntry, 'at'>[]) => [...new Set(count
 
 /**
  * One year's counts, cage by cage: how many lines were counted, how many parts, how many matched, and every
- * line that didn't (in date order). The cage is the run's. A part since deleted still shows, by the Part # it had.
+ * line that didn't (in date order). The cage is the run's. A count whose part is gone still shows, marked deleted.
  */
 export function packData(year: number, runs: Pick<CountRun, 'id' | 'cage'>[], counts: CountEntry[], parts: Pick<Part, 'id' | 'partNumber' | 'description'>[]): PackCage[] {
   const cageOf = new Map(runs.map((r) => [r.id, r.cage as string]))
@@ -27,8 +27,8 @@ export function packData(year: number, runs: Pick<CountRun, 'id' | 'cage'>[], co
     if (c.counted === c.expected) g.matched++
     else {
       const p = byId.get(c.partId)
-      g.net += c.counted - c.expected
-      g.lines.push({ pn: p?.partNumber || c.partId, desc: p?.description ?? '(deleted part)', location: c.location, expected: c.expected, counted: c.counted, diff: c.counted - c.expected, at: c.at })
+      g.net = tidyNum(g.net + c.counted - c.expected)
+      g.lines.push({ pn: p ? p.partNumber || '(no part #)' : '(deleted)', desc: p?.description ?? 'Part no longer in the app', location: c.location, expected: c.expected, counted: c.counted, diff: tidyNum(c.counted - c.expected), at: c.at })
     }
     out.set(cage, g)
   }

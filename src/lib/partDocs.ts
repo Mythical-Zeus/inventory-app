@@ -41,42 +41,49 @@ async function ocrPages(file: Blob, pdf: boolean, onPage?: (n: number, of: numbe
 const isPdf = (name: string, type: string) => type === 'application/pdf' || /\.pdf$/i.test(name)
 const isImage = (name: string, type: string) => !isPdf(name, type) && (type.startsWith('image/') || /\.(jpe?g|png|webp)$/i.test(name))
 
-/** A file's text, page by page: the PDF's own text, else OCR for a scan or a photo. */
-async function readText(file: Blob, name: string, type: string, onPage?: (n: number, of: number, scan?: boolean) => void): Promise<{ pages: string[][]; scanned: boolean }> {
+/** Broken or locked files that no second try will read, as opposed to a reader that isn't on the phone yet (no signal). */
+const unreadable = (e: unknown) => ['InvalidPDFException', 'PasswordException', 'InvalidStateError'].includes((e as Error)?.name)
+
+/** A file's text, page by page: the PDF's own text, else OCR for a scan or a photo. `failed`: not read, worth another try. */
+async function readText(file: Blob, name: string, type: string, onPage?: (n: number, of: number, scan?: boolean) => void): Promise<{ pages: string[][]; scanned: boolean; failed?: boolean }> {
   const pdf = isPdf(name, type)
   let pages: string[][] = []
   if (pdf) {
     try {
       const { pdfLines } = await import('./pdfText')
       pages = await pdfLines(file, onPage, 60)
-    } catch { /* unreadable PDF: kept, just not searchable */ }
+    } catch (e) { return { pages: [], scanned: false, failed: !unreadable(e) } /* kept, just not searchable */ }
   }
   if ((pdf && !pages.some((p) => p.some((l) => l.trim()))) || isImage(name, type)) {
-    try { return { pages: await ocrPages(file, pdf, onPage), scanned: true } } catch { return { pages: [], scanned: true } /* OCR not available (first use with no signal) */ }
+    try { return { pages: await ocrPages(file, pdf, onPage), scanned: true } } catch (e) { return { pages: [], scanned: true, failed: !unreadable(e) } /* OCR not available (first use with no signal) */ }
   }
   return { pages, scanned: false }
 }
 
 /** Adds a file to a part. A PDF's text is read so searching finds words inside it; a scanned PDF or a photo is read
- *  by OCR instead (slower, and less exact). Returns how many words were found. */
-export async function addPartDoc(partId: string, file: File, onPage?: (n: number, of: number, scan?: boolean) => void): Promise<{ words: number; scanned: boolean }> {
+ *  by OCR instead (slower, and less exact). Returns how many words were found (`failed`: it couldn't be read just now). */
+export async function addPartDoc(partId: string, file: File, onPage?: (n: number, of: number, scan?: boolean) => void): Promise<{ words: number; scanned: boolean; failed?: boolean }> {
   if (file.size > MAX_DOC) throw new Error(`${file.name} is over 50 MB`)
   const audio = file.type.startsWith('audio/')
-  const { pages, scanned } = audio ? { pages: [], scanned: false } : await readText(file, file.name, file.type, onPage)
+  const { pages, scanned, failed } = audio ? { pages: [], scanned: false, failed: false } : await readText(file, file.name, file.type, onPage)
   const words = wordsOf(pages.map((p) => p.join(' ')).join(' '))
   const text = packText(pages)
-  await db.partDocs.add({ partId, name: file.name, blob: file, type: file.type || (isPdf(file.name, file.type) ? 'application/pdf' : 'application/octet-stream'), size: file.size, createdAt: Date.now(), ...(words.length ? { words: words.join(' ') } : {}), ...(scanned && words.length ? { ocr: true } : {}), ...(text ? { text } : {}) })
+  await db.partDocs.add({ partId, name: file.name, blob: file, type: file.type || (isPdf(file.name, file.type) ? 'application/pdf' : 'application/octet-stream'), size: file.size, createdAt: Date.now(), ...(words.length ? { words: words.join(' ') } : {}), ...(scanned && words.length ? { ocr: true } : {}), ...(audio || failed ? {} : { text }) })
   await refreshWords(partId)
-  return { words: words.length, scanned }
+  return { words: words.length, scanned, failed }
 }
 
-/** Reads the text of a file added before the app kept page text (0.42), so it can be asked. */
+/** Reads a file whose page text isn't kept yet (added before 0.42, or when the reader wasn't available), so it can be
+ *  asked and searched. False: it couldn't be read just now, and stays marked as not read. */
 export async function readDocText(id: number): Promise<boolean> {
   const d = await db.partDocs.get(id)
-  if (!d || d.text !== undefined || d.type.startsWith('audio/')) return false
-  const { pages } = await readText(d.blob, d.name, d.type)
+  if (!d || d.text !== undefined || d.type.startsWith('audio/')) return true
+  const { pages, scanned, failed } = await readText(d.blob, d.name, d.type)
+  if (failed) return false
+  const words = d.words ? [] : wordsOf(pages.map((p) => p.join(' ')).join(' '))
   // An empty string marks "read, nothing found" so it isn't read again.
-  await db.partDocs.update(id, { text: packText(pages) })
+  await db.partDocs.update(id, { text: packText(pages), ...(words.length ? { words: words.join(' '), ...(scanned ? { ocr: true } : {}) } : {}) })
+  if (words.length) await refreshWords(d.partId)
   return true
 }
 

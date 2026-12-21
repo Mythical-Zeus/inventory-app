@@ -124,9 +124,9 @@ const shot = async (pg, n) => { if (process.env.SHOTS) await pg.screenshot({ pat
   // 4 Lending: who has it, the shelf number drops, Home asks after a week, the Lent out list, Back.
   if (want(4)) {
     await to('#/part/PUMP'); await p.click('.part-actions button:has-text("Lend")'); await wait(300)
-    await p.fill('.sheet-card input[list]', 'Sam'); await p.fill('.sheet-card input[inputmode=numeric]', '9'); await wait(100)
+    await p.fill('.sheet-card input[list]', 'Sam'); await p.fill('.sheet-card input[inputmode=decimal]', '9'); await wait(100)
     check('cannot lend more than on the shelf', await p.isDisabled('.sheet-card button:has-text("Lend")'))
-    await p.fill('.sheet-card input[inputmode=numeric]', '2'); await p.click('.sheet-card button:has-text("Lend")'); await wait(500)
+    await p.fill('.sheet-card input[inputmode=decimal]', '2'); await p.click('.sheet-card button:has-text("Lend")'); await wait(500)
     let pm = await part('PUMP')
     console.log('4 lent:', pm.quantity, JSON.stringify(pm.borrowed.map((x) => [x.who, x.qty])))
     check('lent: quantity down, borrower kept', pm.quantity === 3 && pm.borrowed.length === 1 && pm.borrowed[0].who === 'Sam' && pm.borrowed[0].qty === 2)
@@ -182,9 +182,9 @@ const shot = async (pg, n) => { if (process.env.SHOTS) await pg.screenshot({ pat
     const d = (await all('partDocs')).find((x) => x.name === 'px40.pdf')
     await p.evaluate((id) => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction('partDocs', 'readwrite'); const s = t.objectStore('partDocs'); const g = s.get(id); g.onsuccess = () => { const v = g.result; delete v.text; s.put(v) }; t.oncomplete = () => { q.result.close(); res() } } }), d.id)
     await p.reload(); await wait(500); await to('#/part/PUMP')
-    check('older file offered a read', /added before the app kept page text/.test(await p.textContent('.ask-docs')))
+    check('older file offered a read', /not read yet/.test(await p.textContent('.ask-docs')))
     await p.click('.ask-docs button.link'); await wait(2500)
-    check('older file read', typeof (await all('partDocs')).find((x) => x.name === 'px40.pdf').text === 'string' && !/added before/.test(await p.textContent('.ask-docs')))
+    check('older file read', typeof (await all('partDocs')).find((x) => x.name === 'px40.pdf').text === 'string' && !/not read yet/.test(await p.textContent('.ask-docs')))
     await p.fill('[aria-label="Ask the datasheets"]', 'seal'); await p.press('[aria-label="Ask the datasheets"]', 'Enter'); await wait(300)
     check('answers after the read', /Seal material Viton/.test(await p.textContent('.ask-answers').catch(() => '')))
   }
@@ -255,10 +255,97 @@ const shot = async (pg, n) => { if (process.env.SHOTS) await pg.screenshot({ pat
     check('tag of a missing part hidden', (await p.$$('.shelf-tag-pic .shelf-tag')).length === 2)
     await p.click('[aria-label="Close"]')
     const pm = await part('SEAL')
-    await to('#/part/SEAL'); await p.click('.part-actions button:has-text("Lend")'); await p.fill('.sheet-card input[list]', 'Pat'); await p.fill('.sheet-card input[inputmode=numeric]', String(pm.quantity)); await p.click('.sheet-card button:has-text("Lend")'); await wait(400)
+    await to('#/part/SEAL'); await p.click('.part-actions button:has-text("Lend")'); await p.fill('.sheet-card input[list]', 'Pat'); await p.fill('.sheet-card input[inputmode=decimal]', String(pm.quantity)); await p.click('.sheet-card button:has-text("Lend")'); await wait(400)
     check('lending the last one: 0 on the shelf, no Lend button', (await part('SEAL')).quantity === 0 && !(await p.$('.part-actions button:has-text("Lend")')))
     check('recent name offered next time', JSON.parse(await p.evaluate(() => localStorage.getItem('inv.lendNames'))).includes('Pat'))
     await to('#/due?days=90'); check('no Gone on the normal due list', !(await p.$('.ghost-gone')))
+  }
+
+  // 12 Loans: a double tap lends (or brings back) once, fractions, quick − / + taps all count.
+  if (want(12)) {
+    const base = (id, x) => ({ id, partNumber: id, description: 'HOSE, AIR', manufacturer: '', mfrPartNumber: '', cage: '1', location: 'Z-01', quantity: 10, uom: 'FT', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: Date.now(), updatedAt: Date.now(), ...x })
+    await put('parts', base('LOAN', { quantity: 0.3 }))
+    await to('#/part/LOAN'); await p.click('.part-actions button:has-text("Lend")'); await p.fill('.sheet-card input[list]', 'Sam'); await p.fill('.sheet-card input[inputmode=decimal]', '0.1')
+    await p.evaluate(() => { const f = document.querySelector('.sheet-card.form'); f.requestSubmit(); f.requestSubmit() }); await wait(500)
+    let l = await part('LOAN'); console.log('12 double lend:', l.quantity, JSON.stringify(l.borrowed?.map((b) => b.qty)))
+    check('double tap lends once, no rounding dust', l.quantity === 0.2 && l.borrowed?.length === 1)
+    const t0 = Date.now()
+    await put('parts', { ...l, quantity: 5, borrowed: [{ who: 'Sam', qty: 1, at: t0 }, { who: 'Lee', qty: 2, at: t0 + 1 }] })
+    await to('#/part/LOAN')
+    await p.evaluate(() => { const b = document.querySelector('[aria-label="Sam brought it back"]'); b.click(); b.click() }); await wait(500)
+    l = await part('LOAN'); console.log('12 double back:', l.quantity, JSON.stringify(l.borrowed))
+    check('double tap on Back settles one loan', l.quantity === 6 && l.borrowed?.length === 1 && l.borrowed[0].who === 'Lee')
+    const plus = await p.$$eval('button', (bs) => bs.map((x) => x.getAttribute('aria-label')).filter((x) => /increase|add one|plus/i.test(x || '')))
+    check('found the + button', plus.length > 0)
+    if (plus.length) { await p.evaluate((n) => { const b = document.querySelector(`[aria-label="${n}"]`); b.click(); b.click(); b.click() }, plus[0]); await wait(500); check('three quick + taps add three', (await part('LOAN')).quantity === 9) }
+  }
+
+  // 13 Leaving before Start: the next voice count is a plain one. The microphone waits for Start.
+  if (want(13)) {
+    await p.evaluate(() => { window.__rec = undefined; sessionStorage.removeItem('inv.voice'); sessionStorage.removeItem('inv.voiceCard') })
+    await to('#/shelf/2/B-07?count=voice'); await wait(700)
+    check('microphone off until Start', !!(await p.$('.card-start')) && !(await p.evaluate(() => !!window.__rec)))
+    await to('#/'); check('card forgotten on leaving', await p.evaluate(() => sessionStorage.getItem('inv.voiceCard') === null))
+    await to('#/shelf/2/B-07?count=voice'); await wait(700); await p.click('.card-start'); await wait(300)
+    check('microphone on after Start', await p.evaluate(() => !!window.__rec))
+    await p.click('[aria-label="Stop voice counting"]').catch(() => {}); await to('#/')
+  }
+
+  // 14 A datasheet that can't be read just now stays "not read", and is searchable once it is.
+  if (want(14)) {
+    await ctx.route(/pdf\.worker/, (r) => r.abort())
+    await to('#/part/SEAL'); await p.reload(); await wait(500)
+    await p.setInputFiles('[aria-label="Datasheet file"]', S + 'px40.pdf'); await wait(3000)
+    let d = (await all('partDocs')).find((x) => x.partId === 'SEAL')
+    console.log('14 offline:', d && d.text, d && d.words)
+    check('not read: no text kept', !!d && d.text === undefined)
+    check('offers to read it', /1 file not read yet/.test(await p.textContent('.ask-docs')))
+    await p.click('.ask-docs button.link'); await wait(1500)
+    check('still not read, and says so', (await all('partDocs')).find((x) => x.partId === 'SEAL').text === undefined && /Couldn’t read 1 file/.test(await p.textContent('body')))
+    await ctx.unroute(/pdf\.worker/); await p.reload(); await wait(500)
+    await p.click('.ask-docs button.link'); await wait(3000)
+    d = (await all('partDocs')).find((x) => x.partId === 'SEAL')
+    check('read later: text, and words for search', /150 psi/.test(d.text || '') && /viton/i.test(d.words || '') && /viton/i.test((await part('SEAL')).docWords || ''))
+  }
+
+  // 15 One voice note at a time: starting another puts the first one's button back.
+  if (want(15)) {
+    await p.evaluate(() => { window.Audio = class { async play() {} pause() {} } })
+    await to('#/part/SEAL'); await p.click('button:has-text("Record a voice note")'); await wait(300); await p.click('button:has-text("Recording")'); await wait(500)
+    await p.click('.voice-note-strip'); await wait(200)
+    check('strip playing', /Playing/.test(await p.textContent('.voice-note-strip')))
+    await p.click('.doc-row:has-text("Voice note") .row.simple'); await wait(200)
+    check('strip back to Play when another starts', !/Playing/.test(await p.textContent('.voice-note-strip')))
+  }
+
+  // 16 Merging duplicates keeps shelf photo tags; Undo puts them back.
+  if (want(16)) {
+    await p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const t = q.result.transaction(['parts', 'shelfPhotos'], 'readwrite')
+      const mk = (id) => ({ id, partNumber: 'DUP-1', description: 'O-RING', manufacturer: '', mfrPartNumber: '', cage: '1', location: 'Q-01', quantity: 1, uom: 'EA', notes: '', whereUsed: '', vendor: '', vendorPn: '', leadTime: '', altNumbers: '', critical: false, specUrl: '', hasPhoto: false, createdAt: Date.now(), updatedAt: Date.now() })
+      t.objectStore('parts').put(mk('DUPA')); t.objectStore('parts').put(mk('DUPB'))
+      const b = new Blob(['x'], { type: 'image/jpeg' })
+      t.objectStore('shelfPhotos').put({ key: '1|Q-01', cage: '1', loc: 'Q-01', full: b, thumb: b, at: Date.now(), tags: [{ partId: 'DUPA', x: 0.2, y: 0.2 }, { partId: 'DUPB', x: 0.7, y: 0.7 }] })
+      t.objectStore('shelfPhotos').put({ key: '1|Q-02', cage: '1', loc: 'Q-02', full: b, thumb: b, at: Date.now(), tags: [{ partId: 'DUPA', x: 0.2, y: 0.2 }] })
+      t.objectStore('shelfPhotos').put({ key: '1|Q-03', cage: '1', loc: 'Q-03', full: b, thumb: b, at: Date.now(), tags: [{ partId: 'DUPB', x: 0.3, y: 0.3 }] })
+      t.oncomplete = () => { q.result.close(); res() } } }))
+    await p.reload(); await wait(500); await to('#/dupes'); await wait(500)
+    const tags = () => p.evaluate(() => new Promise((res) => { const q = indexedDB.open('inventory'); q.onsuccess = () => { const g = q.result.transaction('shelfPhotos').objectStore('shelfPhotos').getAll(); g.onsuccess = () => { q.result.close(); res(g.result.filter((x) => /^Q-/.test(x.loc)).map((x) => `${x.loc}:${(x.tags || []).map((t) => t.partId).join('+')}`).join(' ')) } } }))
+    await p.click('button:has-text("Merge")'); await wait(700)
+    const again = await p.$('.sheet-modal button:has-text("Merge"), .btn.danger:has-text("Merge")'); if (again) { await again.click(); await wait(700) }
+    const left = (await all('parts')).filter((x) => x.partNumber === 'DUP-1'); const k = left[0].id
+    console.log('16 merged:', left.length, await tags())
+    check('tags follow the kept part, once each', left.length === 1 && (await tags()) === `Q-01:${k} Q-02:${k} Q-03:${k}`)
+    await p.click('.toast button:has-text("Undo")'); await wait(700)
+    check('undo puts the tags back', (await tags()) === 'Q-01:DUPA+DUPB Q-02:DUPA Q-03:DUPB')
+  }
+
+  // 17 A screen whose code can't load says so, with a way out, instead of a blank page.
+  if (want(17)) {
+    await ctx.route(/assets\/Converter-.*\.js/, (r) => r.abort())
+    await p.goto(U); await wait(200); await p.reload(); await wait(1500); await to('#/converter'); await wait(500)
+    check('says the screen did not open', /This screen didn’t open/.test(await p.textContent('body')))
+    await ctx.unroute(/assets\/Converter-.*\.js/); await p.click('button:has-text("Try again")'); await wait(1200)
+    check('Try again opens it', !/didn’t open/.test(await p.textContent('body')))
   }
 
   console.log('errors:', JSON.stringify(errs))

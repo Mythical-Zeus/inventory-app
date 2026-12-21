@@ -1,4 +1,4 @@
-import { db, type CountEntry, type CountRun } from './db'
+import { db, NO_LOCATION, type CountEntry, type CountRun } from './db'
 
 /**
  * The order the user really walks each cage, learned from count runs: in each run, the order each shelf was
@@ -44,26 +44,37 @@ export async function walkOrder(): Promise<Map<string, number>> {
 }
 
 /**
- * Compare two shelves in one cage by the learned walk. Learned shelves go in walk order; an unlearned shelf
- * sits after the learned one it would follow alphabetically (so new shelves don't all pile up at the end).
- * Returns 0 when neither is learned: the caller's own order decides.
+ * Sorts shelves in one cage by the learned walk. Learned shelves go in walk order; a new shelf goes right after its
+ * nearest learned neighbour in the A-1, A-2 order (or before the next one, if it comes first), so new shelves don't
+ * pile up at the end. A cage with nothing learned, and parts with no location, keep the caller's own order.
+ * Each shelf's place is worked out once, so sorting thousands of parts stays quick.
  */
-export function byWalk(walk: Map<string, number>, cage: string, a: string, b: string, fallback: (a: string, b: string) => number): number {
-  const wa = walk.get(`${cage}|${a}`)
-  const wb = walk.get(`${cage}|${b}`)
-  if (wa === undefined && wb === undefined) return fallback(a, b)
-  if (wa !== undefined && wb !== undefined) return wa - wb || fallback(a, b)
-  // One learned, one not: place the unlearned one by its alphabetical neighbour's position.
-  const near = (loc: string) => {
-    let best: number | undefined
-    for (const [k, v] of walk) {
-      if (!k.startsWith(`${cage}|`)) continue
-      const l = k.slice(cage.length + 1)
-      if (fallback(l, loc) <= 0 && (best === undefined || v > best)) best = v
-    }
-    return best ?? -1
+export function walkSort(walk: Map<string, number>, fallback: (a: string, b: string) => number): (cage: string, a: string, b: string) => number {
+  const cages = new Map<string, { loc: string; at: number }[]>()
+  for (const [k, at] of walk) {
+    const i = k.indexOf('|')
+    const cage = k.slice(0, i)
+    const l = cages.get(cage)
+    if (l) l.push({ loc: k.slice(i + 1), at })
+    else cages.set(cage, [{ loc: k.slice(i + 1), at }])
   }
-  const pa = wa ?? near(a) + 1e-6
-  const pb = wb ?? near(b) + 1e-6
-  return pa - pb || fallback(a, b)
+  for (const l of cages.values()) l.sort((a, b) => fallback(a.loc, b.loc))
+  const places = new Map<string, number>()
+  const place = (cage: string, loc: string, learned: { loc: string; at: number }[]) => {
+    const key = `${cage}|${loc}`
+    let p = walk.get(key) ?? places.get(key)
+    if (p === undefined) {
+      if (loc === NO_LOCATION) p = 2
+      else {
+        const next = learned.findIndex((x) => fallback(x.loc, loc) > 0)
+        p = next === 0 ? learned[0].at - 1e-6 : learned[next < 0 ? learned.length - 1 : next - 1].at + 1e-6
+      }
+      places.set(key, p)
+    }
+    return p
+  }
+  return (cage, a, b) => {
+    const learned = cages.get(cage)
+    return (learned ? place(cage, a, learned) - place(cage, b, learned) : 0) || fallback(a, b)
+  }
 }

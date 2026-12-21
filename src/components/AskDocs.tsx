@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { askDocs } from '../lib/askDocs'
 import { type PartDoc } from '../lib/db'
 import { readDocText } from '../lib/partDocs'
+import { toast } from '../lib/toast'
 import { Icon } from './Thumb'
 
 /** A question box over the part's own files: shows the lines that best match, with the file and page. */
@@ -14,11 +15,13 @@ export function AskDocs({ docs }: { docs: PartDoc[] }) {
   const answers = useMemo(() => (asked ? askDocs(files.filter((d) => d.text).map((d) => ({ name: d.name, text: d.text! })), asked) : []), [asked, docs]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!files.length) return null
   const readOld = async () => {
+    let missed = 0
     for (const [i, d] of old.entries()) {
       setBusy(`Reading ${d.name} (${i + 1} of ${old.length})…`)
-      try { await readDocText(d.id!) } catch { /* left unread: the button stays */ }
+      if (!(await readDocText(d.id!).catch(() => false))) missed++ // left unread: the button stays
     }
     setBusy('')
+    if (missed) toast(`Couldn’t read ${missed} file${missed === 1 ? '' : 's'}. The reader needs a connection the first time: try again when you have signal.`, undefined, 7000)
   }
   return (
     <div className="ask-docs">
@@ -29,7 +32,7 @@ export function AskDocs({ docs }: { docs: PartDoc[] }) {
       </form>
       {old.length > 0 && (
         <button className="link small" disabled={!!busy} onClick={readOld}>
-          {busy || `${old.length} file${old.length === 1 ? ' was' : 's were'} added before the app kept page text — read ${old.length === 1 ? 'it' : 'them'} now`}
+          {busy || `${old.length} file${old.length === 1 ? '' : 's'} not read yet — read ${old.length === 1 ? 'it' : 'them'} now`}
         </button>
       )}
       {asked && (

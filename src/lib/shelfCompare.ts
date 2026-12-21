@@ -80,10 +80,12 @@ export async function grid(photo: Blob): Promise<Float32Array> {
   } finally { bmp.close() }
 }
 
-export async function comparePhotos(before: Blob, after: Blob): Promise<{ score: number; verdict: Verdict; blocks: boolean[] }> {
+export async function comparePhotos(before: Blob, after: Blob): Promise<{ score: number; verdict: Verdict; blocks: boolean[]; dx: number; dy: number }> {
   const a = await grid(before), b = await grid(after)
   const { score, dx, dy } = align(a, b)
-  return { score, verdict: verdict(score), blocks: changedBlocks(a, b, dx, dy) }
+  // How far the new photo is shifted from the old one, as a share of its size. Not trusted when little matches.
+  const sure = verdict(score) !== 'changed'
+  return { score, verdict: verdict(score), blocks: changedBlocks(a, b, dx, dy), dx: sure ? dx / GRID_W : 0, dy: sure ? dy / GRID_H : 0 }
 }
 
 /** Tagged parts that sit in a changed area of the photo, in tag order, each once. */

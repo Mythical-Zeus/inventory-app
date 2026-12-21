@@ -1,4 +1,4 @@
-import { db, type Part } from './db'
+import { db, tidyNum, type Part } from './db'
 import { LONG_DAYS } from './borrow'
 
 const DAY = 86_400_000
@@ -21,11 +21,12 @@ export function headsUpLines(p: Part, f: HeadsUpFacts, now = Date.now()): HeadsU
   const long = (p.borrowed ?? []).filter((b) => now - b.at >= LONG_DAYS * DAY)
   if (long.length) out.push({ text: `Lent over a week: ${long.map((b) => b.who).join(', ')}`, tone: 'warn' })
   if (f.last && f.last.counted !== f.last.expected) {
-    const d = f.last.counted - f.last.expected
+    const d = tidyNum(f.last.counted - f.last.expected)
     out.push({ text: `Last count was off by ${d > 0 ? '+' : ''}${d}`, tone: 'info' })
   }
   const idle = Math.floor((now - f.moved) / DAY)
-  if (idle >= 365 && p.quantity > 0) out.push({ text: `No movement in ${idle >= 730 ? `${Math.floor(idle / 365)} years` : 'over a year'} — still needed?`, tone: 'info' })
+  // (0: not known when it last moved, so nothing to say.)
+  if (f.moved > 0 && idle >= 365 && p.quantity > 0) out.push({ text: `No movement in ${idle >= 730 ? `${Math.floor(idle / 365)} years` : 'over a year'} — still needed?`, tone: 'info' })
   return out
 }
 

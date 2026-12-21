@@ -12,6 +12,8 @@ const ago = (t: number) => {
   return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d < 60 ? `${d} days ago` : new Date(t).toLocaleDateString()
 }
 
+const clamp01 = (n: number) => Math.min(1, Math.max(0, n))
+
 /** One reference photo of a shelf: what it should look like. `compact` (while counting) hides the add button until asked. */
 export function ShelfPhoto({ cage, loc, compact }: { cage: Cage; loc: string; compact?: boolean }) {
   const key = shelfKey(cage, loc)
@@ -21,7 +23,7 @@ export function ShelfPhoto({ cage, loc, compact }: { cage: Cage; loc: string; co
   const [full, setFull] = useState(false)
   const [busy, setBusy] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
-  const [check, setCheck] = useState<{ verdict: Verdict; score: number; since: number; key: string; blocks: boolean[]; before: Blob; after: Blob }>()
+  const [check, setCheck] = useState<{ verdict: Verdict; score: number; since: number; key: string; blocks: boolean[]; dx: number; dy: number; before: Blob; after: Blob }>()
   const [where, setWhere] = useState(false)
   // Tagging: tap the photo, then pick which part sits there.
   const [tagging, setTagging] = useState(false)
@@ -55,8 +57,9 @@ export function ShelfPhoto({ cage, loc, compact }: { cage: Cage; loc: string; co
       const old = await db.shelfPhotos.get(key)
       const { full, thumb } = await processPhoto(f)
       // With an older photo, say whether the shelf looks the same (a hint for counting, not a count).
-      if (old) { try { setCheck({ ...(await comparePhotos(old.full, full)), since: old.at, key, before: old.full, after: full }); setWhere(false) } catch { setCheck(undefined) } }
-      await db.shelfPhotos.put({ key, cage, loc: loc.trim(), full, thumb, at: Date.now(), ...(old?.tags ? { tags: old.tags } : {}) })
+      let dx = 0, dy = 0
+      if (old) { try { const cmp = await comparePhotos(old.full, full); ({ dx, dy } = cmp); setCheck({ ...cmp, since: old.at, key, before: old.full, after: full }); setWhere(false) } catch { setCheck(undefined) } }
+      await db.shelfPhotos.put({ key, cage, loc: loc.trim(), full, thumb, at: Date.now(), ...(old?.tags ? { tags: old.tags.map((t) => ({ ...t, x: clamp01(t.x + dx), y: clamp01(t.y + dy) })) } : {}) })
       toast(old ? 'Shelf photo replaced' : 'Shelf photo saved', old ? { label: 'Undo', run: () => db.shelfPhotos.put(old) } : undefined, 7000)
     } finally {
       setBusy(false)
@@ -86,7 +89,7 @@ export function ShelfPhoto({ cage, loc, compact }: { cage: Cage; loc: string; co
   const when = (t: number) => new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
   // Only for this shelf: Next/Previous keep this screen and change the shelf.
   // Tagged parts sitting where the photo changed (named whatever the overall verdict).
-  const these = check?.key === key ? checkThese(photo.tags, check.blocks).filter((id) => pn(id)) : []
+  const these = check?.key === key ? checkThese(photo.tags?.map((t) => ({ ...t, x: t.x - check.dx, y: t.y - check.dy })), check.blocks).filter((id) => pn(id)) : []
   const hint = check?.key === key && (
     <div className={`hint-bar shelf-check ${check.verdict}`} role="status">
       {check.verdict === 'same' && these.length ? <><strong>Mostly the same as on {when(check.since)}, but something changed where a tagged part sits.</strong></>
@@ -104,7 +107,7 @@ export function ShelfPhoto({ cage, loc, compact }: { cage: Cage; loc: string; co
           <figure>
             <div className="shelf-where-pic">
               <img src={afterUrl} alt="" />
-              {check.blocks.map((on, i) => on && <span key={i} className="shelf-where-box" style={{ left: `${(i % BLOCKS_W) * (100 / BLOCKS_W)}%`, top: `${Math.floor(i / BLOCKS_W) * (100 / BLOCKS_H)}%`, width: `${100 / BLOCKS_W}%`, height: `${100 / BLOCKS_H}%` }} />)}
+              {check.blocks.map((on, i) => on && <span key={i} className="shelf-where-box" style={{ left: `${(i % BLOCKS_W) * (100 / BLOCKS_W) + check.dx * 100}%`, top: `${Math.floor(i / BLOCKS_W) * (100 / BLOCKS_H) + check.dy * 100}%`, width: `${100 / BLOCKS_W}%`, height: `${100 / BLOCKS_H}%` }} />)}
             </div>
             <figcaption>Now: {check.blocks.filter(Boolean).length} area{check.blocks.filter(Boolean).length === 1 ? '' : 's'} changed</figcaption>
           </figure>

@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Icon } from '../components/Thumb'
-import { byLocation, db, finishRun, locKey, natural, isActive } from '../lib/db'
+import { byLocation, db, finishRun, locKey, natural, isActive, tidyNum } from '../lib/db'
 import { toCsv } from '../lib/csv'
 import { shareOrDownload } from '../lib/files'
 import { back, go } from '../lib/router'
@@ -31,7 +31,7 @@ export function RunSummary({ id }: { id: string }) {
     const date = new Date(run.finishedAt ?? run.startedAt).toLocaleDateString()
     const rows: (string | number)[][] = [['Date', 'Cage', 'Location', 'Part Number', 'Description', 'Expected', 'Counted', 'Difference', 'Unit', 'ID']]
     for (const { c, p } of variances)
-      rows.push([date, cageName(settings, run.cage), c.location, p?.partNumber ?? '', p?.description ?? '', c.expected, c.counted, c.counted - c.expected, p?.uom ?? '', c.partId])
+      rows.push([date, cageName(settings, run.cage), c.location, p?.partNumber ?? '', p?.description ?? '', c.expected, c.counted, tidyNum(c.counted - c.expected), p?.uom ?? '', c.partId])
     const day = new Date(run.finishedAt ?? run.startedAt).toISOString().slice(0, 10)
     await shareOrDownload(new Blob([toCsv(rows)], { type: 'text/csv;charset=utf-8' }), `count-changes_${cageName(settings, run.cage).replace(/\W+/g, '-')}_${day}.csv`, 'Count changes')
   }
@@ -68,7 +68,7 @@ export function RunSummary({ id }: { id: string }) {
           <h2 className="section-title">Changed quantities</h2>
           <ul className="list">
             {variances.map(({ c, p }) => {
-              const d = c.counted - c.expected
+              const d = tidyNum(c.counted - c.expected)
               return (
                 <li key={c.id}>
                   <button className="row simple" onClick={() => p && go(`/part/${p.id}`)}>

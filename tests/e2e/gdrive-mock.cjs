@@ -67,7 +67,7 @@ module.exports = async function mockGoogle(ctx) {
       if (!f) return json({ error: 'notFound' }, 404)
       if (m === 'PATCH' && !fm[1]) { Object.assign(f, JSON.parse(req.postData() || '{}')); return json(meta(f)) } // metadata, e.g. { trashed: true }
       if (m === 'PATCH') { if (api.slowMs) await new Promise((r) => setTimeout(r, api.slowMs)); f.content = req.postData(); f.modifiedTime = stamp(); return json(meta(f)) }
-      if (url.searchParams.get('alt') === 'media') { await route.fulfill({ status: 200, contentType: 'text/csv', body: f.content }); if (api.afterRead) { const cb = api.afterRead; api.afterRead = undefined; cb() } return }
+      if (url.searchParams.get('alt') === 'media') { if (api.beforeRead) { const cb = api.beforeRead; api.beforeRead = undefined; await cb() } await route.fulfill({ status: 200, contentType: 'text/csv', body: f.content }); if (api.afterRead) { const cb = api.afterRead; api.afterRead = undefined; cb() } return }
       return json(meta(f))
     }
     return json({ error: 'unhandled ' + m + ' ' + path }, 500)
@@ -78,6 +78,8 @@ module.exports = async function mockGoogle(ctx) {
     failures: [],
     /** Called once, right after the next time the CSV's content is read (e.g. to save a new version "on the PC" mid-sync). */
     afterRead: undefined,
+    /** Awaited once before the CSV's content is sent (e.g. an edit on the phone, or a slow connection, mid-download). */
+    beforeRead: undefined,
     /** Live (not binned) files in the folder named `name`. */
     inFolder(name) { const d = [...files.values()].find((f) => f.mime === 'folder' && f.name === name && !f.trashed); return d ? [...files.values()].filter((f) => !f.trashed && f.parents?.includes(d.id)) : [] },
     csv: () => [...files.values()].find((f) => f.mime === 'csv' && !f.trashed),

@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { db, type Part } from '../lib/db'
+import { db, tidyNum, type Part } from '../lib/db'
 import { cageName, useSettings } from '../lib/settings'
 
 interface Item { key: string; at: number; title: string; lines: React.ReactNode[] }
@@ -22,7 +22,7 @@ export function PartHistory({ part }: { part: Part }) {
     ])
     const out: Item[] = []
     for (const c of counts) {
-      const d = c.counted - c.expected
+      const d = tidyNum(c.counted - c.expected)
       out.push({
         key: 'c' + c.id, at: c.at, title: 'Counted',
         lines: [d === 0
@@ -37,7 +37,7 @@ export function PartHistory({ part }: { part: Part }) {
           const v = (x: string) => (c.field === 'Cage' ? cageName(settings, x as Part['cage']) : x) || '—'
           if (c.field === 'Notes') return <span>Notes changed</span>
           if (c.field === 'Quantity') {
-            const d = Number(c.to) - Number(c.from)
+            const d = tidyNum(Number(c.to) - Number(c.from))
             return <span>Qty {c.from} → <strong>{c.to}</strong> <span className={d > 0 ? 'plus' : 'minus'}>({d > 0 ? '+' : ''}{d})</span></span>
           }
           return <span><span className="muted">{c.field}:</span> {v(c.from)} → <strong>{v(c.to)}</strong></span>

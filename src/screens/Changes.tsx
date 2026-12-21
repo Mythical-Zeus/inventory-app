@@ -2,7 +2,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Icon } from '../components/Thumb'
 import { canUndo, canUndoCount, undoChange, undoCountEntry, WEEK, type UndoState } from '../lib/changes'
-import { db, type CountEntry, type HistoryEntry, type Part } from '../lib/db'
+import { db, tidyNum, type CountEntry, type HistoryEntry, type Part } from '../lib/db'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 import { toast } from '../lib/toast'
@@ -88,7 +88,7 @@ export function Changes() {
 }
 
 function countRow(c: CountEntry, part: Part | undefined, latest: number): Row {
-  const d = c.counted - c.expected
+  const d = tidyNum(c.counted - c.expected)
   return {
     key: 'c' + c.id, at: c.at, part, partId: c.partId, title: 'Counted',
     lines: [d === 0 ? <span className="ok">✓ {c.counted} matched</span> : <span>{c.expected} → <strong>{c.counted}</strong> <span className={d > 0 ? 'plus' : 'minus'}>({d > 0 ? '+' : ''}{d})</span></span>],
@@ -103,7 +103,7 @@ function histRow(h: HistoryEntry, part: Part | undefined, settings: ReturnType<t
       const v = (x: string) => (c.field === 'Cage' ? cageName(settings, x as Part['cage']) : x) || '—'
       if (c.field === 'Notes') return <span>Notes changed</span>
       if (c.field === 'Quantity') {
-        const d = Number(c.to) - Number(c.from)
+        const d = tidyNum(Number(c.to) - Number(c.from))
         return <span>Qty {c.from} → <strong>{c.to}</strong> <span className={d > 0 ? 'plus' : 'minus'}>({d > 0 ? '+' : ''}{d})</span></span>
       }
       return <span><span className="muted">{c.field}:</span> {v(c.from)} → <strong>{v(c.to)}</strong></span>

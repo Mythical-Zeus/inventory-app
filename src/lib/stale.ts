@@ -23,6 +23,7 @@ export const staleBefore = (months: number, now = Date.now()) => now - months * 
 
 /** "No change in 14 months" / "in 2 years". */
 export function staleText(t: number, now = Date.now()): string {
+  if (!t) return 'No change on record'
   const days = (now - t) / 86_400_000
   return days >= 730 ? `No change in ${Math.floor(days / 365)} years` : `No change in ${monthsSince(t, now)} months`
 }

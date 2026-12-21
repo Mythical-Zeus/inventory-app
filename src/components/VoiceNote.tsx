@@ -11,16 +11,24 @@ const canRecord = () => typeof MediaRecorder !== 'undefined' && !!navigator.medi
 const pickType = () => ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg'].find((t) => MediaRecorder.isTypeSupported?.(t)) ?? ''
 
 /** Plays a voice note. One at a time across the app. */
-let playing: HTMLAudioElement | undefined
+let stopPlaying: (() => void) | undefined
 export function playNote(d: PartDoc, onEnd?: () => void): () => void {
-  playing?.pause()
+  stopPlaying?.() // the other note's button goes back to Play
   const url = URL.createObjectURL(d.blob)
   const a = new Audio(url)
-  playing = a
-  const done = () => { URL.revokeObjectURL(url); if (playing === a) playing = undefined; onEnd?.() }
+  let ended = false
+  const done = () => {
+    if (ended) return
+    ended = true
+    URL.revokeObjectURL(url)
+    if (stopPlaying === stop) stopPlaying = undefined
+    onEnd?.()
+  }
+  const stop = () => { a.pause(); done() }
+  stopPlaying = stop
   a.onended = done; a.onerror = done
   a.play().catch(done)
-  return () => { a.pause(); done() }
+  return stop
 }
 
 /** The part's newest voice note, at the top of its page: one tap plays it ("the blue seal, not the black one"). */
@@ -53,11 +61,18 @@ export function VoiceNoteRecorder({ part }: { part: Part }) {
     return () => clearInterval(t)
   }, [rec])
   useEffect(() => () => { if (rec?.r.state === 'recording') rec.r.stop() }, [rec])
+  // Asking for the microphone takes a moment: a second tap, or leaving the page, must not leave it recording.
+  const asking = useRef(false)
+  const here = useRef(true)
+  useEffect(() => { here.current = true; return () => { here.current = false } }, [])
   if (!canRecord()) return null
 
   const start = async () => {
+    if (asking.current) return
+    asking.current = true
     let stream: MediaStream
-    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }) } catch { toast('The microphone isn’t allowed. Allow it in Chrome’s site settings.'); return }
+    try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }) } catch { toast('The microphone isn’t allowed. Allow it in Chrome’s site settings.'); return } finally { asking.current = false }
+    if (!here.current) { stream.getTracks().forEach((t) => t.stop()); return }
     const type = pickType()
     const r = new MediaRecorder(stream, type ? { mimeType: type } : undefined)
     const chunks: Blob[] = []

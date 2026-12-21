@@ -383,7 +383,7 @@ export function Data() {
                 <input type="checkbox" checked={deleteMissing} onChange={(e) => setDeleteMissing(e.target.checked)} />
                 <span>
                   Also <strong>delete {plan.plan.notInFile.length}</strong> part{plan.plan.notInFile.length === 1 ? '' : 's'} on this phone that {plan.plan.notInFile.length === 1 ? 'is' : 'are'} not in the file
-                  <span className="muted small block">Leave unticked to keep them.</span>
+                  <span className="muted small block">Leave unticked to keep them. Deleted parts stay in Trash for 30 days.</span>
                 </span>
               </label>
             )}

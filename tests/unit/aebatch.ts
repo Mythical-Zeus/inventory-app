@@ -1,7 +1,7 @@
 // Batch AE: heads-up, walking order, datasheet answers, count pack, shelf tags, handwriting samples.
 import { headsUpLines } from '../../src/lib/headsup'
-import { byWalk, learnWalk } from '../../src/lib/walkorder'
-import { askDocs, packText, terms } from '../../src/lib/askDocs'
+import { learnWalk, walkSort } from '../../src/lib/walkorder'
+import { askDocs, packText, stem, terms } from '../../src/lib/askDocs'
 import { packData, packYears } from '../../src/lib/countPack'
 import { checkThese, BLOCKS_W } from '../../src/lib/shelfCompare'
 import { digitFeature, keepSamples, suggestDigit, type DigitSample } from '../../src/lib/handwriting'
@@ -14,6 +14,7 @@ const part = (o: object) => ({ id: 'p1', partNumber: 'P-1', description: 'BEARIN
 const show = (l: { text: string; tone: string }[]) => l.map((x) => `[${x.tone}] ${x.text}`).join(' | ') || '(none)'
 console.log('heads-up quiet:', show(headsUpLines(part({}), { todos: [], last: { at: NOW - 5 * DAY, expected: 4, counted: 4 }, moved: NOW - 10 * DAY }, NOW)))
 console.log('heads-up busy:', show(headsUpLines(part({ borrowed: [{ who: 'Sam', qty: 1, at: NOW - 9 * DAY }, { who: 'Lee', qty: 1, at: NOW - 2 * DAY }] }), { todos: ['Order more', 'Check seal', 'Relabel'], last: { at: NOW - 400 * DAY, expected: 6, counted: 4 }, moved: NOW - 800 * DAY }, NOW)))
+console.log('heads-up unknown date, fractions:', show(headsUpLines(part({ createdAt: 0 }), { todos: [], last: { at: NOW, expected: 0.3, counted: 0.1 }, moved: 0 }, NOW)))
 console.log('heads-up idle but empty:', show(headsUpLines(part({ quantity: 0 }), { todos: [], last: undefined, moved: NOW - 500 * DAY }, NOW)))
 
 // Walking order: two runs walk C, A, B (backwards from the alphabet); a two-shelf run teaches nothing.
@@ -27,8 +28,19 @@ const cs = [
 const walk = learnWalk(runs as never, cs)
 console.log('walk:', [...walk].map(([k, v]) => `${k}=${v.toFixed(2)}`).join(' '))
 const alpha = (a: string, b: string) => a.localeCompare(b)
-console.log('walk sort cage 1:', ['A-1', 'B-1', 'C-1', 'A-5', 'D-1'].sort((a, b) => byWalk(walk, '1', a, b, alpha)).join(' '))
-console.log('walk sort cage 3 (nothing learned):', ['B-1', 'A-1'].sort((a, b) => byWalk(walk, '3', a, b, alpha)).join(' '))
+console.log('walk sort cage 1:', ['A-1', 'B-1', 'C-1', 'A-5', 'D-1'].sort((a, b) => walkSort(walk, alpha)('1', a, b)).join(' '))
+console.log('walk sort cage 3 (nothing learned):', ['B-1', 'A-1'].sort((a, b) => walkSort(walk, alpha)('3', a, b)).join(' '))
+// New shelves next to their nearest neighbour (not the furthest one walked), before the first, no location last.
+const back = new Map([['1|D-1', 0], ['1|C-1', 0.33], ['1|B-1', 0.66], ['1|A-2', 1]])
+console.log('walk sort new shelves:', ['(no location)', 'A-1', 'A-2', 'B-1', 'B-2', 'C-1', 'C-2', 'D-1', 'E-1'].sort((a, b) => walkSort(back, (x, y) => (x === '(no location)' ? 1 : y === '(no location)' ? -1 : alpha(x, y)))('1', a, b)).join(' '))
+{
+  // Thousands of parts on shelves of a well-walked cage: quick.
+  const big = new Map(Array.from({ length: 400 }, (_, i) => [`1|S-${i}`, (i * 7 % 400) / 400] as [string, number]))
+  const locs = Array.from({ length: 6000 }, (_, i) => `S-${i % 900}`)
+  const by = walkSort(big, new Intl.Collator(undefined, { numeric: true }).compare)
+  const t = Date.now(); locs.sort((a, b) => by('1', a, b)); const ms = Date.now() - t
+  console.log('walk sort 6000 parts under a second:', ms < 1000 || ms)
+}
 
 // Datasheet text and answers
 const text = packText([['Model 6205-2RS', 'Deep groove ball bearing', '  ', 'Dynamic load rating 14.8 kN'], ['Limiting speed', '18,000 rpm', 'Max operating temperature 120 C', 'Seal material NBR'], ['6205-2RS']])
@@ -38,6 +50,9 @@ console.log('terms:', terms('What is the max speed in RPM?').join(','))
 for (const q of ['max speed', 'what temperature?', 'seal', 'load rating kN', 'color']) {
   console.log(`ask "${q}":`, askDocs([{ name: 'skf.pdf', text }], q, 2).map((a) => `${a.line}${a.next ? ` -> ${a.next}` : ''} (p${a.page})`).join(' | ') || '(none)')
 }
+
+console.log('stems:', [['speed', 'speeds'], ['grease', 'greases', 'greased'], ['voltage', 'voltages'], ['tube', 'tubes'], ['box', 'boxes'], ['assembly', 'assemblies'], ['seal', 'seals', 'sealed', 'sealing'], ['class'], ['6205s']].map((g) => [...new Set(g.map(stem))].join('/')).join(' '))
+console.log('same header, two values:', askDocs([{ name: 'a.pdf', text: 'Torque\n25 Nm\fTorque\n40 Nm\fTorque\n40 Nm' }], 'torque').map((a) => a.next).join(' | '))
 
 // Count pack
 const y26 = Date.UTC(2026, 2, 3), y25 = Date.UTC(2025, 5, 1)
@@ -52,6 +67,7 @@ console.log('years:', packYears(counts).join(','))
 for (const g of packData(2026, runs, counts as never, [{ id: 'p1', partNumber: 'P-1', description: 'BEARING' }, { id: 'p2', partNumber: 'P-2', description: 'SEAL' }])) {
   console.log(`pack cage ${g.cage}: ${g.counts} lines, ${g.parts} parts, ${g.matched} matched, net ${g.net}:`, g.lines.map((l) => `${l.pn} ${l.desc} ${l.location} ${l.expected}->${l.counted} (${l.diff})`).join(' | '))
 }
+console.log('pack fractions:', packData(2026, runs, [{ runId: 'r1', partId: 'p1', location: 'A-1', expected: 0.3, counted: 0.1, at: y26 }, { runId: 'r1', partId: 'p2', location: 'A-1', expected: 0.1, counted: 0.4, at: y26 }] as never, []).map((g) => `${g.net}: ${g.lines.map((l) => l.diff).join(',')}`).join(''))
 console.log('pack 2024:', packData(2024, runs, counts as never, []).length)
 
 // Shelf tags in changed blocks

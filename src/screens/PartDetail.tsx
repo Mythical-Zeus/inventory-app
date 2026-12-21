@@ -26,7 +26,7 @@ import { noteViewed } from '../lib/recent'
 import { Icon } from '../components/Thumb'
 import { ReplacedBanner, ReplaceControl } from '../components/Replaced'
 import { StandInBanner, StandInControl } from '../components/StandIns'
-import { db, labelOutOfDate, savePart, splitAlts, withReason, isActive, locKey, natural } from '../lib/db'
+import { db, labelOutOfDate, savePart, splitAlts, tidyNum, withReason, isActive, locKey, natural } from '../lib/db'
 import { useRef } from 'react'
 import { sharePart } from '../lib/sharePart'
 import { lookupQuery, supplierUrl } from '../lib/suppliers'
@@ -115,10 +115,16 @@ export function PartDetail({ id }: { id: string }) {
     const now = Date.now()
     const b = burst.current
     const start = b && b.id === part.id && now - b.at < 6000 ? b.start : part.quantity
-    const n = Math.max(0, part.quantity + d)
     burst.current = { id: part.id, start, at: now }
-    await withReason('Adjusted', () => savePart({ ...part, quantity: n }))
-    const diff = n - start
+    // From the stored number, not the one on screen: two quick taps are two steps.
+    let n = start
+    await withReason('Adjusted', () => db.transaction('rw', db.parts, async () => {
+      const cur = await db.parts.get(part.id)
+      if (!cur) return
+      n = tidyNum(Math.max(0, cur.quantity + d))
+      await db.parts.update(part.id, { quantity: n, updatedAt: now })
+    }))
+    const diff = tidyNum(n - start)
     toast(`Quantity ${n}${diff ? ` (${diff > 0 ? '+' : ''}${diff})` : ''}`, { label: 'Undo', run: async () => {
       burst.current = undefined
       const cur = await db.parts.get(part.id)

@@ -14,9 +14,8 @@ interface Row extends SheetRow {
   text: string
   use: boolean
   crop?: string
-  /** One digit picture per box with ink, and what OCR read in each (for learning the handwriting). */
+  /** One digit picture per box with ink, (for learning the handwriting). */
   feats?: (number[] | undefined)[]
-  read?: string
   /** Some '?' boxes were filled from the user's own handwriting samples: a suggestion, left unticked. */
   suggested?: boolean
 }
@@ -67,7 +66,7 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
       const code = sheetCode(lines)
       const rec = code ? await getSheet(code.id) : undefined
       const read = readSheet(lines, parts, rec?.cage === cage ? rec : undefined)
-      const got: (SheetRow & Pick<Row, 'crop' | 'feats' | 'read' | 'suggested'>)[] = read.rows
+      const got: (SheetRow & Pick<Row, 'crop' | 'feats' | 'suggested'>)[] = read.rows
       if (!got.length) {
         setErr("Couldn't find any part numbers in that photo. Take it straight on, in good light, with the whole page in view.")
         return
@@ -83,7 +82,7 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
           ;(r as Row).crop = cropOf(page, r.box!) || undefined
           const t = texts[i]
           const f = feats[i] ?? []
-          if (f.length === t.length) { r.feats = f; r.read = t }
+          if (f.length === t.length) r.feats = f
           // A box that had ink but didn't read: the whole-page read fills it if it saw a number of that length.
           let fill = t.includes('?') && r.raw && /^\d+$/.test(r.raw) && r.raw.length === t.length && [...t].every((ch, k) => ch === '?' || ch === r.raw![k]) ? r.raw : t
           // Still unread: offer the digit the user's own corrected samples agree on (left unticked to check).
@@ -101,7 +100,8 @@ export function SheetRead({ cage, name, onClose }: { cage: Cage; name: string; o
           const i = next.findIndex((r) => r.part.id === g.part.id)
           const row: Row = { ...g, text: g.value !== undefined ? String(g.value) : g.raw ?? '', use: g.value !== undefined && !g.suggested }
           if (i < 0) next.push(row)
-          else if (g.value !== undefined && next[i].value === undefined) next[i] = row
+          // A better photo of the same page fills what was blank, and replaces what was only a suggestion.
+          else if (g.value !== undefined && (next[i].value === undefined || (next[i].suggested && !g.suggested))) next[i] = row
         }
         return next
       })

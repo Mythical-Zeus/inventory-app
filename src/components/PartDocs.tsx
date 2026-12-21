@@ -29,7 +29,7 @@ export function PartDocs({ part }: { part: Part }) {
       setBusy(`Adding ${f.name}…`)
       try {
         const r = await addPartDoc(part.id, f, (n, of, scan) => setBusy(`${scan ? 'Reading scanned' : 'Reading'} ${f.name}: page ${n} of ${of}…`))
-        toast(r.scanned ? (r.words ? `${f.name} added · read by OCR, its words are searchable` : `${f.name} added (its words couldn’t be read)`) : r.words ? `${f.name} added · its words are searchable` : `${f.name} added`)
+        toast(r.failed ? `${f.name} added, but not read: the reader needs a connection the first time. Read it later from here.` : r.scanned ? (r.words ? `${f.name} added · read by OCR, its words are searchable` : `${f.name} added (its words couldn’t be read)`) : r.words ? `${f.name} added · its words are searchable` : `${f.name} added`)
       } catch (e) { toast(`Couldn’t add ${f.name}: ${(e as Error).message}`) }
     }
     setBusy('')

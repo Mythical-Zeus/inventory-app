@@ -515,6 +515,9 @@ export async function restorePart(d: DeletedPart): Promise<void> {
 export const NO_LOCATION = '(no location)'
 export const locKey = (p: Pick<Part, 'location'>) => p.location.trim() || NO_LOCATION
 
+/** A quantity or difference without floating-point dust (0.3 − 0.1 is 0.2, not 0.19999999999999998). */
+export const tidyNum = (n: number) => +n.toFixed(6)
+
 /** Natural sort so A-2 comes before A-10. */
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 export const natural = (a: string, b: string) => collator.compare(a, b)
@@ -586,7 +589,7 @@ export async function requestPersistentStorage(): Promise<boolean> {
 
 export const splitAlts = (s: string | undefined) => (s ?? '').split(/[;,\n]+/).map((x) => x.trim()).filter(Boolean)
 
-export interface PartSnapshot { parts: Part[]; photos: Photo[]; counts: CountEntry[]; todos: Todo[]; links: PartMachine[]; extras: ExtraPhoto[]; history?: HistoryEntry[]; lube?: LubePoint[]; docs?: PartDoc[] }
+export interface PartSnapshot { parts: Part[]; photos: Photo[]; counts: CountEntry[]; todos: Todo[]; links: PartMachine[]; extras: ExtraPhoto[]; history?: HistoryEntry[]; lube?: LubePoint[]; docs?: PartDoc[]; shelfTags?: { key: string; tags: ShelfTag[] }[] }
 
 /** Everything about these parts, so a merge or bulk change can be undone. */
 export async function snapshot(ids: string[]): Promise<PartSnapshot> {
@@ -605,7 +608,7 @@ export async function snapshot(ids: string[]): Promise<PartSnapshot> {
 }
 
 export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []): Promise<void> {
-  await withReason('Undone', () => db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.extraPhotos, db.history, db.lube, db.partDocs], async () => {
+  await withReason('Undone', () => db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.extraPhotos, db.history, db.lube, db.partDocs, db.shelfPhotos], async () => {
     if (s.docs) {
       await db.partDocs.where('partId').anyOf([...s.parts.map((p) => p.id), ...alsoRemove]).delete()
       await db.partDocs.bulkPut(s.docs)
@@ -626,6 +629,7 @@ export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []
     await db.counts.bulkPut(s.counts)
     await db.todos.bulkPut(s.todos)
     if (s.lube?.length) await db.lube.bulkPut(s.lube)
+    for (const t of s.shelfTags ?? []) await db.shelfPhotos.update(t.key, { tags: t.tags })
   }))
 }
 
@@ -635,7 +639,7 @@ export async function restoreSnapshot(s: PartSnapshot, alsoRemove: string[] = []
  */
 export async function mergeParts(keepId: string, others: string[]): Promise<PartSnapshot> {
   const snap = await snapshot([keepId, ...others])
-  await withReason('Merged', () => db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.machines, db.extraPhotos, db.history, db.lube, db.partDocs], async () => {
+  await withReason('Merged', () => db.transaction('rw', [db.parts, db.photos, db.counts, db.todos, db.partMachines, db.machines, db.extraPhotos, db.history, db.lube, db.partDocs, db.shelfPhotos], async () => {
     // Datasheets go with the part that is kept.
     await db.partDocs.where('partId').anyOf(others).modify({ partId: keepId })
     const keep = (await db.parts.get(keepId))!
@@ -643,7 +647,7 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
     const merged: Part = { ...keep }
     const textFields = ['partNumber', 'description', 'manufacturer', 'mfrPartNumber', 'location', 'uom', 'vendor', 'vendorPn', 'leadTime', 'specUrl', 'category'] as const
     for (const o of rest) {
-      merged.quantity += o.quantity
+      merged.quantity = tidyNum(merged.quantity + o.quantity)
       for (const f of textFields) if (!merged[f]?.trim() && o[f]?.trim()) merged[f] = o[f]
       if (o.notes.trim() && !merged.notes.includes(o.notes.trim())) merged.notes = [merged.notes, o.notes].filter(Boolean).join('\n')
       const alts = new Set([...splitAlts(merged.altNumbers), ...splitAlts(o.altNumbers)])
@@ -685,8 +689,8 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
     for (const c of await db.counts.where('partId').anyOf(others).toArray()) {
       const k = byRun.get(c.runId)
       if (k) {
-        k.expected += c.expected
-        k.counted += c.counted
+        k.expected = tidyNum(k.expected + c.expected)
+        k.counted = tidyNum(k.counted + c.counted)
         await db.counts.update(k.id!, { expected: k.expected, counted: k.counted })
         await db.counts.delete(c.id!)
       } else {
@@ -705,6 +709,14 @@ export async function mergeParts(keepId: string, others: string[]): Promise<Part
     await db.extraPhotos.where('partId').anyOf(others).modify({ partId: keepId })
     await db.history.where('partId').anyOf(others).modify({ partId: keepId })
     await db.lube.where('partId').anyOf(others).modify({ partId: keepId })
+    // Tags on shelf photos point at the part kept (one tag per part). Undo puts the old tags back.
+    snap.shelfTags = []
+    for (const sp of await db.shelfPhotos.filter((x) => !!x.tags?.some((t) => others.includes(t.partId))).toArray()) {
+      snap.shelfTags.push({ key: sp.key, tags: sp.tags! })
+      const tags = sp.tags!.map((t) => (others.includes(t.partId) ? { ...t, partId: keepId } : t))
+      const own = sp.tags!.find((t) => t.partId === keepId)
+      await db.shelfPhotos.update(sp.key, { tags: tags.filter((t, i) => t.partId !== keepId || (own ? t === own : tags.findIndex((x) => x.partId === keepId) === i)) })
+    }
     await db.parts.bulkDelete(others)
     await db.photos.bulkDelete(others)
   }))

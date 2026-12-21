@@ -3,10 +3,10 @@ import { ping } from '../lib/feedback'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { Icon, Thumb } from '../components/Thumb'
-import { byLocation, CAGES, db, locKey, natural, recordCount, restoreSnapshot, snapshot, startRun, undoCount, withReason, type Cage, type Part, isActive } from '../lib/db'
+import { byLocation, CAGES, db, locKey, natural, recordCount, restoreSnapshot, snapshot, startRun, tidyNum, undoCount, withReason, type Cage, type Part, isActive } from '../lib/db'
 import { agoText, DAY, isDue, lastCountedMap } from '../lib/due'
 import { lastMoved } from '../lib/stale'
-import { byWalk, walkOrder } from '../lib/walkorder'
+import { walkOrder, walkSort } from '../lib/walkorder'
 import { back, go } from '../lib/router'
 import { cageName, useSettings } from '../lib/settings'
 import { toast } from '../lib/toast'
@@ -29,11 +29,14 @@ export function Due({ days: initialDays, crit: initialCrit, ghost: initialGhost 
   const data = useLiveQuery(async () => {
     const [parts, last, moved, walk] = await Promise.all([db.parts.filter(isActive).toArray(), lastCountedMap(), ghost ? lastMoved() : undefined, walkOrder()])
     const now = Date.now()
+    const byWalk = walkSort(walk, byLocation)
     const due = parts
       .filter((p) => (cage === 'all' || p.cage === cage) && (!crit || p.critical))
       .filter((p) => (ghost ? isDue(p, last, 365, now) && now - (moved!.get(p.id) ?? 0) >= 365 * DAY : days === 0 ? !last.has(p.id) : isDue(p, last, days, now)))
-      .sort((a, b) => a.cage.localeCompare(b.cage) || byWalk(walk, a.cage, locKey(a), locKey(b), byLocation) || natural(a.partNumber, b.partNumber))
-    return { walked: walk.size > 0, due, last, shelves: new Set(due.map((p) => `${p.cage}|${locKey(p)}`)).size }
+      .sort((a, b) => a.cage.localeCompare(b.cage) || byWalk(a.cage, locKey(a), locKey(b)) || natural(a.partNumber, b.partNumber))
+    // Said only when a cage in this list has a learned order.
+    const learned = new Set([...walk.keys()].map((k) => k.split('|')[0]))
+    return { walked: due.some((p) => learned.has(p.cage)), due, last, shelves: new Set(due.map((p) => `${p.cage}|${locKey(p)}`)).size }
   }, [days, crit, cage, ghost])
 
   const shown = data?.due.slice(0, limit) ?? []
@@ -98,7 +101,7 @@ function DueGroupRow({ part, head, last, ghost }: { part: Part; head?: string; l
     const run = await startRun(part.cage)
     await recordCount(run.id, part, v)
     ping(v === part.quantity ? 'ok' : 'warn')
-    const diff = v - part.quantity
+    const diff = tidyNum(v - part.quantity)
     toast(`${part.partNumber || 'Part'}: ${v} ${part.uom}${diff ? ` (${diff > 0 ? '+' : ''}${diff})` : ' ✓'}`, { label: 'Undo', run: () => undoCount(run.id, part.id) }, 6000)
   }
   // Ghost walk: not on the shelf at all. Counted as 0 and marked obsolete in one tap (Undo puts both back).
